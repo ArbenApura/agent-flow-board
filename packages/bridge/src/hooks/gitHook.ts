@@ -21,7 +21,8 @@ const SUBJECT_REF = /\([A-Za-z][A-Za-z0-9]{1,9}-[A-Za-z0-9][A-Za-z0-9-]{0,30}\)\
 
 function hookPath(repo: string): string {
 	const rel = execFileSync('git', ['-C', repo, 'rev-parse', '--git-path', 'hooks/post-commit'], {
-		encoding: 'utf8'
+		encoding: 'utf8',
+		windowsHide: true
 	}).trim();
 	return resolve(repo, rel);
 }
@@ -60,5 +61,8 @@ export function checkCommit(message: string): string | null {
 }
 
 export function lastCommitMessage(repo: string): string {
-	return execFileSync('git', ['-C', repo, 'log', '-1', '--format=%B'], { encoding: 'utf8' });
+	return execFileSync('git', ['-C', repo, 'log', '-1', '--format=%B'], {
+		encoding: 'utf8',
+		windowsHide: true
+	});
 }

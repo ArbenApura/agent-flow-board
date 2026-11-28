@@ -88,7 +88,8 @@ function onGlobalPath(): boolean | undefined {
 	if (process.env.npm_command === 'exec' || /_npx/.test(process.env.PATH ?? '')) return false;
 	const r = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['agent-flow-board'], {
 		stdio: 'ignore',
-		timeout: 3000
+		timeout: 3000,
+		windowsHide: true
 	});
 	return r.error ? undefined : r.status === 0;
 }
