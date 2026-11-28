@@ -1,6 +1,7 @@
 // THE SCREEN PUSH COMMAND (AFB-20261124-0926): NO SIGN IN, A FILE THAT IS NOT A PNG OR TOO BIG, ONE CALL WITH A STABLE REQUEST ID, AND THE ANSWER
 
 // IMPORTED DEP-MODULES
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -132,5 +133,93 @@ describe('screen push', () => {
 		const refused = setup(() => json({ error: { message: 'No such plan.' } }, 404));
 		await expect(pushScreen(refused.options)).rejects.toThrow();
 		expect(refused.calls).toHaveLength(1);
+	});
+
+	// A PICTURE OF THE AFB BROWSER BRINGS ITS HOST AND ITS MARKERS (AFB-20261128-1126)
+	const captured = (
+		name: string,
+		host: string,
+		marks?: { checksum?: string; marks?: unknown[] }
+	) => {
+		const file = join(dir, name);
+		const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, name.length]);
+		writeFileSync(file, bytes);
+		const checksum = createHash('sha256').update(bytes).digest('hex');
+		writeFileSync(`${file}.json`, JSON.stringify({ host, checksum }));
+		if (marks) writeFileSync(`${file}.marks.json`, JSON.stringify({ checksum, ...marks }));
+		return { file, checksum };
+	};
+	const mark = { n: 1, kind: 'change', x: 1, y: 2, w: 3, h: 4, text: 'New' };
+
+	it('refuses a picture captured on a host that is not the app, unless it is named or waved through', async () => {
+		const { file } = captured('other.png', 'mail.example.test');
+		const s = setup();
+		await expect(pushScreen({ ...s.options, file })).rejects.toThrow(
+			/--app-host mail\.example\.test/
+		);
+		expect(s.calls).toHaveLength(0);
+		await pushScreen({ ...s.options, file, appHosts: ['mail.example.test'] });
+		await pushScreen({ ...s.options, file, otherHost: true });
+		expect(s.calls).toHaveLength(2);
+		for (const local of ['localhost:7173', '127.0.0.1:7174', 'app.localhost']) {
+			const here = setup();
+			await pushScreen({
+				...here.options,
+				file: captured(`${local.replace(/\W/g, '-')}.png`, local).file
+			});
+			expect(here.calls).toHaveLength(1);
+		}
+	});
+
+	it('sends the markers in a second request tied to the picture, and says how many were stored', async () => {
+		const { file, checksum } = captured('marked.png', 'localhost:7173', { marks: [mark] });
+		const bodies: string[] = [];
+		const s = setup((n) => (n === 1 ? json(answer) : json({ markers: 1 })));
+		const fetchWithBody: typeof s.options.fetch = async (url, init) => {
+			if (typeof init?.body === 'string') bodies.push(init.body);
+			return s.options.fetch(url, init);
+		};
+		const r = await pushScreen({ ...s.options, file, fetch: fetchWithBody });
+		expect(r.markers).toBe(1);
+		expect(s.calls.map((c) => c.method)).toEqual(['POST', 'PUT']);
+		expect(s.calls[1].url).toBe('https://board.test/api/v1/orgs/acme/screens/s-1/marks');
+		expect(s.calls[1].type).toBe('application/json');
+		expect(s.calls[1].key).toMatch(/^screen-marks-s-1-/);
+		expect(JSON.parse(bodies[0])).toEqual({ checksum, marks: [mark] });
+		// The same picture with other markers is another request: its id differs, so the board never answers that the id was used already
+		writeFileSync(
+			`${file}.marks.json`,
+			JSON.stringify({ checksum, marks: [{ ...mark, text: 'Changed text' }] })
+		);
+		const again = setup((n) => (n === 1 ? json(answer) : json({ markers: 1 })));
+		await pushScreen({ ...again.options, file });
+		expect(again.calls[0].key).toBe(s.calls[0].key);
+		expect(again.calls[1].key).not.toBe(s.calls[1].key);
+		expect(again.calls[1].key).toMatch(/^screen-marks-s-1-/);
+	});
+
+	it('refuses markers that belong to another capture, before any call', async () => {
+		const { file } = captured('stale.png', 'localhost:7173', {
+			checksum: 'f'.repeat(64),
+			marks: [mark]
+		});
+		const s = setup();
+		await expect(pushScreen({ ...s.options, file })).rejects.toThrow(/another capture/);
+		expect(s.calls).toHaveLength(0);
+	});
+
+	it('says so when the picture is stored and its markers are not', async () => {
+		const { file } = captured('half.png', 'localhost:7173', { marks: [mark] });
+		const failed = setup((n) =>
+			n === 1 ? json(answer) : json({ error: { message: 'A marker is outside the picture.' } }, 400)
+		);
+		await expect(pushScreen({ ...failed.options, file })).rejects.toThrow(
+			/stored but its markers are not.*outside the picture/s
+		);
+		// An older board ignores the route's meaning and answers with no count
+		const old = setup((n) => (n === 1 ? json(answer) : json({})));
+		await expect(pushScreen({ ...old.options, file })).rejects.toThrow(
+			/does not store markers yet/
+		);
 	});
 });
