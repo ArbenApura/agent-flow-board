@@ -19,6 +19,7 @@ import { tabNameSchema } from '../db/zod';
 import { tabNameFromTitle } from '../../shared/tabName';
 import { OpError, idempotent, rateLimit, requireCap, requireOrgMember, run } from './context';
 import { enforcePlanRules } from './planRules';
+import { loadReviewChips, loadReviewMarks, shapeMark } from './reviews';
 import { canSeeItem, findItem, findProject, visibleItemSql } from './resolve';
 import { releaseOthersClaimsOn, requireCloseConfirmation } from './tracking';
 
@@ -392,8 +393,11 @@ async function loadDetail(tx: Tx, ctx: Ctx, it: ItemRow) {
 		.where(eq(section.itemId, it.id))
 		.orderBy(asc(section.position));
 	const family = await loadFamily(tx, ctx, [it]);
+	const reviews = (await loadReviewMarks(tx, ctx, [it.id])).get(it.id) ?? [];
 	return {
 		item: it,
+		/** The reviews that ran, each with its state (AFB-20261128-1233). The summary is agent-written and marked untrusted. */
+		reviews: reviews.map(shapeMark),
 		creator: await loadCreator(tx, ctx.orgId, it),
 		/** Only the person who made the item may change who sees it, so the page asks the server and never compares ids. */
 		canSetVisibility: !!ctx.actor?.userId && it.createdBy === ctx.actor.userId,
@@ -454,7 +458,9 @@ export const listItemsInput = z.object({
 	/** Only plans changed at or after this moment (the Completed column of the board shows recent plans first). */
 	changedSince: z.coerce.date().optional(),
 	/** Adds `family` to the answer: the child plans of each master on the page and the master of each child on it. */
-	family: z.boolean().default(false)
+	family: z.boolean().default(false),
+	/** Adds `reviews` to the answer: the kind and state of each review that ran, by plan id (AFB-20261128-1233). */
+	reviews: z.boolean().default(false)
 });
 
 const escapeLike = (v: string) => v.replace(/[\\%_]/g, '\\$&');
@@ -664,7 +670,8 @@ export async function listItems(ctx: Ctx, raw: z.input<typeof listItemsInput>) {
 			items: page,
 			nextCursor: rows.length > input.limit ? page[page.length - 1].number : null,
 			...(total !== undefined ? { total } : {}),
-			...(input.family ? { family: await loadFamily(tx, ctx, page) } : {})
+			...(input.family ? { family: await loadFamily(tx, ctx, page) } : {}),
+			...(input.reviews ? { reviews: await loadReviewChips(tx, ctx, page) } : {})
 		};
 	});
 }

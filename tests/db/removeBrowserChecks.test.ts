@@ -120,6 +120,8 @@ describe('migration 0053_remove_browser_checks', () => {
 		const reportTables = ['report'];
 		// And for the marker table of 0064 (AFB-20261128-1126). It points at screen, so it is dropped before screen below
 		const markTables = ['screen_mark'];
+		// And for the review table of 0065 (AFB-20261128-1233)
+		markTables.push('item_review');
 		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables, ...markTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
@@ -164,7 +166,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0061_remove_qa_map',
 			'0062_testing',
 			'0063_report',
-			'0064_screen_mark'
+			'0064_screen_mark',
+			'0065_item_review'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

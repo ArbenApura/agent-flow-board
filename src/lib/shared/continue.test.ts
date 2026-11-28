@@ -71,6 +71,32 @@ describe('every item prompt is the slash command of the /flow skills', () => {
 	});
 });
 
+describe('a named review from a review mark (AFB-20261128-1233)', () => {
+	it('runs /flow-critic with the kind of the review', () => {
+		for (const kind of ['plan', 'code', 'mockup', 'screens'])
+			expect(slashCommand('critic', 'AFB-20261128-1233', kind)).toBe(
+				`/flow-critic ${kind} AFB-20261128-1233`
+			);
+		expect(buildPrompt({ action: 'critic', ref: 'AFB-20261128-1233', review: 'mockup' })).toBe(
+			'/flow-critic mockup AFB-20261128-1233'
+		);
+	});
+
+	it('keeps the Review button on the code review when no kind is named', () => {
+		expect(slashCommand('critic', 'AFB-20261128-1233')).toBe('/flow-critic code AFB-20261128-1233');
+		expect(slashCommand('critic', 'AFB-20261128-1233', null)).toBe(
+			'/flow-critic code AFB-20261128-1233'
+		);
+	});
+
+	it('writes nothing for a kind the app does not know or with another action', () => {
+		for (const bad of ['audit', 'plan; calc', '$(calc)', ''])
+			expect(slashCommand('critic', 'AFB-20261128-1233', bad), bad).toBeNull();
+		expect(slashCommand('resume', 'AFB-20261128-1233', 'plan')).toBeNull();
+		expect(buildPrompt({ action: 'critic', ref: 'AFB-20261128-1233', review: 'nope' })).toBe('');
+	});
+});
+
 describe('the New plan and New task prompts', () => {
 	const make = (kind: 'plan' | 'task', idea: string, key = 'AFB') =>
 		buildCreatePrompt({ kind, key, idea });

@@ -40,6 +40,10 @@ import {
 	projectPitfall,
 	MAX_MARK_TEXT,
 	MAX_MARKS_PER_SCREEN,
+	itemReview,
+	MAX_REVIEW_COUNT,
+	MAX_REVIEW_CRITICS,
+	MAX_REVIEW_SUMMARY,
 	report,
 	screen,
 	screenMark,
@@ -131,6 +135,42 @@ export const screenMarksBody = z.object({
 	checksum: z.string().regex(/^[0-9a-f]{64}$/, 'The checksum is the sha256 of the picture, in hex'),
 	marks: screenMarksInput
 });
+// -- REVIEWS (AFB-20261128-1233): ONE FINISHED REVIEW OF A PLAN, WRITTEN BY THE CRITIC SKILL THROUGH MCP -- //
+
+export const itemReviewSelect = createSelectSchema(itemReview);
+/** The facts of one finished review. The org, project and plan come from the plan row, never from the caller. */
+export const reviewDoneInput = createInsertSchema(itemReview, {
+	critics: (s) => s.int().min(1).max(MAX_REVIEW_CRITICS),
+	pass: (s) => s.int().min(1).max(2),
+	found: (s) => s.int().min(0).max(MAX_REVIEW_COUNT).optional(),
+	fixed: (s) => s.int().min(0).max(MAX_REVIEW_COUNT).optional(),
+	open: (s) => s.int().min(0).max(MAX_REVIEW_COUNT).optional(),
+	advisory: (s) => s.int().min(0).max(MAX_REVIEW_COUNT).optional(),
+	summary: (s) => s.max(MAX_REVIEW_SUMMARY).optional(),
+	mockupVersion: (s) => s.int().min(1).nullish()
+})
+	.pick({
+		kind: true,
+		critics: true,
+		pass: true,
+		found: true,
+		fixed: true,
+		open: true,
+		advisory: true,
+		verdict: true,
+		summary: true,
+		mockupVersion: true
+	})
+	.extend({ item: z.string().min(1), mockup: z.string().uuid().nullish() })
+	.refine((r) => (r.fixed ?? 0) + (r.open ?? 0) <= (r.found ?? 0), {
+		message: 'fixed and open together cannot be more than found.',
+		path: ['found']
+	})
+	.refine((r) => (r.kind === 'mockup') === (r.mockup != null && r.mockupVersion != null), {
+		message: 'A mockup review names its mockup and the version it read; other reviews name none.',
+		path: ['mockup']
+	});
+
 // -- PROJECT PITFALLS (AFB-20261125-1527): THE ONE INPUT SCHEMA OF THE UI, /api/v1 AND MCP -- //
 
 /** A new pitfall: its kind, one short plain fact, an optional repo path and the plan it came from. */

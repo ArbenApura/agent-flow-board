@@ -1,6 +1,7 @@
 // THE SLIM ROW A LIST SHOWS, BUILT THE SAME WAY ON THE SERVER (FIRST PAGE) AND IN THE BROWSER (LATER PAGES)
 
 // IMPORTED TYPES
+import type { ReviewChip } from '../shared/reviews';
 import type { Status } from './status';
 
 export type WaitingBlocker = {
@@ -51,7 +52,12 @@ export type ItemRow = {
 	parent?: ParentRow | null;
 	/** The child plans of this plan when it is a master, in order. */
 	kids?: KidRow[];
+	/** The kind and state of each review that ran, in the order Plan, Code, Mockup, Screens (AFB-20261128-1233). Empty when none ran. */
+	reviews?: ReviewChip[];
 };
+
+/** The short review marks of a page of items, by item id, as listItems answers with reviews=true. */
+export type ApiReviews = Record<string, ReviewChip[]>;
 
 /** The columns of an item row that a list needs, as the API returns them (dates arrive as text from JSON). */
 export type ApiItem = {
@@ -99,9 +105,10 @@ export type Running = {
 
 // -- FUNCTIONS -- //
 
-export const slimItem = (i: ApiItem, family?: ApiFamily): ItemRow => ({
+export const slimItem = (i: ApiItem, family?: ApiFamily, reviews?: ApiReviews): ItemRow => ({
 	parent: family?.parents[i.id] ?? null,
 	kids: family?.kids[i.id] ?? [],
+	reviews: reviews?.[i.id] ?? [],
 	id: i.id,
 	ref: i.ref,
 	number: i.number,

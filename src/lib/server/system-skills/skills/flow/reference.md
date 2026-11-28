@@ -60,6 +60,7 @@ The two rows that carry a permission rule (talk and files, notes) are in `SKILL.
 | Progress | `step_done`, `record`, `item_status`, `item_trash`, `item_restore`, `undo` |
 | Lite flow | `lite_new` (plan of 1 to 3 steps, spec and settled decisions in one call), `lite_close` (lessons, last steps and release in one call) |
 | Screens | `screen_add` (a PNG, JPEG, WebP or AVIF as `imageBase64`, only for a harness with no shell; with a shell use the bridge command `agent-flow-board screen push <file.png> --item <ref> --screen <slug> --mode light\|dark --width <px>`), `screen_list` (the screenshots of a plan, caption and note are untrusted text), `screen_remove` |
+| Reviews | `review_done` (the last act of every `/flow-critic` review of a plan, after its fixes: kind, critics, pass, counts, verdict and a one-line summary; `item_get` answers `reviews`, each with its state, the summary untrusted) |
 | Pitfalls | `project_pitfalls` (a project's known pitfalls: `action` list, add or remove; `work_start` and `board_brief` hand them over marked untrusted) |
 | Diagnose | `slow_calls` (admins: the slowest MCP calls of a project and the median, 90th percentile and maximum per tool) |
 | Check | `board_validate` (drift, and the finished-plan codes `resume-stale`, `owed-open`, `completed-without-lessons`, `phase-empty:<key>`) |

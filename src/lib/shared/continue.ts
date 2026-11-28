@@ -62,12 +62,26 @@ const NOTE_IDEA = /^from note N-[1-9][0-9]{0,8}$/;
 /** An item reference as the app writes it: the stamp form (HAPR-20261017-0950) or the old number form (HAPR-2), nothing else. */
 export const isRef = isItemRef;
 
+/** The reviews a mark can run again, one /flow-critic mode each (AFB-20261128-1233). */
+export const CONTINUE_REVIEW_KINDS = ['plan', 'code', 'mockup', 'screens'] as const;
+export type ContinueReviewKind = (typeof CONTINUE_REVIEW_KINDS)[number];
+
 /**
  * The slash command of the /flow skills: `/flow resume REF`, `/flow-audit REF`, `/flow-critic code REF`, `/flow-interview REF` and
- * `/flow REF: ` for a question. Null for a reference the app would not write.
+ * `/flow REF: ` for a question. With a review kind the Review action runs that named review, `/flow-critic plan|code|mockup|screens REF`.
+ * Null for a reference or a review kind the app would not write.
  */
-export function slashCommand(action: ContinueAction, ref: string): string | null {
+export function slashCommand(
+	action: ContinueAction,
+	ref: string,
+	review?: string | null
+): string | null {
 	if (!isRef(ref)) return null;
+	if (review != null) {
+		if (action !== 'critic' || !(CONTINUE_REVIEW_KINDS as readonly string[]).includes(review))
+			return null;
+		return `/flow-critic ${review} ${ref}`;
+	}
 	switch (action) {
 		case 'resume':
 			return `/flow resume ${ref}`;
@@ -79,8 +93,11 @@ export function slashCommand(action: ContinueAction, ref: string): string | null
 }
 
 /** The prompt of an item action, to copy. Empty for a reference the app would not write. */
-export const buildPrompt = (input: { action: ContinueAction; ref: string }): string =>
-	slashCommand(input.action, input.ref) ?? '';
+export const buildPrompt = (input: {
+	action: ContinueAction;
+	ref: string;
+	review?: string | null;
+}): string => slashCommand(input.action, input.ref, input.review) ?? '';
 
 export const isProjectKey = (value: string) => PROJECT_KEY.test(value);
 

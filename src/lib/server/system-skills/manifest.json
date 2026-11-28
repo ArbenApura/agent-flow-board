@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.38.1",
+		"version": "1.39.0",
 		"releasedAt": "2026-11-29"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.25.2",
+			"version": "1.25.3",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -226,6 +226,10 @@
 				{
 					"version": "1.25.2",
 					"hash": "a15a3c5d9e49434fdbbc7596e8eb7df7a58c83696a4063d7bfd234a92851b95a"
+				},
+				{
+					"version": "1.25.3",
+					"hash": "abdd5c33865fa8b6a9eeaf009d3619621538b7e04c71476cd9754dfc463f41b5"
 				}
 			]
 		},
@@ -757,7 +761,7 @@
 			]
 		},
 		"flow-critic": {
-			"version": "2.1.1",
+			"version": "2.2.0",
 			"history": [
 				{
 					"version": "2.0.0",
@@ -770,6 +774,10 @@
 				{
 					"version": "2.1.1",
 					"hash": "e54e424c3360132b50f131584dcb393d76eff486ec7b463121ac50dac52e8d41"
+				},
+				{
+					"version": "2.2.0",
+					"hash": "6f8cecf656584ccc85c6b9b2ed3c3b01ef46458e82adfcc2a1728f87a83a71e6"
 				}
 			]
 		},
@@ -784,6 +792,30 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.39.0",
+			"date": "2026-11-29",
+			"notes": [
+				"flow-critic 2.2.0: every review of a plan ends with review_done, after its fixes and its record log line (critic-rules.md section 5 point 7): kind, critics, pass, found, fixed, open, advisory, verdict and a one-line summary, and for a mockup review the mockup and its version. The plan shows each review that ran as a mark that goes stale when later work changes what was reviewed; the marks never block anything (AFB-20261128-1233).",
+				"flow 1.25.3: the reference names the review_done tool and the reviews field of item_get."
+			],
+			"skills": {
+				"flow": "1.25.3",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.11.3",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.10.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.2.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2"
+			}
+		},
 		{
 			"version": "1.38.1",
 			"date": "2026-11-29",

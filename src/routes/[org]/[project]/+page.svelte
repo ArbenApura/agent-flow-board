@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	// IMPORTED DEP-TYPES
 	import type { PageProps } from './$types';
-	import type { ApiFamily, ApiItem, ItemRow, Running } from '#lib/board/rows.js';
+	import type { ApiFamily, ApiItem, ApiReviews, ItemRow, Running } from '#lib/board/rows.js';
 	// IMPORTED ENVS
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -296,13 +296,19 @@
 				if (data.filters.reviewer) params.set('reviewer', data.filters.reviewer);
 				params.set('children', data.filters.children);
 				params.set('family', 'true');
-				const more: { items: ApiItem[]; nextCursor: number | null; family?: ApiFamily } = await api(
-					org,
-					`/projects/${key}/items?${params}`
-				);
+				params.set('reviews', 'true');
+				const more: {
+					items: ApiItem[];
+					nextCursor: number | null;
+					family?: ApiFamily;
+					reviews?: ApiReviews;
+				} = await api(org, `/projects/${key}/items?${params}`);
 				// The filter changed while this page was coming: it belongs to the old list and is dropped
 				if (started !== generation) return;
-				listItems = [...listItems, ...more.items.map((i) => slimItem(i, more.family))];
+				listItems = [
+					...listItems,
+					...more.items.map((i) => slimItem(i, more.family, more.reviews))
+				];
 				cursor = more.nextCursor;
 			}
 		} catch (e) {

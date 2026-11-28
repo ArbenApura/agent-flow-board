@@ -58,7 +58,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 					sort: 'activity' as const,
 					limit: COLUMN_LIMIT,
 					children,
-					family: true
+					family: true,
+					reviews: true
 				};
 				const recentOnly = status === 'COMPLETED' && cutoff;
 				const page = await listItems(ctx, recentOnly ? { ...base, changedSince: cutoff } : base);
@@ -66,7 +67,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 				let olderCount = 0;
 				if (recentOnly) {
 					// The column heading counts every completed plan, and the button says how many are older than the cutoff
-					const all = await listItems(ctx, { ...base, limit: 1, family: false });
+					const all = await listItems(ctx, { ...base, limit: 1, family: false, reviews: false });
 					total = all.total ?? total;
 					olderCount = Math.max(0, total - (page.total ?? 0));
 				}
@@ -74,7 +75,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 					status,
 					total,
 					older: olderCount,
-					items: page.items.map((i) => slimItem(i, page.family))
+					items: page.items.map((i) => slimItem(i, page.family, page.reviews))
 				};
 			})
 		);
@@ -108,13 +109,14 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 					status: wanted.length ? wanted : undefined,
 					limit: AREA_LIMIT,
 					children,
-					family: true
+					family: true,
+					reviews: true
 				});
 				return {
 					stream: a.stream,
 					scope: a.scope,
 					total: page.total ?? 0,
-					items: page.items.map((i) => slimItem(i, page.family))
+					items: page.items.map((i) => slimItem(i, page.family, page.reviews))
 				};
 			})
 		);
@@ -133,7 +135,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 		sort: 'activity',
 		limit: LIST_FIRST_PAGE,
 		children,
-		family: true
+		family: true,
+		reviews: true
 	});
 	return {
 		view,
@@ -142,7 +145,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 		areas: [],
 		list: {
 			total: page.total ?? 0,
-			items: page.items.map((i) => slimItem(i, page.family)),
+			items: page.items.map((i) => slimItem(i, page.family, page.reviews)),
 			nextCursor: page.nextCursor
 		},
 		foldedChildren: 0

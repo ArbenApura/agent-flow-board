@@ -2,6 +2,7 @@
 	// IMPORTED DEP-TYPES
 	import type { PageProps } from './$types';
 	import type { ItemView, TabEnv } from '#lib/board/item/types.js';
+	import type { ReviewKind } from '#lib/shared/reviews.js';
 	// IMPORTED ENVS
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -15,6 +16,7 @@
 	import ContinueDialog from '#lib/board/ContinueDialog.svelte';
 	import EventList from '#lib/board/EventList.svelte';
 	import PlanTab from '#lib/board/item/PlanTab.svelte';
+	import ReviewMarks from '#lib/board/item/ReviewMarks.svelte';
 	import NotesCard from '#lib/board/notes/NotesCard.svelte';
 	import {
 		DRIFT_TEXT,
@@ -98,6 +100,8 @@
 		continueAction = a;
 		continueOpen = true;
 	}
+	/** The named review a review mark asked to run again; the Review button itself always runs the code review. */
+	let continueReview = $state<ReviewKind | null>(null);
 	// An item with no creator was made by the system, and one whose creator left the organisation has no name to show
 	const creatorName = $derived(
 		d?.creator?.name ?? (d?.item.createdBy ? 'Former member' : 'System')
@@ -510,10 +514,19 @@
 				class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-line bg-surface p-5 shadow-[var(--elev-1)] max-sm:gap-x-4 max-sm:p-4"
 			>
 				<ProgressRing value={d.item.percent} label={`${d.item.ref} progress`} size={48} />
-				<div class="flex min-w-0 flex-col gap-1">
+				<!-- ON A PHONE THE TEXT COLUMN DISSOLVES (CONTENTS), SO THE REVIEWS LINE BECOMES A FULL WIDTH ROW OF THE BAND -->
+				<div class={cn('flex min-w-0 flex-col gap-1', d.reviews.length > 0 && 'max-sm:contents')}>
 					<span class="text-lg font-semibold tabular-nums" data-testid="item-percent"
 						>{d.item.percent}%, {d.item.doneSteps} of {d.item.totalSteps} steps</span
 					>
+					<ReviewMarks
+						reviews={d.reviews}
+						canRun={canContinue}
+						onrun={(kind) => {
+							continueReview = kind;
+							openContinue('critic');
+						}}
+					/>
 				</div>
 				<!-- ON A PHONE THE STATUS IS A FULL WIDTH ROW UNDER THE PERCENT: THE LABEL ON THE LEFT, THE BADGE ON THE RIGHT -->
 				<div class="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full">
@@ -710,9 +723,13 @@
 
 	<ContinueDialog
 		open={continueOpen}
-		onclose={() => (continueOpen = false)}
+		onclose={() => {
+			continueOpen = false;
+			continueReview = null;
+		}}
 		item={continueItem}
 		action={continueAction}
+		review={continueReview}
 	/>
 
 	<ResponsiveModal

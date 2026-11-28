@@ -1,6 +1,6 @@
 <script lang="ts">
 	// IMPORTED DEP-TYPES
-	import type { ContinueAction, CreateKind } from '#lib/shared/continue.js';
+	import type { ContinueAction, ContinueReviewKind, CreateKind } from '#lib/shared/continue.js';
 	// IMPORTED DEP-MODULES
 	import { untrack } from 'svelte';
 	// IMPORTED MODULES
@@ -29,6 +29,7 @@
 		onclose,
 		item,
 		action = 'resume',
+		review = null,
 		create = null
 	}: {
 		/** Always mounted with this flag, never inside an {#if}, so the close transition plays. */
@@ -38,6 +39,8 @@
 		item: { ref: string; title: string; href: string } | null;
 		/** Which workflow the prompt runs: resume the item, ask about it, audit it, review it or interview about it. */
 		action?: ContinueAction;
+		/** With the Review action, the named review to run again from a review mark (`/flow-critic <kind> REF`). Null runs the code review. */
+		review?: ContinueReviewKind | null;
 		/** Set for New plan and New task: nothing exists yet, so the idea box takes the place of the prompt box. The key is the project the page is in. */
 		create?: { kind: CreateKind; key: string; note?: string } | null;
 	} = $props();
@@ -58,6 +61,7 @@
 	/** The item and action shown, kept while the dialog slides out, so the content does not flash blank. */
 	let shown = $state<NonNullable<typeof item> | null>(null);
 	let shownAction = $state<ContinueAction>('resume');
+	let shownReview = $state<ContinueReviewKind | null>(null);
 	/** The create request shown, kept while the dialog slides out. */
 	let shownCreate = $state<NonNullable<typeof create> | null>(null);
 	/** What the person wrote after the fixed words of a New plan or New task prompt. */
@@ -75,7 +79,7 @@
 		shownCreate
 			? buildCreatePrompt({ kind: shownCreate.kind, key: shownCreate.key, idea })
 			: shown
-				? buildPrompt({ action: shownAction, ref: shown.ref })
+				? buildPrompt({ action: shownAction, ref: shown.ref, review: shownReview })
 				: ''
 	);
 	const prompt = $derived(typed ?? generated);
@@ -105,12 +109,14 @@
 		const isOpen = open;
 		const next = item;
 		const act = action;
+		const named = review;
 		const made = create;
 		untrack(() => {
 			if (isOpen && !prevOpen && (next || made)) {
 				shown = made ? null : next;
 				shownCreate = made;
 				shownAction = made ? 'ask' : act;
+				shownReview = made || act !== 'critic' ? null : named;
 				typed = null;
 				// A note hands over its reference as the idea, and the person may add to it
 				idea = made?.note ? noteIdea(made.note) : '';

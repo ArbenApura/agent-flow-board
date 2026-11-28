@@ -35,7 +35,7 @@ Attacks one published mockup against the real product. It runs only when the use
    - **Fix and publish a new version of the same mockup**, without a question: the user asked for the review, and a revision is a new version, never a second mockup. Look at the fixed page again as `/flow-mockup` section 4 says before publishing, and update the Keep and Free notes (and the `Fidelity:` line of a `high` mockup).
    - **Pass 2 runs only after a `BLOCKER`**, on the new version.
    - A finding that the mockup lacks something the plan does not contain either is not a mockup defect: say so under "Open for you".
-   - Record one `record` log line on the plan when the mockup belongs to one. No code in the repo is changed in this mode, and the mockup is never saved in the repo.
+   - Record one `record` log line on the plan when the mockup belongs to one, then, as the last act once the new version is published, `review_done` with `kind` `mockup`, the mockup and the version it ends on (`critic-rules.md` section 5 point 7). No code in the repo is changed in this mode, and the mockup is never saved in the repo.
 6. **Report**:
 
 ```

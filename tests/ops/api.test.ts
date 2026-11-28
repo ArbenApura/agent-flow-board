@@ -49,6 +49,15 @@ describe('route table', () => {
 		expect(Object.keys(record.requestBody.content['application/json'].schema.properties)).toContain(
 			'marks'
 		);
+		// The review marks are named on the item read and asked for on the item list (AFB-20261128-1233)
+		const paths = doc.paths as Record<
+			string,
+			{ get?: { summary: string; parameters: { name: string }[] } }
+		>;
+		expect(paths['/orgs/{org}/items/{item}'].get?.summary).toContain('reviews');
+		expect(
+			paths['/orgs/{org}/projects/{project}/items'].get?.parameters.map((p) => p.name)
+		).toContain('reviews');
 		const text = JSON.stringify(doc);
 		expect(text).not.toMatch(/BETTER_AUTH_SECRET|password hash|DATABASE_URL/i);
 	});

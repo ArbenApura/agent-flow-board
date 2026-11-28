@@ -122,6 +122,15 @@ Free-form notes in folders, written in a rich editor that several people can typ
 - Only a person who can write sees it, and never on a COMPLETED or REMOVED item.
 - The prompt is only ever copied, never put into a shell command. See `src/lib/shared/continue.ts`.
 
+## Review marks
+
+A plan shows which of its four reviews (Plan, Code, Mockup, Screens) ran and whether each is still current (AFB-20261128-1233; the mockup is on the plan's Mockups tab). Only reviews that ran are shown, one indicator each, in that order; there is never a count, a ratio or a mark for a review that has not run, and a plan with no review shows nothing.
+
+- **Kind icons** are the plan's own tab icons: Plan `list-checks`, Code `code-xml`, Mockup `panels-top-left`, Screens `gallery-thumbnails`, at 14 px. The icon takes the state colour: `--success` clean, `--warning` open (findings left for the person), `--muted` stale with a 6 px `--warning` dot at its top right (the progress bar's height). Never the accent.
+- **On the plan page** a `Reviews` line (the label level, muted) sits under the percent of the summary band, and is a full width row of the band on a phone. A mark is a quiet 32 px chip: 1 px `--line` border on `--surface` that darkens to `--muted` on hover and while open (a board card's hover), the icon, the name in 13 / 500 ink, and for open a `--warning-soft` count; an invisible hit area takes it to 44 px. It opens a 288 px Popover with the facts (When, Critics, Found, Fixed, Left for you), the summary as plain text, what changed when stale, and a plain `Run this review` button for a writer.
+- **On a board card** the icons sit on the steps line after `N of M steps`, the time pushed right; **in a list row** they sit under the status label, so the 72 px row keeps its height. Icons only, each with its name and state as title and label.
+- The marks inform and never block anything.
+
 ## Master and child plans
 
 A master is one card, its child plans are folded into it, and its page is a roadmap (AFB-20261123-1227; the approved mockup is on the plan's Mockups tab).

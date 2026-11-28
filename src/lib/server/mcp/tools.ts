@@ -342,6 +342,8 @@ export function summarize(d: ItemDetail, fields: string[] = []) {
 	const owedSection = d.sections.find((x) => x.slug === OWED_SLUG);
 	const owed = parseOwed(owedSection?.body);
 	if (owed.length) out.owed = owed;
+	// The reviews that ran, each with its state (AFB-20261128-1233). Each carries untrusted: true, its summary being agent-written
+	out.reviews = d.reviews;
 	const notesAsked = fields.includes('notes');
 	for (const [slug, key] of Object.entries(NOTES)) {
 		const s = d.sections.find((x) => x.slug === slug);

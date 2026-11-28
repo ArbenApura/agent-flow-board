@@ -29,6 +29,15 @@ describe('slimItem', () => {
 		expect(slimItem({ ...BASE, createdBy: 'user-1' }).createdBy).toBe('user-1');
 	});
 
+	it('carries the reviews that ran, and none for a plan with no review (AFB-20261128-1233)', () => {
+		const reviews = { i1: [{ kind: 'code' as const, state: 'open' as const }] };
+		expect(slimItem(BASE, undefined, reviews).reviews).toEqual([{ kind: 'code', state: 'open' }]);
+		expect(slimItem({ ...BASE, id: 'i2' }, undefined, reviews).reviews).toEqual([]);
+		expect(slimItem(BASE).reviews).toEqual([]);
+		// Every call in a map is an arrow, so the index never takes the place of the family or the reviews
+		expect([BASE].map((i) => slimItem(i, undefined, reviews))[0].reviews).toHaveLength(1);
+	});
+
 	it('gives null for an imported plan with no creator', () => {
 		expect(slimItem({ ...BASE, createdBy: null }).createdBy).toBeNull();
 		expect(slimItem(BASE).createdBy).toBeNull();

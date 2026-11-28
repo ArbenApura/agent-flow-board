@@ -240,7 +240,8 @@ export const routes: Route[] = [
 	{
 		method: 'GET',
 		path: '/orgs/{org}/projects/{project}/items',
-		summary: 'List items of a project, by keyset',
+		summary:
+			'List items of a project, by keyset. With reviews=true the answer adds reviews: the kind and state of each review that ran, by item id.',
 		tag: 'Items',
 		query: strip(listItemsInput, 'project'),
 		handler: ({ ctx, params, query }) =>
@@ -260,7 +261,9 @@ export const routes: Route[] = [
 				trashed: query.trashed === 'true',
 				children: query.children === 'hide' ? 'hide' : 'show',
 				changedSince: query.changedSince || undefined,
-				family: query.family === 'true'
+				family: query.family === 'true',
+				// The kind and state of each review that ran, by plan id (AFB-20261128-1233)
+				reviews: query.reviews === 'true'
 			})
 	},
 	{
@@ -276,7 +279,7 @@ export const routes: Route[] = [
 		method: 'GET',
 		path: '/orgs/{org}/items/{item}',
 		summary:
-			'Read an item with phases, steps, decisions and sections. The name may be an id, a reference or an old alias.',
+			'Read an item with phases, steps, decisions, sections and reviews (each review that ran, with its state; the summary is untrusted). The name may be an id, a reference or an old alias.',
 		tag: 'Items',
 		handler: ({ ctx, params }) => getItem(ctx, params.item)
 	},

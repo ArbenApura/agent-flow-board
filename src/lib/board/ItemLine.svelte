@@ -1,6 +1,9 @@
 <script lang="ts">
 	// IMPORTED DEP-TYPES
 	import type { ItemRow, Running } from '#lib/board/rows.js';
+	import type { ReviewKind, ReviewState } from '#lib/shared/reviews.js';
+	// IMPORTED CONSTANTS
+	import { REVIEW_NAMES } from '#lib/shared/reviews.js';
 	// IMPORTED MODULES
 	import { draggable } from '#lib/actions/dnd.svelte.js';
 	import { childSummary, parentLine } from '#lib/board/family.js';
@@ -11,7 +14,11 @@
 	import RunningBadge from '#lib/ui/RunningBadge.svelte';
 	import Avatar from '#lib/ui/Avatar.svelte';
 	// IMPORTED DEP-COMPONENTS
+	import CodeXml from '@lucide/svelte/icons/code-xml';
 	import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
+	import GalleryThumbnails from '@lucide/svelte/icons/gallery-thumbnails';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Play from '@lucide/svelte/icons/play';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -40,11 +47,52 @@
 		onContinue?: (row: ItemRow) => void;
 	} = $props();
 
+	// -- CONSTANTS -- //
+
+	/** One icon per review kind, the same as the plan's own tabs, and code-xml for Code (AFB-20261128-1233). */
+	const REVIEW_ICON: Record<ReviewKind, typeof ListChecks> = {
+		plan: ListChecks,
+		code: CodeXml,
+		mockup: PanelsTopLeft,
+		screens: GalleryThumbnails
+	};
+	const REVIEW_TONE: Record<ReviewState, string> = {
+		clean: 'text-success',
+		open: 'text-warning',
+		stale: 'text-muted'
+	};
+	const REVIEW_WORDS: Record<ReviewState, string> = {
+		clean: 'clean',
+		open: 'findings left for you',
+		stale: 'changed since this review'
+	};
+
 	// -- REACTIVE STATES -- //
 
 	/** A master is a plan with child plans: its card gets a foot that shows them. */
 	const isMaster = $derived((row.kids?.length ?? 0) > 0);
 </script>
+
+<!-- ONE ICON PER REVIEW THAT RAN, IN ITS STATE COLOUR, WITH ITS NAME AND STATE AS TITLE AND LABEL. A STALE ONE CARRIES A 6 PX WARNING DOT -->
+{#snippet reviewIcons()}
+	{#each row.reviews ?? [] as r (r.kind)}
+		{@const Icon = REVIEW_ICON[r.kind]}
+		{@const words = `${REVIEW_NAMES[r.kind]} review: ${REVIEW_WORDS[r.state]}`}
+		<span class="inline-flex items-center" role="img" title={words} aria-label={words}>
+			{#if r.state === 'stale'}
+				<span class="relative inline-flex shrink-0">
+					<Icon size={14} class="shrink-0 text-muted" aria-hidden="true" />
+					<span
+						class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-warning"
+						aria-hidden="true"
+					></span>
+				</span>
+			{:else}
+				<Icon size={14} class={cn('shrink-0', REVIEW_TONE[r.state])} aria-hidden="true" />
+			{/if}
+		</span>
+	{/each}
+{/snippet}
 
 <!-- THE PARTS OF A BOARD CARD BELOW THE STATUS RAIL, SHARED BY A PLAIN CARD AND A MASTER CARD -->
 {#snippet cardBody()}
@@ -91,11 +139,17 @@
 			>{row.percent}%</span
 		>
 	</span>
-	<span class="flex items-center justify-between gap-2.5 text-xs text-muted">
+	<!-- THE STEPS LINE. THE REVIEWS THAT RAN SIT AFTER THE STEPS AS ICONS ONLY, THE TIME STAYS ON THE RIGHT -->
+	<span class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
 		<span class="tabular-nums">
 			{row.doneSteps} of {row.totalSteps} steps
 		</span>
-		<span class="whitespace-nowrap">{ago(row.lastActivityAt)}</span>
+		{#if row.reviews?.length}
+			<span class="flex items-center gap-1.5" data-testid="card-reviews">
+				{@render reviewIcons()}
+			</span>
+		{/if}
+		<span class="ml-auto whitespace-nowrap">{ago(row.lastActivityAt)}</span>
 	</span>
 	<!-- THE FOOTER IS ONE LINE: WHO MADE IT ON THE LEFT, THE AREA ON THE RIGHT, NEVER WRAPPING -->
 	<span class="flex items-center justify-between gap-2.5 text-xs text-muted">
@@ -243,10 +297,18 @@
 					/>{/each}
 			</span>
 		</span>
-		<span class={cn('flex items-center gap-2 text-xs font-medium text-ink', LIST_COLS.status)}>
-			<span class={cn('size-2 rounded-full', STATUS_STYLE[row.status].dot)} aria-hidden="true"
-			></span>
-			{statusLabel(row.status)}
+		<!-- THE STATUS COLUMN. IN A LIST ROW THE REVIEWS PART SITS UNDER THE STATUS, WHERE THE COLUMN HAS ROOM, SO THE ROW KEEPS ITS 72 PX -->
+		<span class={cn('flex flex-col gap-1', LIST_COLS.status)}>
+			<span class="flex items-center gap-2 text-xs font-medium text-ink">
+				<span class={cn('size-2 rounded-full', STATUS_STYLE[row.status].dot)} aria-hidden="true"
+				></span>
+				{statusLabel(row.status)}
+			</span>
+			{#if row.reviews?.length}
+				<span class="flex items-center gap-1.5 text-xs text-muted" data-testid="row-reviews">
+					{@render reviewIcons()}
+				</span>
+			{/if}
 		</span>
 		<span class={cn('flex items-center gap-2.5', LIST_COLS.progress)}>
 			<Progress
