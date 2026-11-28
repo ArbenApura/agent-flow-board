@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.37.0",
+		"version": "1.37.1",
 		"releasedAt": "2026-11-28"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.25.0",
+			"version": "1.25.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -217,6 +217,10 @@
 				},
 				{
 					"version": "1.25.0",
+					"hash": "c3effe3e1f78cee19ed2d26766cd73f5b6231c6917d8cc933fcf903dad34ff29"
+				},
+				{
+					"version": "1.25.1",
 					"hash": "3d8bd7f3b09e6e675b7140dc43b3b7f84da82810579d970efb12a6693e0ad57b"
 				}
 			]
@@ -404,7 +408,7 @@
 			]
 		},
 		"flow-mockup": {
-			"version": "1.11.2",
+			"version": "1.11.3",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -500,6 +504,10 @@
 				},
 				{
 					"version": "1.11.2",
+					"hash": "bdbddff5271522dc3107211accd66775858e4bf0416e5d468574f28335090e84"
+				},
+				{
+					"version": "1.11.3",
 					"hash": "922800677a536e7324ee423a3327b65578a759ec5e9530341e796e88ccc98274"
 				}
 			]
@@ -768,6 +776,31 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.37.1",
+			"date": "2026-11-28",
+			"notes": [
+				"The AFB Browser with a window (AFB-20261128-1126, needs bridge 0.15.1): every tab stays in its one window and a tab works behind the others, so the taskbar button no longer flashes. The tab a person looks at changes only when they click one.",
+				"flow 1.25.1: screens.md says that a clean tab is isolated only in a browser with no window and is an ordinary tab of the one window otherwise, that a changed draft is shown with reload or goto and never opened again, and that opening or selecting a tab never brings it to the front.",
+				"flow-mockup 1.11.3: the same rule for the clean tab of a mockup, reload for a changed draft, and browser done when the looking is finished."
+			],
+			"skills": {
+				"flow": "1.25.1",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.11.3",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.9.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.1.1",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2"
+			}
+		},
 		{
 			"version": "1.37.0",
 			"date": "2026-11-28",
