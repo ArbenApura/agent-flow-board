@@ -108,8 +108,11 @@ function writeJson(file, value) {
 export const readState = () => readJson(stateFile());
 export const writeState = (state) => writeJson(stateFile(), state);
 export const clearState = () => rmSync(stateFile(), { force: true });
-export function readRegistry() {
+/** `strict` throws when the file is there but could not be read (it was being written), so a caller never takes that for "no tabs". */
+export function readRegistry(strict = false) {
     const found = readJson(registryFile());
+    if (strict && !found && existsSync(registryFile()))
+        throw new Error('The list of sessions could not be read just now.');
     return found && typeof found.nextTab === 'number' && found.sessions
         ? found
         : { nextTab: 1, sessions: {} };
