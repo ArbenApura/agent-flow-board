@@ -85,7 +85,7 @@ const isRepoRoot = (at) => existsSync(join(at, '.git')) || (existsSync(join(at, 
  * True when the folder, or any folder above it, is a git repository. Both the path as written and the real path behind any
  * link or junction on it are walked, so a link into a repo is caught as well.
  */
-function insideRepo(folder) {
+export function insideRepo(folder) {
     const starts = new Set([resolve(folder)]);
     try {
         starts.add(realpathSync(folder));
@@ -254,6 +254,16 @@ export async function pushMockup(o) {
         warnings
     };
 }
+function readBeside(file) {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8'));
+    }
+    catch {
+        return null;
+    }
+}
+/** True for an address of this computer. */
+const isLocalHost = (host) => /^(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9.-]+\.localhost)(:\d+)?$/i.test(host);
 /** Uploads one screenshot of a changed screen by path (AFB-20261124-0926). Never queued: a failure is said out loud and run again. */
 export async function pushScreen(o) {
     if (!o.token)
@@ -262,6 +272,19 @@ export async function pushScreen(o) {
         throw new Error('Name the plan (--item).');
     const png = readFileChecked(o.file, Object.keys(SCREEN_CONTENT_TYPES), MAX_SCREEN_PUSH_BYTES, 'screenshot');
     const contentType = SCREEN_CONTENT_TYPES[extname(o.file).toLowerCase()] ?? 'image/png';
+    // A PICTURE THE AFB BROWSER CAPTURED SAYS WHERE IT CAME FROM: BROWSING IS OPEN TO ANY SITE, WHAT IS STORED ON THE BOARD IS NOT (AFB-20261128-1126)
+    const host = readBeside(`${o.file}.json`)?.host ?? '';
+    if (host && !isLocalHost(host) && !o.otherHost) {
+        const allowed = (o.appHosts ?? []).map((h) => h.toLowerCase());
+        if (!allowed.includes(host.toLowerCase()) &&
+            !allowed.includes(host.toLowerCase().replace(/:\d+$/, '')))
+            throw new Error(`This picture was captured on ${host}, which is not named as this plan's app. Add --app-host ${host} when it is the app's own address, or --other-host to push it anyway. A page that shows a token, a password or real people's data is never pushed.`);
+    }
+    // THE MARKERS BESIDE THE PICTURE BELONG TO EXACTLY THAT PICTURE, OR THEY ARE NOT SENT
+    const marksFile = readBeside(`${o.file}.marks.json`);
+    const checksum = createHash('sha256').update(png).digest('hex');
+    if (marksFile && (marksFile.checksum !== checksum || !Array.isArray(marksFile.marks)))
+        throw new Error('The markers beside this picture belong to another capture of it. Capture the screen again, then push.');
     const q = new URLSearchParams({
         item: o.item,
         screen: o.screen,
@@ -281,7 +304,25 @@ export async function pushScreen(o) {
     if (!res.ok)
         throw new Error(await failure(res));
     const made = (await res.json());
-    return { id: made.screen.id, role: made.screen.role, image: `${o.server}${made.screen.image}` };
+    const pushed = {
+        id: made.screen.id,
+        role: made.screen.role,
+        image: `${o.server}${made.screen.image}`
+    };
+    if (!marksFile)
+        return pushed;
+    const marksBody = JSON.stringify({ checksum, marks: marksFile.marks });
+    // The picture is stored: its markers go in a request of their own, tied to it by the checksum (the picture travels as a raw body, so they cannot ride with it)
+    const sent = await call(o, 'PUT', `/orgs/${encodeURIComponent(o.org)}/screens/${encodeURIComponent(made.screen.id)}/marks`, marksBody, { 'content-type': 'application/json' }, 
+    // The id names the picture and these exact markers: the same picture with other markers is another request, never a conflict
+    `screen-marks-${made.screen.id}-${checksum.slice(0, 12)}-${createHash('sha256').update(marksBody).digest('hex').slice(0, 12)}`.slice(0, 80));
+    if (!sent.ok)
+        throw new Error(`The picture is stored but its markers are not: ${await failure(sent)} Capture the screen again with its markers, then push.`);
+    const stored = (await sent.json().catch(() => null))?.markers;
+    // An older board answers without a count: it stored nothing, and saying nothing would hide that
+    if (typeof stored !== 'number')
+        throw new Error('The picture is stored, but this board does not store markers yet. Update the board, then run the same command again.');
+    return { ...pushed, markers: stored };
 }
 /** Uploads the project's kit file (its built stylesheet and fonts) by path, the same way. The warnings are printed and never change the exit code. */
 export async function pushKit(o) {

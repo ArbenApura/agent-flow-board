@@ -10,8 +10,11 @@
 // agent-flow-board hooks setup codex|claude --org <slug> --server <url> [--dir <repo>] [--global]   write the hooks into the repo's .codex/hooks.json (--global: ~/.codex/hooks.json)
 // agent-flow-board git-hook install|uninstall|check          the warn-only post-commit hook
 // (the browser check commands were removed: agent-flow-board check ... prints one line and exits 1)
+// agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board test surfaces --server <url> --org <slug> --project <key> [--dir <repo>] [--print]   send the pages, MCP tools and API endpoints of a SvelteKit repo to the Testing coverage view
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
+// agent-flow-board report init --item <ref> --dir <scratch folder> --server <url> --org <slug>   write a report draft and the plan's pictures into a folder outside any repo
+// agent-flow-board report build <report.json> --item <ref> --server <url> --org <slug>           have the board check the report, print it to PDF here and save it on the plan
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
 // agent-flow-board mockup pull <mockup id> --out <file.html> --server <url> --org <slug>   save a mockup's HTML to one new file outside any repo
@@ -20,8 +23,8 @@
 // agent-flow-board mockup renders <mockup id> --server <url> --org <slug> [--version <n>] [--widths 408,820,1280,1600] [--render-states a,b]   re-render an existing version, no file written
 // IMPORTED DEP-MODULES
 import { randomBytes } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runBridge } from './bridge.js';
 import { ADAPTERS, runHook } from './hooks/adapters.js';
@@ -29,7 +32,7 @@ import { callHook } from './hooks/call.js';
 import { checkCommit, installGitHook, lastCommitMessage, uninstallGitHook } from './hooks/gitHook.js';
 import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup } from './hooks/setup.js';
-import { applyStatusFile, readDue } from './hooks/statusFile.js';
+import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
 import { deviceLogin } from './device.js';
 import { checkOrgAccess } from './orgAccess.js';
 import { listParts, pullParts, pushBundle, pushShell } from './bundle.js';
@@ -99,6 +102,31 @@ const tokenFor = (server, org, legacy = false) => process.env.AFB_TOKEN ??
     (org && legacy ? store.get(accountKey(server)) : null);
 const queue = new Queue(join(configDir(), 'queue.json'));
 const fetchImpl = (input, init) => fetch(input, init);
+/**
+ * Gives back the browser tabs of a conversation that ends: `browser done` for its board session, started on its own so the hook stays
+ * quick. Nothing happens when the AFB Browser was never used on this computer, and a failure here never fails the hook.
+ */
+function tidyBrowser(externalId) {
+    try {
+        if (!statusName(externalId) || !existsSync(join(configDir(), 'browser', 'sessions.json')))
+            return;
+        const file = join(configDir(), 'status', `${externalId}.json`);
+        const read = JSON.parse(readFileSync(file, 'utf8'));
+        const session = read?.status?.sessionId;
+        if (typeof session !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(session))
+            return;
+        // The pictures stay: the conversation may have ended before its captures were pushed
+        const args = [process.argv[1], 'browser', 'done', '--session', session, '--keep-scratch'];
+        spawn(process.execPath, args, {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true
+        }).unref();
+    }
+    catch {
+        /* No status file, or no browser: nothing to give back */
+    }
+}
 async function readStdin() {
     const chunks = [];
     for await (const c of process.stdin)
@@ -134,8 +162,17 @@ async function belongsToOrg(server, org, token) {
 async function main() {
     if (cmd === 'check') {
         // The browser check commands were removed from Agent Flow Board (AFB-20261123-0936): one plain line, never a usage list
-        log("Browser checks were removed from Agent Flow Board. Update the flow skills with the flow_skills tool and look at a changed screen in your tool's own browser.");
+        log('Browser checks were removed from Agent Flow Board. Update the flow skills with the flow_skills tool and look at a changed screen with: agent-flow-board browser help');
         process.exit(1);
+    }
+    if (cmd === 'browser') {
+        // The AFB Browser (AFB-20261128-1126): one shared visible Chromium with the person's sign-ins. Loaded here, so the hooks never load the browser code
+        const { runBrowserCommand } = await import('./browser/wrapper.js');
+        const code = await runBrowserCommand(args.slice(1), {
+            out: (text) => process.stdout.write(text),
+            log
+        });
+        process.exit(code);
     }
     if (cmd === 'hook') {
         // A hook prints exactly one JSON object and always exits 0, so it can never break the tool that runs it
@@ -153,6 +190,9 @@ async function main() {
                         !readDue(join(configDir(), 'status'), event.externalId))
                         return null;
                     const asked = Date.now();
+                    // A conversation that ends gives its browser tabs back, so a forgotten tab never stays open (AFB-20261128-1126)
+                    if (event.event === 'end')
+                        tidyBrowser(event.externalId);
                     const answer = await callHook({ server, token, fetch: fetchImpl }, event);
                     // The status goes to this conversation's file, never to the tool. A failed write never fails the hook.
                     applyStatusFile(join(configDir(), 'status'), event, answer, asked);
@@ -246,7 +286,7 @@ async function main() {
     if (cmd === 'screen') {
         // One screenshot of a changed screen goes up as a raw PNG over /api/v1, never queued (AFB-20261124-0926)
         if (args[1] !== 'push' || !args[2] || args[2].startsWith('--')) {
-            log('Usage: agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px> [--caption <text>] [--note <text>] [--phase <key>]');
+            log('Usage: agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px> [--caption <text>] [--note <text>] [--phase <key>] [--app-host <host>] [--other-host]\nA picture taken with `agent-flow-board browser capture` brings its markers (the .marks.json beside it) and its host with it.');
             process.exit(2);
         }
         const server = serverUrl();
@@ -287,9 +327,74 @@ async function main() {
             caption: flag('--caption'),
             note: flag('--note'),
             phase: flag('--phase'),
+            // A picture captured by the AFB Browser carries its host: localhost is the app, other hosts are named or waved through on purpose
+            appHosts: (listFlag(args, '--app-host') ?? '').split(',').filter(Boolean),
+            otherHost: args.includes('--other-host'),
             log
         });
         process.stdout.write(JSON.stringify(pushed) + '\n');
+        return;
+    }
+    if (cmd === 'report') {
+        // The PDF report of a plan (AFB-20261128-1144): `init` writes a draft and the plan's pictures into a scratch folder,
+        // `build` has the board check it, prints it here and saves it on the plan. Never queued.
+        const sub = args[1];
+        const file = sub === 'build' ? args[2] : undefined;
+        const dir = flag('--dir');
+        const item = flag('--item');
+        if ((sub !== 'init' && sub !== 'build') ||
+            !item ||
+            (sub === 'init' && !dir) ||
+            (sub === 'build' && (!file || file.startsWith('--')))) {
+            log('Usage: agent-flow-board report init --item <ref> --dir <scratch folder> --server <url> --org <slug>\n       agent-flow-board report build <report.json> --item <ref> --server <url> --org <slug>\nThe folder must be outside any repository. A report is made only when the person asks for one.');
+            process.exit(2);
+        }
+        const server = serverUrl();
+        const org = orgFlag();
+        if (!org) {
+            log('Say which organisation: --org <slug>.');
+            process.exit(2);
+        }
+        const access = await checkOrgAccess({
+            server,
+            org,
+            token: tokenFor(server, org, true),
+            fetch: fetchImpl,
+            fromEnv: Boolean(process.env.AFB_TOKEN)
+        });
+        if (!access.ok) {
+            log(access.message);
+            process.exit(1);
+        }
+        const { initReport, buildReport } = await import('./report.js');
+        const common = {
+            server,
+            org,
+            token: tokenFor(server, org, true) ?? '',
+            fetch: fetchImpl,
+            item,
+            log
+        };
+        if (sub === 'init') {
+            process.stdout.write(JSON.stringify(await initReport({ ...common, dir: dir })) + '\n');
+            return;
+        }
+        // The printing browser is loaded here and nowhere else, so the hooks never load it
+        const { renderReport } = await import('./reportRender.js');
+        try {
+            const built = await buildReport({ ...common, file: file, render: renderReport });
+            if (!built.ok) {
+                log('The wording of the report was refused. Reword these and build again:');
+                for (const line of built.refusals)
+                    log(`- ${line}`);
+            }
+            process.stdout.write(JSON.stringify(built) + '\n');
+            if (!built.ok)
+                process.exitCode = 1;
+        }
+        finally {
+            await closeBrowserPool();
+        }
         return;
     }
     if (cmd === 'mockup') {
