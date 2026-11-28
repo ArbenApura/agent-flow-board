@@ -13,6 +13,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapterNode(),
+			// A TEST RUN GETS A GENERATED FOLDER OF ITS OWN. With the shared one, vitest rewrote .svelte-kit/generated/dev/env of a running
+			// dev server with the .env.test values (another base address and auth secret), which broke its sign-in until it was restarted
+			...(process.env.VITEST ? { outDir: 'node_modules/.svelte-kit-test' } : {}),
 			// Form posts are checked by our own origin check in hooks.server.ts, which exempts the token, device, registration, API and MCP endpoints (called by tools that send no Origin)
 			csrf: { trustedOrigins: ['*'] }
 		})
