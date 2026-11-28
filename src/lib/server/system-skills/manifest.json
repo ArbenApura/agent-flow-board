@@ -1,6 +1,6 @@
 {
 	"bundle": {
-		"version": "1.37.1",
+		"version": "1.38.0",
 		"releasedAt": "2026-11-28"
 	},
 	"skills": {
@@ -550,7 +550,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.9.0",
+			"version": "1.10.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -607,6 +607,10 @@
 				{
 					"version": "1.9.0",
 					"hash": "7d220a201b74dfbf4dfcb703b7368ce06018effc8aec51ce30d8f4c40b2da855"
+				},
+				{
+					"version": "1.10.0",
+					"hash": "1cfc90e047ebc41d78cd465edb0455b53ab73d091c575f692e8b17aa0fb89936"
 				}
 			]
 		},
@@ -776,6 +780,30 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.38.0",
+			"date": "2026-11-28",
+			"notes": [
+				"flow-align 1.10.0: the preferences interview. When /flow-align writes the preferences block for the first time, or an upgrade adds keys, it asks the person for the values of the new keys with the question tool (the default first, one line on what each option does) instead of writing defaults silently; a key the person already set is never asked again, and with no question tool the defaults are written and named in the report.",
+				"flow-align 1.10.0: with the browser key it also asks whether the AFB Browser shows a window on this computer (no window, a window on this screen, a window on another screen) and applies the answer with agent-flow-board browser window. The place of a window belongs to one computer, so it is not a key of the shared rulebook."
+			],
+			"skills": {
+				"flow": "1.25.1",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.11.3",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.10.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.1.1",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2"
+			}
+		},
 		{
 			"version": "1.37.1",
 			"date": "2026-11-28",
