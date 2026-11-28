@@ -208,7 +208,7 @@ const isRepoRoot = (at: string) =>
  * True when the folder, or any folder above it, is a git repository. Both the path as written and the real path behind any
  * link or junction on it are walked, so a link into a repo is caught as well.
  */
-function insideRepo(folder: string): boolean {
+export function insideRepo(folder: string): boolean {
 	const starts = new Set([resolve(folder)]);
 	try {
 		starts.add(realpathSync(folder));

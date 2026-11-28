@@ -12,6 +12,8 @@
 // (the browser check commands were removed: agent-flow-board check ... prints one line and exits 1)
 // agent-flow-board test surfaces --server <url> --org <slug> --project <key> [--dir <repo>] [--print]   send the pages, MCP tools and API endpoints of a SvelteKit repo to the Testing coverage view
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
+// agent-flow-board report init --item <ref> --dir <scratch folder> --server <url> --org <slug>   write a report draft and the plan's pictures into a folder outside any repo
+// agent-flow-board report build <report.json> --item <ref> --server <url> --org <slug>           have the board check the report, print it to PDF here and save it on the plan
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
 // agent-flow-board mockup pull <mockup id> --out <file.html> --server <url> --org <slug>   save a mockup's HTML to one new file outside any repo
@@ -317,6 +319,71 @@ async function main() {
 			log
 		});
 		process.stdout.write(JSON.stringify(pushed) + '\n');
+		return;
+	}
+	if (cmd === 'report') {
+		// The PDF report of a plan (AFB-20261128-1144): `init` writes a draft and the plan's pictures into a scratch folder,
+		// `build` has the board check it, prints it here and saves it on the plan. Never queued.
+		const sub = args[1];
+		const file = sub === 'build' ? args[2] : undefined;
+		const dir = flag('--dir');
+		const item = flag('--item');
+		if (
+			(sub !== 'init' && sub !== 'build') ||
+			!item ||
+			(sub === 'init' && !dir) ||
+			(sub === 'build' && (!file || file.startsWith('--')))
+		) {
+			log(
+				'Usage: agent-flow-board report init --item <ref> --dir <scratch folder> --server <url> --org <slug>\n       agent-flow-board report build <report.json> --item <ref> --server <url> --org <slug>\nThe folder must be outside any repository. A report is made only when the person asks for one.'
+			);
+			process.exit(2);
+		}
+		const server = serverUrl();
+		const org = orgFlag();
+		if (!org) {
+			log('Say which organisation: --org <slug>.');
+			process.exit(2);
+		}
+		const access = await checkOrgAccess({
+			server,
+			org,
+			token: tokenFor(server, org, true),
+			fetch: fetchImpl,
+			fromEnv: Boolean(process.env.AFB_TOKEN)
+		});
+		if (!access.ok) {
+			log(access.message);
+			process.exit(1);
+		}
+		const { initReport, buildReport } = await import('./report.js');
+		const common = {
+			server,
+			org,
+			token: tokenFor(server, org, true) ?? '',
+			fetch: fetchImpl,
+			item,
+			log
+		};
+		if (sub === 'init') {
+			process.stdout.write(
+				JSON.stringify(await initReport({ ...common, dir: dir as string })) + '\n'
+			);
+			return;
+		}
+		// The printing browser is loaded here and nowhere else, so the hooks never load it
+		const { renderReport } = await import('./reportRender.js');
+		try {
+			const built = await buildReport({ ...common, file: file as string, render: renderReport });
+			if (!built.ok) {
+				log('The wording of the report was refused. Reword these and build again:');
+				for (const line of built.refusals) log(`- ${line}`);
+			}
+			process.stdout.write(JSON.stringify(built) + '\n');
+			if (!built.ok) process.exitCode = 1;
+		} finally {
+			await closeBrowserPool();
+		}
 		return;
 	}
 	if (cmd === 'mockup') {
