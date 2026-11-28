@@ -1539,9 +1539,14 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 		async (a, { ctx }) => {
 			const rows = await listComments(ctx, a.item);
 			return {
-				comments: rows
-					.slice(0, 50)
-					.map((c) => ({ id: c.id, body: c.body, untrusted: c.untrusted, at: c.createdAt }))
+				comments: rows.slice(0, 50).map((c) => ({
+					id: c.id,
+					body: c.body,
+					untrusted: c.untrusted,
+					at: c.createdAt,
+					editedAt: c.editedAt,
+					reactions: c.reactions.map((r) => ({ emoji: r.emoji, count: r.count }))
+				}))
 			};
 		}
 	);

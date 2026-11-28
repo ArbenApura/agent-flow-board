@@ -41,9 +41,16 @@ describe('itemTabsFrom', () => {
 			docs: 2,
 			mockups: 1,
 			screens: 0,
-			testing: 0
+			testing: 0,
+			files: 0,
+			discussion: 0
 		});
 		expect(got?.active).toBe('docs');
+	});
+	it('reads the Files and Discussion counts from the first paint, before their lists stream in', () => {
+		const got = itemTabsFrom(ITEM_ROUTE, data({ talk: { files: 4, discussion: 3 } }), params());
+		expect(got?.counts.files).toBe(4);
+		expect(got?.counts.discussion).toBe(3);
 	});
 	it('has no Checks tab (browser checks were removed), and an old ?tab=checks link opens the plan', () => {
 		const got = itemTabsFrom(ITEM_ROUTE, data(), params('tab=checks'));
@@ -80,7 +87,9 @@ describe('itemTabsFrom', () => {
 			docs: 0,
 			mockups: 0,
 			screens: 0,
-			testing: 0
+			testing: 0,
+			files: 0,
+			discussion: 0
 		});
 	});
 	it('shows the Testing tab with its count on a plan with test cases (AFB-20261127-0438), and hides it otherwise', () => {

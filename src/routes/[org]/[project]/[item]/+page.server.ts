@@ -4,7 +4,7 @@ import type { PageServerLoad } from './$types';
 import { error, redirect } from '@sveltejs/kit';
 // IMPORTED MODULES
 import { renderMarkdownCached } from '#lib/markdown.js';
-import { itemCore, itemExtras } from '#lib/server/ops/board.js';
+import { itemCore, itemExtras, itemTalkCounts } from '#lib/server/ops/board.js';
 import { OpError } from '#lib/server/ops/context.js';
 import { childContext, pageError } from '#lib/server/web/ctx.js';
 import { itemMockups } from '#lib/server/web/itemMockups.js';
@@ -51,6 +51,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 		const testing = await itemTesting(ctx, d.item.ref, url.searchParams.get('tab') === 'testing');
 		// The PDF report of this plan, when it has one: its tab shows only then (AFB-20261128-1144)
 		const report = await itemReport(ctx, d.item.ref);
+		// The counts of the Files and Discussion tabs come with the first paint; the lists stream in below
+		const talk = await itemTalkCounts(ctx, d.item);
 		// Discussion, files and activity are not on the first tab, so they stream in after the page is sent
 		const extras = itemExtras(ctx, d.item).then((x) => ({
 			...x,
@@ -67,6 +69,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			screens,
 			testing,
 			report,
+			talk,
 			extras,
 			detail: {
 				...d,

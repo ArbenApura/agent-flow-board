@@ -5,7 +5,16 @@ import type { DbHandle } from '../db/client';
 // IMPORTED DEP-MODULES
 import { eq, sql } from 'drizzle-orm';
 // IMPORTED MODULES
-import { comment, event, item, member, step, user } from '../db/schema';
+import {
+	attachment,
+	comment,
+	commentReaction,
+	event,
+	item,
+	member,
+	step,
+	user
+} from '../db/schema';
 import { withTenant } from '../db/tenant';
 
 // -- CONSTANTS -- //
@@ -51,6 +60,9 @@ export async function deleteUserAccount(
 				.returning({ id: event.id });
 			eventsAnonymised += done.length;
 			await tx.update(comment).set({ authorId: null }).where(eq(comment.authorId, userId));
+			// The foreign keys would do the same when the user row goes; done here too so it happens inside each org's tenant context
+			await tx.delete(commentReaction).where(eq(commentReaction.userId, userId));
+			await tx.update(attachment).set({ createdBy: null }).where(eq(attachment.createdBy, userId));
 			await tx.update(step).set({ doneBy: null }).where(eq(step.doneBy, userId));
 			await tx.update(item).set({ createdBy: null }).where(eq(item.createdBy, userId));
 			await tx.update(item).set({ deletedBy: null }).where(eq(item.deletedBy, userId));

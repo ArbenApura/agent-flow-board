@@ -122,6 +122,8 @@ describe('migration 0053_remove_browser_checks', () => {
 		const markTables = ['screen_mark'];
 		// And for the review table of 0065 (AFB-20261128-1233)
 		markTables.push('item_review');
+		// And for the reaction table of 0066 (AFB-20261128-1227)
+		markTables.push('comment_reaction');
 		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables, ...markTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
@@ -167,7 +169,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0062_testing',
 			'0063_report',
 			'0064_screen_mark',
-			'0065_item_review'
+			'0065_item_review',
+			'0066_comment_reactions'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

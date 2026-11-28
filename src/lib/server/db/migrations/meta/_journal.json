@@ -463,6 +463,13 @@
       "when": 1795907817650,
       "tag": "0065_item_review",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795907859347,
+      "tag": "0066_comment_reactions",
+      "breakpoints": true
     }
   ]
 }

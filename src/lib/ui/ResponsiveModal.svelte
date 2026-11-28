@@ -22,6 +22,7 @@
 		size = 'md',
 		variant = 'dialog',
 		heading,
+		actions,
 		flush = false
 	}: {
 		/** Always mounted with this flag, never inside an {#if}, so the out transition plays. */
@@ -39,6 +40,8 @@
 		variant?: 'dialog' | 'drawer' | 'top';
 		/** A header with more than text (badges beside the name). It replaces the plain title in the heading, which still labels the dialog, so its text is the dialog's name. */
 		heading?: Snippet;
+		/** Buttons beside the Close button in the header (a viewer's Download), outside the heading so they are not part of its name. */
+		actions?: Snippet;
 		/** The body has no padding and does not scroll by itself: a viewer inside it fills the room and scrolls its own content. */
 		flush?: boolean;
 	} = $props();
@@ -145,6 +148,9 @@
 					<h2 id={titleId} class="min-w-0 flex-1 text-lg font-semibold">
 						{#if heading}{@render heading()}{:else}{title}{/if}
 					</h2>
+					{#if actions}
+						<span class="flex shrink-0 items-center gap-2">{@render actions()}</span>
+					{/if}
 					<button
 						type="button"
 						aria-label="Close dialog"

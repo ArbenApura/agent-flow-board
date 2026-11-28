@@ -12,18 +12,23 @@ import { z } from 'zod';
 // IMPORTED MODULES
 import {
 	addComment,
+	commentEditInput,
 	commentInput,
 	createTask,
 	decisionInput,
+	deleteComment,
 	deleteDecision,
 	deleteTask,
+	editComment,
 	listComments,
 	listTasks,
+	reactionInput,
 	restoreTask,
 	sectionInput,
 	taskDeleteInput,
 	taskInput,
 	taskUpdateInput,
+	toggleReaction,
 	updateTask,
 	upsertDecision,
 	upsertSection
@@ -33,6 +38,8 @@ import {
 	addAttachment,
 	attachmentLink,
 	deleteAttachment,
+	renameAttachment,
+	renameInput,
 	restoreAttachment,
 	listAttachments,
 	setAttachmentVisibility
@@ -157,6 +164,16 @@ export type Route = {
 const strip = <T extends z.ZodRawShape>(shape: z.ZodObject<T>, ...keys: (keyof T)[]) =>
 	shape.omit(Object.fromEntries(keys.map((k) => [k, true])) as never);
 const num = (v: string | undefined) => (v === undefined ? undefined : Number(v));
+/** A file change: its visibility or its caption, one at a time. */
+const attachmentPatchBody = z
+	.object({
+		visibility: z.enum(['public', 'private']).optional(),
+		caption: renameInput.shape.caption.optional()
+	})
+	// One change per request: both under one Idempotency-Key would replay the first verb's result for the second
+	.refine((b) => (b.visibility !== undefined) !== (b.caption !== undefined), {
+		message: 'Send a visibility or a caption, one at a time.'
+	});
 
 // -- FUNCTIONS -- //
 
@@ -391,6 +408,31 @@ export const routes: Route[] = [
 		handler: ({ ctx, params, body }) =>
 			addComment(ctx, { ...(body as object), item: params.item } as never)
 	},
+	{
+		method: 'PATCH',
+		path: '/orgs/{org}/comments/{id}',
+		summary: 'Change the text of your own comment. It shows as edited.',
+		tag: 'Documents',
+		body: strip(commentEditInput, 'comment'),
+		handler: ({ ctx, params, body }) =>
+			editComment(ctx, { ...(body as object), comment: params.id } as never)
+	},
+	{
+		method: 'DELETE',
+		path: '/orgs/{org}/comments/{id}',
+		summary: 'Delete a comment: your own, or any comment as an admin or owner',
+		tag: 'Documents',
+		handler: ({ ctx, params }) => deleteComment(ctx, params.id)
+	},
+	{
+		method: 'POST',
+		path: '/orgs/{org}/comments/{id}/reactions',
+		summary: 'Add your reaction to a comment, or take it back when it is already there',
+		tag: 'Documents',
+		body: strip(reactionInput, 'comment'),
+		handler: ({ ctx, params, body }) =>
+			toggleReaction(ctx, { ...(body as object), comment: params.id } as never)
+	},
 
 	// -- tasks -- //
 	{
@@ -475,15 +517,14 @@ export const routes: Route[] = [
 	{
 		method: 'PATCH',
 		path: '/orgs/{org}/attachments/{id}',
-		summary: 'Make an attachment public or private',
+		summary: 'Make an attachment public or private, or change its caption, one at a time',
 		tag: 'Attachments',
-		body: z.object({ visibility: z.enum(['public', 'private']) }),
-		handler: ({ ctx, params, body }) =>
-			setAttachmentVisibility(
-				ctx,
-				params.id,
-				(body as { visibility: 'public' | 'private' }).visibility
-			)
+		body: attachmentPatchBody,
+		handler: ({ ctx, params, body }) => {
+			const { visibility, caption } = body as z.infer<typeof attachmentPatchBody>;
+			if (caption !== undefined) return renameAttachment(ctx, { attachment: params.id, caption });
+			return setAttachmentVisibility(ctx, params.id, visibility ?? 'private');
+		}
 	},
 	{
 		method: 'DELETE',

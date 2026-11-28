@@ -1,15 +1,29 @@
 // DOCUMENT VERBS: DECISIONS, SECTIONS, TASKS AND COMMENTS (SPEC 5)
 
 // IMPORTED TYPES
+import type { ReactionSummary } from '../../shared/reactions';
 import type { Tx } from '../db/client';
 import type { Ctx } from './context';
+// IMPORTED CONSTANTS
+import { REACTIONS } from '../../shared/reactions';
 // IMPORTED DEP-MODULES
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED MODULES
 import { allocateTaskNumber } from '../db/numbering';
 import { appendEvent } from '../db/events';
-import { comment, decision, item, mockup, mockupVersion, section, task } from '../db/schema';
+import {
+	comment,
+	commentReaction,
+	decision,
+	item,
+	mockup,
+	mockupVersion,
+	section,
+	task,
+	user
+} from '../db/schema';
+import { commentInsert } from '../db/zod';
 import {
 	extractMockupHooks,
 	verifyDesignBriefHookCitations,
@@ -102,6 +116,21 @@ export const commentInput = z.object({
 	stepKey: z.string().max(20).optional(),
 	body: z.string().min(1).max(20_000)
 });
+
+export const commentEditInput = z.object({
+	comment: z.string().min(1),
+	body: commentInsert.shape.body.trim().min(1).max(20_000),
+	expectVersion: z.number().int().optional()
+});
+
+export const reactionInput = z.object({
+	comment: z.string().min(1),
+	emoji: z.enum(REACTIONS)
+});
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** What a reaction shows for a person whose account is gone. */
+const FORMER_MEMBER = 'Former member';
 
 // -- DECISIONS -- //
 
@@ -578,16 +607,206 @@ export async function addComment(ctx: Ctx, raw: z.input<typeof commentInput>) {
 	);
 }
 
+/** The live comments of an item, newest first, each with its reactions. A deleted comment is never returned, to anyone. */
 export async function listComments(ctx: Ctx, nameOrId: string) {
 	return run(ctx, async (tx) => {
 		const it = await findItem(tx, ctx, nameOrId);
 		const { role } = await requireCap(tx, ctx, 'read', it.projectId);
 		if (!canSeeItem(role, it, ctx.actor.userId))
 			throw new OpError('NOT_FOUND', `No item named "${nameOrId}".`);
-		return tx
+		const rows = await tx
 			.select()
 			.from(comment)
-			.where(eq(comment.itemId, it.id))
+			.where(and(eq(comment.itemId, it.id), isNull(comment.deletedAt)))
 			.orderBy(desc(comment.createdAt));
+		const reactions = await reactionsFor(
+			tx,
+			rows.map((c) => c.id),
+			ctx.actor.userId
+		);
+		return rows.map((c) => ({ ...c, reactions: reactions.get(c.id) ?? [] }));
 	});
+}
+
+/** How many live comments an item has. The caller has checked that the item is visible. */
+export async function countComments(tx: Tx, itemId: string) {
+	const [r] = await tx
+		.select({ n: sql<number>`count(*)::int` })
+		.from(comment)
+		.where(and(eq(comment.itemId, itemId), isNull(comment.deletedAt)));
+	return r?.n ?? 0;
+}
+
+/**
+ * The reactions on a set of comments, one summary per comment and emoji in the order of REACTIONS, with the
+ * names of the people who reacted. The caller has already checked that the comments are visible to `userId`.
+ */
+export async function reactionsFor(
+	tx: Tx,
+	commentIds: string[],
+	userId: string
+): Promise<Map<string, ReactionSummary[]>> {
+	const out = new Map<string, ReactionSummary[]>();
+	if (!commentIds.length) return out;
+	const rows = await tx
+		.select({
+			commentId: commentReaction.commentId,
+			userId: commentReaction.userId,
+			emoji: commentReaction.emoji,
+			name: user.name
+		})
+		.from(commentReaction)
+		.leftJoin(user, eq(user.id, commentReaction.userId))
+		.where(inArray(commentReaction.commentId, commentIds))
+		.orderBy(asc(commentReaction.createdAt));
+	for (const id of commentIds) {
+		const mine = rows.filter((r) => r.commentId === id);
+		const list: ReactionSummary[] = [];
+		for (const emoji of REACTIONS) {
+			const of = mine.filter((r) => r.emoji === emoji);
+			if (!of.length) continue;
+			list.push({
+				emoji,
+				count: of.length,
+				mine: of.some((r) => r.userId === userId),
+				names: of.map((r) => (r.userId === userId ? 'You' : (r.name ?? FORMER_MEMBER)))
+			});
+		}
+		if (list.length) out.set(id, list);
+	}
+	return out;
+}
+
+/**
+ * Loads a live comment the caller may see: the capability is checked on the comment's own project, then the item
+ * must be one the caller can see. A comment that is missing, deleted or out of sight answers the same NOT_FOUND.
+ */
+async function liveComment(tx: Tx, ctx: Ctx, commentId: string, cap: 'read' | 'comment') {
+	if (!UUID_RE.test(commentId)) throw new OpError('NOT_FOUND', 'No such comment.');
+	const [c] = await tx
+		.select()
+		.from(comment)
+		.where(and(eq(comment.id, commentId), isNull(comment.deletedAt)))
+		.for('update');
+	if (!c || !c.itemId) throw new OpError('NOT_FOUND', 'No such comment.');
+	const access = await requireCap(tx, ctx, cap, c.projectId);
+	const it = await findItem(tx, ctx, c.itemId).catch(() => null);
+	if (!it || !canSeeItem(access.role, it, ctx.actor.userId))
+		throw new OpError('NOT_FOUND', 'No such comment.');
+	return { comment: c, item: it, ...access };
+}
+
+/** Changes the body of one's own comment. A guest's comment stays untrusted after an edit, and a guest's edit makes it untrusted. */
+export async function editComment(ctx: Ctx, raw: z.input<typeof commentEditInput>) {
+	const input = commentEditInput.parse(raw);
+	return run(ctx, (tx) =>
+		idempotent(ctx, tx, async () => {
+			const { comment: c, item: it, role } = await liveComment(tx, ctx, input.comment, 'comment');
+			if (!c.authorId || c.authorId !== ctx.actor.userId)
+				throw new OpError('FORBIDDEN', 'Only the person who wrote a comment can edit it.');
+			await rateLimit(tx, ctx, 'write');
+			checkVersion(c, input.expectVersion);
+			if (c.body === input.body) return { comment: c, changed: false };
+			const [row] = await tx
+				.update(comment)
+				.set({
+					body: input.body,
+					untrusted: c.untrusted || role === 'guest',
+					editedAt: sql`now()`,
+					updatedAt: sql`now()`,
+					version: sql`${comment.version} + 1`
+				})
+				.where(eq(comment.id, c.id))
+				.returning();
+			await appendEvent(tx, {
+				orgId: ctx.orgId,
+				projectId: c.projectId,
+				itemId: it.id,
+				...actorFields(ctx),
+				verb: 'comment.update',
+				targetType: 'comment',
+				targetId: c.id,
+				before: { length: c.body.length } as never,
+				after: { length: row.body.length } as never,
+				undoable: false
+			});
+			return { comment: row, changed: true };
+		})
+	);
+}
+
+/** Deletes a comment: its author, or an admin or owner of the project. The row is kept for the history and never listed again. */
+export async function deleteComment(ctx: Ctx, commentId: string) {
+	return run(ctx, (tx) =>
+		idempotent(ctx, tx, async () => {
+			const { comment: c, item: it, caps } = await liveComment(tx, ctx, commentId, 'comment');
+			const isAuthor = !!c.authorId && c.authorId === ctx.actor.userId;
+			if (!isAuthor && !caps.includes('manage'))
+				throw new OpError(
+					'FORBIDDEN',
+					'Only the person who wrote a comment, an admin or an owner can delete it.'
+				);
+			await rateLimit(tx, ctx, 'write');
+			await tx
+				.update(comment)
+				.set({
+					deletedAt: sql`now()`,
+					updatedAt: sql`now()`,
+					version: sql`${comment.version} + 1`
+				})
+				.where(eq(comment.id, c.id));
+			await appendEvent(tx, {
+				orgId: ctx.orgId,
+				projectId: c.projectId,
+				itemId: it.id,
+				...actorFields(ctx),
+				verb: 'comment.delete',
+				targetType: 'comment',
+				targetId: c.id,
+				before: { length: c.body.length } as never,
+				after: { deleted: true } as never,
+				undoable: false
+			});
+			return { id: c.id, deleted: true };
+		})
+	);
+}
+
+/** Adds the caller's reaction to a comment, or takes it back when it is already there. */
+export async function toggleReaction(ctx: Ctx, raw: z.input<typeof reactionInput>) {
+	const input = reactionInput.parse(raw);
+	return run(ctx, (tx) =>
+		idempotent(ctx, tx, async () => {
+			const { comment: c } = await liveComment(tx, ctx, input.comment, 'comment');
+			await rateLimit(tx, ctx, 'write');
+			const added = await tx
+				.insert(commentReaction)
+				.values({
+					orgId: c.orgId,
+					projectId: c.projectId,
+					commentId: c.id,
+					userId: ctx.actor.userId,
+					emoji: input.emoji
+				})
+				.onConflictDoNothing()
+				.returning({ id: commentReaction.id });
+			if (!added.length)
+				await tx
+					.delete(commentReaction)
+					.where(
+						and(
+							eq(commentReaction.commentId, c.id),
+							eq(commentReaction.userId, ctx.actor.userId),
+							eq(commentReaction.emoji, input.emoji)
+						)
+					);
+			const summary = await reactionsFor(tx, [c.id], ctx.actor.userId);
+			return {
+				comment: c.id,
+				emoji: input.emoji,
+				on: added.length > 0,
+				reactions: summary.get(c.id) ?? []
+			};
+		})
+	);
 }

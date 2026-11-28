@@ -86,6 +86,8 @@ export function itemTabsFrom(
 	// The Report tab shows on a plan that has a PDF report (AFB-20261128-1144), so a plan without one shows no empty tab
 	const report = isRecord(data.report) ? data.report : null;
 	const reportShown = report?.shown === true;
+	// The Files and Discussion counts arrive with the first paint, while their lists stream in after it
+	const talk = isRecord(data.talk) ? data.talk : null;
 	const tabs = ITEM_TABS.filter(
 		(t) =>
 			(t !== 'children' || kidCount > 0) &&
@@ -102,7 +104,9 @@ export function itemTabsFrom(
 			docs: length(detail.sections),
 			mockups: length(mockups?.list),
 			screens: typeof screens?.count === 'number' ? screens.count : 0,
-			testing: testingCount
+			testing: testingCount,
+			files: typeof talk?.files === 'number' ? talk.files : 0,
+			discussion: typeof talk?.discussion === 'number' ? talk.discussion : 0
 		},
 		// A hidden tab in the address (Testing on a plan with no cases and no waiver, Report on a plan with no report) shows the plan
 		active: hiddenItemTab(asked, testingShown, reportShown) ? 'plan' : asked

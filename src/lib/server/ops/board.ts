@@ -32,8 +32,8 @@ import { searchAll } from '../db/search';
 import { listMembers } from '../orgs/orgs';
 import { effectiveProjectRole } from '../orgs/roles';
 import { OpError, effectiveCaps, projectAllowed, requireCap, run } from './context';
-import { listAttachments } from './attachments';
-import { listComments } from './docs';
+import { countAttachments, listAttachments } from './attachments';
+import { countComments, listComments } from './docs';
 import { listEvents } from './history';
 import { pinnedProjectIds } from './pins';
 import { canSeeItem, getItem } from './items';
@@ -383,6 +383,8 @@ export async function itemCore(ctx: Ctx, nameOrId: string) {
 		role: summary.role,
 		caps: summary.caps,
 		running: summary.running.filter((r) => r.itemId === detail.item.id),
+		/** The person reading, so the page offers Edit only on their own comments. The server checks it again. */
+		me: ctx.actor.userId,
 		/** Names for the authors of comments and the people on the item. */
 		people: Object.fromEntries(members.map((m) => [m.userId, m.name])),
 		/** The version of each person's avatar, for those who have one. The picture is read from /pictures. */
@@ -400,6 +402,22 @@ export async function itemExtras(ctx: Ctx, it: { id: string; projectId: string }
 		listEvents(ctx, { project: it.projectId, item: it.id, limit: 30 })
 	]);
 	return { comments, attachments, events };
+}
+
+/**
+ * How many files and live comments the tab bar shows, in one tenant transaction and with the same filters as the
+ * lists: deleted rows never count, and a viewer or guest counts only the public files. The caller has already
+ * loaded the item, so it is one the caller may see.
+ */
+export async function itemTalkCounts(ctx: Ctx, it: { id: string; projectId: string }) {
+	return run(ctx, async (tx) => {
+		const { role } = await requireCap(tx, ctx, 'read', it.projectId);
+		const [files, discussion] = await Promise.all([
+			countAttachments(tx, it.id, role),
+			countComments(tx, it.id)
+		]);
+		return { files, discussion };
+	});
 }
 
 /** One item page in a single call, for callers that want everything at once. */

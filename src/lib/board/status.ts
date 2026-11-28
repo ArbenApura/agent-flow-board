@@ -73,6 +73,16 @@ export function ago(value: string | Date, now = Date.now()): string {
 	return new Date(t).toISOString().slice(0, 10);
 }
 
+/** The full local date and time for a hover text: "28 Nov 2026, 13:42". */
+export const fullDate = (value: string | Date) =>
+	new Date(value).toLocaleString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
+
 /** What each drift warning means, in plain words. The warnings never block anything. */
 export const DRIFT_TEXT: Record<string, string> = {
 	'planned-with-done-steps': 'Steps are done but the status is still planned.',

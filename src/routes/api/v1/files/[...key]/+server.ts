@@ -35,12 +35,15 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	const bytes = await store.get(params.key);
 	if (!bytes) error(404, 'Not found');
 	const ext = params.key.split('.').pop()?.toLowerCase() ?? '';
-	const inline = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'mp4', 'webm', 'txt'].includes(ext);
+	// A Download button asks for the file to be saved, whatever its type
+	const download = url.searchParams.get('download') === '1';
+	const inline =
+		!download && ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'mp4', 'webm', 'txt'].includes(ext);
 	return new Response(bytes as BodyInit, {
 		headers: {
 			'content-type': mimeFor(ext),
 			// Everything else downloads, and nothing can run as a page of this site
-			'content-disposition': inline ? 'inline' : 'attachment',
+			'content-disposition': inline ? 'inline' : `attachment; filename="${savedName(params.key)}"`,
 			'x-content-type-options': 'nosniff',
 			'content-security-policy':
 				"default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
@@ -48,6 +51,13 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		}
 	});
 };
+
+/** The name a saved file gets: the last part of its key without the random id in front. Keys hold only [A-Za-z0-9._-]. */
+function savedName(key: string): string {
+	const last = key.split('/').pop() ?? 'file';
+	const name = last.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i, '');
+	return name.replace(/[^A-Za-z0-9._-]/g, '_') || 'file';
+}
 
 function fileSecret() {
 	return BETTER_AUTH_SECRET;

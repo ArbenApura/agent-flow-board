@@ -16,6 +16,8 @@ import {
 	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
+// IMPORTED CONSTANTS
+import { REACTIONS } from '../../../shared/reactions';
 // IMPORTED MODULES
 import { orgId, projectId, user } from './core';
 import {
@@ -304,10 +306,39 @@ export const comment = tenantTable(
 		body: text('body').notNull(),
 		/** Guest written content reaches agents marked as untrusted (L3). */
 		untrusted: boolean('untrusted').notNull().default(false),
+		/** Set when the author last changed the body; null for a comment never edited. */
+		editedAt: timestamp('edited_at', { withTimezone: true }),
+		/** A deleted comment is kept for the history but never listed again. */
+		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		...stamps(),
 		version: version()
 	},
 	(t) => [index('comment_item_idx').on(t.itemId, t.createdAt)]
+);
+
+/** One person's reaction on one comment, from the fixed set in REACTIONS. */
+export const commentReaction = tenantTable(
+	'comment_reaction',
+	'project',
+	{
+		id: id(),
+		/** Copied from the comment row inside the insert, never taken from the caller. */
+		orgId: orgId(),
+		projectId: projectId(),
+		commentId: uuid('comment_id')
+			.notNull()
+			.references(() => comment.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		emoji: text('emoji').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		// Also the index of the read path: the reactions of one comment
+		uniqueIndex('comment_reaction_uq').on(t.commentId, t.userId, t.emoji),
+		oneOf('comment_reaction_emoji_chk', t.emoji, REACTIONS)
+	]
 );
 
 // -- ATTACHMENTS -- //
@@ -332,6 +363,8 @@ export const attachment = tenantTable(
 		size: bigint('size', { mode: 'number' }).notNull(),
 		checksum: text('checksum').notNull(),
 		storageKey: text('storage_key').notNull(),
+		/** Who uploaded the file. Null on files from before it was recorded and after the uploader's account is erased. */
+		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		...stamps()
 	},

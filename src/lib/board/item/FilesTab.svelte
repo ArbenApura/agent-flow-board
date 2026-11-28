@@ -3,19 +3,22 @@
 	import type { ItemExtras, ItemView, TabEnv } from '#lib/board/item/types.js';
 	// IMPORTED MODULES
 	import { ApiError, api, upload } from '#lib/board/api.js';
-	import { ago } from '#lib/board/status.js';
+	import { ago, fullDate } from '#lib/board/status.js';
 	import { cn } from '#lib/ui/cn.js';
 	import { toast } from '#lib/ui/toast.svelte.js';
 	import { askConfirm } from '#lib/ui/confirm.svelte.js';
 	// IMPORTED DEP-COMPONENTS
+	import Download from '@lucide/svelte/icons/download';
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Film from '@lucide/svelte/icons/film';
 	import Globe from '@lucide/svelte/icons/globe';
 	import ImageIcon from '@lucide/svelte/icons/image';
+	import Link from '@lucide/svelte/icons/link';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Upload from '@lucide/svelte/icons/upload';
 	import X from '@lucide/svelte/icons/x';
@@ -24,8 +27,10 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import FilePreview, { extOf, isPreviewable } from '#lib/board/item/FilePreview.svelte';
 	import TabCard from '#lib/board/item/TabCard.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	// -- REQUIRED PROPS -- //
 
@@ -42,14 +47,23 @@
 	let picked = $state<File[]>([]);
 	let dragging = $state(false);
 	let input = $state<HTMLInputElement>();
+	/** The file open in the preview, or null. */
+	let previewId = $state<string | null>(null);
+	/** The file whose caption is being changed, and the text typed so far. */
+	let renaming = $state<string | null>(null);
+	let renameText = $state('');
+	let renameBusy = $state(false);
+	/** Thumbnails that did not load fall back to the type icon. */
+	let thumbFailed = $state<Record<string, boolean>>({});
 
 	// -- REACTIVE STATES -- //
 
 	const single = $derived(picked.length === 1);
+	const previewable = $derived(extras.attachments.filter((a) => isPreviewable(a.filename)));
 
 	// -- FUNCTIONS -- //
 
-	/** A small icon for the kind of file, from its extension. Pictures are not previewed: a private file is only readable through a link that expires. */
+	/** A small icon for the kind of file, from its extension. Images and videos show a thumbnail instead, loaded through the file route. */
 	function iconFor(filename: string) {
 		const ext = filename.split('.').pop()?.toLowerCase() ?? '';
 		if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return ImageIcon;
@@ -164,30 +178,72 @@
 		}
 	}
 
+	/** Moves a file to the trash at once; the notice offers Undo for 10 seconds through the restore endpoint. */
 	async function remove(id: string) {
-		if (
-			!(await askConfirm({
-				title: 'Remove this file?',
-				body: 'It goes to the trash for 30 days, then it is deleted for good.',
-				confirmLabel: 'Remove'
-			}))
-		)
-			return;
 		try {
-			await toast.promise(api(env.org, `/attachments/${id}`, { method: 'DELETE' }), {
-				loading: 'Removing the file...',
-				success: 'Moved to the trash.',
-				error: (e) => (e instanceof ApiError ? e.message : 'The file was not removed.')
+			await api(env.org, `/attachments/${id}`, { method: 'DELETE' });
+			toast.success('Moved to the trash.', {
+				label: 'Undo',
+				run: async () => {
+					await api(env.org, `/attachments/${id}/restore`, { method: 'POST' });
+					await env.onchanged();
+				}
 			});
+		} catch (e) {
+			toast.error(e instanceof ApiError ? e.message : 'The file was not removed.');
+		}
+		await env.onchanged();
+	}
+
+	function startRename(a: Attachment) {
+		renaming = a.id;
+		renameText = a.caption;
+	}
+
+	/** Saves a new caption. On a failure the field stays open with the text typed. */
+	async function saveRename(a: Attachment) {
+		const caption = renameText.trim();
+		if (!caption || renameBusy) return;
+		if (caption === a.caption) {
+			renaming = null;
+			return;
+		}
+		renameBusy = true;
+		try {
+			await api(env.org, `/attachments/${a.id}`, { method: 'PATCH', body: { caption } });
+			toast.success('The file is renamed.');
+			renaming = null;
 			await env.onchanged();
-		} catch {
-			// The promise toast already shows the failure
+		} catch (e) {
+			toast.error(e instanceof ApiError ? e.message : 'The file was not renamed.');
+		} finally {
+			renameBusy = false;
 		}
 	}
 
-	/** The menu of one file: who can open it, and removing it. */
+	/** Copies the file's address on this board; it opens only for people who may see the file. */
+	async function copyLink(a: Attachment) {
+		try {
+			await navigator.clipboard.writeText(`${location.origin}${fileUrl(a.id)}`);
+			toast.success('Link copied.');
+		} catch {
+			toast.error('The link could not be copied.');
+		}
+	}
+
+	const fileUrl = (id: string) => `/${env.org}/attachment/${id}`;
+
+	/** An image or a video opens in the preview; a PDF and every other kind open in a new tab. */
+	function openFile(a: Attachment) {
+		if (isPreviewable(a.filename)) previewId = a.id;
+		else void open(a.id);
+	}
+
+	/** The menu of one file: its caption, its address, who can open it, and removing it. */
 	function menuFor(a: Attachment): MenuItem[] {
 		return [
+			{ label: 'Rename', icon: Pencil, onselect: () => startRename(a) },
+			{ label: 'Copy link', icon: Link, onselect: () => copyLink(a) },
 			a.visibility === 'public'
 				? { label: 'Make private', icon: Lock, onselect: () => setVisibility(a.id, 'private') }
 				: { label: 'Make public', icon: Globe, onselect: () => setVisibility(a.id, 'public') },
@@ -302,43 +358,139 @@
 			<ul>
 				{#each extras.attachments as a (a.id)}
 					{@const Icon = iconFor(a.filename)}
+					{@const previews = isPreviewable(a.filename)}
+					{@const video = ['mp4', 'webm'].includes(extOf(a.filename))}
 					<li
 						class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 last:border-b-0 max-sm:px-3.5 sm:flex-nowrap"
 						data-row
 						data-testid="attachment"
 					>
-						<span
-							class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-raised text-muted"
-							aria-hidden="true"
-						>
-							<Icon size={20} />
-						</span>
-						<span class="min-w-0 flex-1 text-sm">
-							<span class="block truncate font-medium">{a.caption}</span>
-							<span class="block truncate text-xs text-muted"
-								>{kindOf(a.filename)} · {size(a.size)} · {ago(a.createdAt)}{a.caption !== a.filename
-									? ` · ${a.filename}`
-									: ''}</span
+						{#if previews && !thumbFailed[a.id]}
+							<!-- THUMBNAIL: THE FILE ITSELF THROUGH THE COOKIE ROUTE, LOADED LAZILY; THE TYPE ICON SHOWS UNDER IT UNTIL IT ARRIVES -->
+							<button
+								type="button"
+								class="relative flex size-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-raised text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent max-sm:size-11"
+								aria-label={`Preview ${a.caption}`}
+								onclick={() => (previewId = a.id)}
 							>
-						</span>
-						<!-- ON A PHONE THE BADGE AND BUTTONS DROP TO THEIR OWN LINE UNDER THE CAPTION -->
-						<span class="flex w-full items-center gap-2 pl-[52px] sm:w-auto sm:pl-0">
-							<Badge tone={a.visibility === 'public' ? 'info' : 'neutral'}>
-								{#if a.visibility === 'public'}<Globe size={12} aria-hidden="true" />{:else}<Lock
-										size={12}
+								<Icon size={20} aria-hidden="true" />
+								{#if video}
+									<video
+										src={`${fileUrl(a.id)}#t=0.1`}
+										preload="metadata"
+										muted
+										playsinline
+										tabindex="-1"
 										aria-hidden="true"
-									/>{/if}
-								{a.visibility === 'public' ? 'Public' : 'Private'}
-							</Badge>
-							<span class="flex-1 sm:hidden"></span>
-							<Button size="sm" onclick={() => open(a.id)}>Open</Button>
-							{#if env.canWrite}
-								<ActionMenu items={menuFor(a)} label={`More actions for ${a.caption}`} size="sm" />
-							{/if}
-						</span>
+										class="absolute inset-0 size-full object-cover"
+										onerror={() => (thumbFailed[a.id] = true)}
+									></video>
+								{:else}
+									<img
+										src={fileUrl(a.id)}
+										alt=""
+										loading="lazy"
+										class="absolute inset-0 size-full object-cover"
+										onerror={() => (thumbFailed[a.id] = true)}
+									/>
+								{/if}
+							</button>
+						{:else}
+							<span
+								class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-raised text-muted max-sm:size-11"
+								aria-hidden="true"
+							>
+								<Icon size={20} />
+							</span>
+						{/if}
+						{#if renaming === a.id}
+							<!-- RENAME: THE CAPTION BECOMES A FIELD WITH CANCEL AND SAVE IN THE ROW -->
+							<form
+								class="flex min-w-0 flex-1 flex-wrap items-end gap-2"
+								onsubmit={(e) => {
+									e.preventDefault();
+									void saveRename(a);
+								}}
+							>
+								<TextField
+									label="Caption"
+									bind:value={renameText}
+									class="min-w-48 flex-1"
+									maxlength={200}
+									onkeydown={(e: KeyboardEvent) => e.key === 'Escape' && (renaming = null)}
+								/>
+								<Button disabled={renameBusy} onclick={() => (renaming = null)}>Cancel</Button>
+								<Button
+									type="submit"
+									variant="primary"
+									loading={renameBusy}
+									disabled={!renameText.trim()}>Save</Button
+								>
+							</form>
+						{:else}
+							<span class="min-w-0 flex-1 text-sm">
+								{#if previews}
+									<button
+										type="button"
+										class="block max-w-full cursor-pointer truncate text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent max-sm:-my-3 max-sm:py-3"
+										onclick={() => (previewId = a.id)}>{a.caption}</button
+									>
+								{:else}
+									<span class="block truncate font-medium">{a.caption}</span>
+								{/if}
+								<span class="block truncate text-xs text-muted"
+									>{kindOf(a.filename)} · {size(a.size)}{a.uploader ? ` · ${a.uploader}` : ''} ·
+									<Tooltip text={fullDate(a.createdAt)}
+										>{#snippet children({ props })}<span {...props} class="inline-flex align-top"
+												>{ago(a.createdAt)}<span class="sr-only">, {fullDate(a.createdAt)}</span
+												></span
+											>{/snippet}</Tooltip
+									>{a.caption !== a.filename ? ` · ${a.filename}` : ''}</span
+								>
+							</span>
+							<!-- ON A PHONE THE BADGE AND BUTTONS DROP TO THEIR OWN LINE UNDER THE CAPTION -->
+							<span class="flex w-full items-center gap-2 pl-[52px] max-sm:pl-14 sm:w-auto sm:pl-0">
+								<Badge tone={a.visibility === 'public' ? 'info' : 'neutral'}>
+									{#if a.visibility === 'public'}<Globe size={12} aria-hidden="true" />{:else}<Lock
+											size={12}
+											aria-hidden="true"
+										/>{/if}
+									{a.visibility === 'public' ? 'Public' : 'Private'}
+								</Badge>
+								<span class="flex-1 sm:hidden"></span>
+								<Button
+									size="sm"
+									iconOnly
+									href={`${fileUrl(a.id)}?download=1`}
+									download={a.filename}
+									aria-label={`Download ${a.caption}`}
+									title="Download"><Download size={16} /></Button
+								>
+								<Button
+									size="sm"
+									title={previews ? undefined : 'Opens in a new tab'}
+									onclick={() => openFile(a)}>Open</Button
+								>
+								{#if env.canWrite}
+									<ActionMenu
+										items={menuFor(a)}
+										label={`More actions for ${a.caption}`}
+										size="sm"
+									/>
+								{/if}
+							</span>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		</TabCard>
 	{/if}
 </div>
+
+<FilePreview
+	files={previewable}
+	openId={previewId}
+	org={env.org}
+	onmove={(id) => (previewId = id)}
+	onclose={() => (previewId = null)}
+/>

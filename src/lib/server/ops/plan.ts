@@ -3,7 +3,7 @@
 // IMPORTED TYPES
 import type { Ctx } from './context';
 // IMPORTED DEP-MODULES
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED MODULES
 import { recalcItem } from '../db/calc';
@@ -216,7 +216,8 @@ export async function updateStep(ctx: Ctx, raw: z.input<typeof updateStepInput>)
 				const [talk] = await tx
 					.select({ n: sql<number>`count(*)::int` })
 					.from(comment)
-					.where(eq(comment.stepId, st.id));
+					// A deleted comment no longer holds the step
+					.where(and(eq(comment.stepId, st.id), isNull(comment.deletedAt)));
 				if (talk.n > 0)
 					throw new OpError(
 						'CONFLICT',

@@ -1,6 +1,8 @@
 // ATTACHMENT VERBS (SPEC 5, 6). PRIVATE BY DEFAULT, SERVED ONLY THROUGH SHORT LIVED SIGNED LINKS
 
 // IMPORTED TYPES
+import type { Role } from '../../shared/roles';
+import type { Tx } from '../db/client';
 import type { Ctx } from './context';
 // IMPORTED DEP-MODULES
 import { createHash, randomUUID } from 'node:crypto';
@@ -8,7 +10,8 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED MODULES
 import { appendEvent } from '../db/events';
-import { attachment, item, org } from '../db/schema';
+import { attachment, item, org, user } from '../db/schema';
+import { attachmentInsert } from '../db/zod';
 import { isMockupKey } from '../mockups/keys';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, canSeeItem } from './items';
@@ -66,7 +69,19 @@ export const attachInput = z.object({
 	visibility: z.enum(['public', 'private']).default('private')
 });
 
+export const renameInput = z.object({
+	attachment: z.string().regex(UUID_RE, 'No such attachment.'),
+	caption: attachmentInsert.shape.caption.trim().min(1).max(200)
+});
+
+/** What a file shows for an uploader whose account is gone. */
+const FORMER_MEMBER = 'Former member';
+
 // -- FUNCTIONS -- //
+
+/** Private files are seen by owners, admins and members; viewers and guests see public ones only. */
+const mayPrivateFiles = (role: Role | null) =>
+	role === 'owner' || role === 'admin' || role === 'member';
 
 /** Normalizes an uploaded attachment filename consistently for both storage and validation. */
 export const cleanAttachmentName = (name: string) =>
@@ -121,7 +136,8 @@ export async function addAttachment(ctx: Ctx, raw: z.input<typeof attachInput>, 
 						mime: MIME[ext],
 						size: bytes.byteLength,
 						checksum,
-						storageKey: key
+						storageKey: key,
+						createdBy: ctx.actor.userId
 					})
 					.returning();
 				await appendEvent(tx, {
@@ -151,13 +167,73 @@ export async function listAttachments(ctx: Ctx, nameOrId: string) {
 		if (!canSeeItem(role, it, ctx.actor.userId))
 			throw new OpError('NOT_FOUND', `No item named "${nameOrId}".`);
 		const rows = await tx
-			.select()
+			.select({ attachment, uploaderName: user.name })
 			.from(attachment)
+			.leftJoin(user, eq(user.id, attachment.createdBy))
 			.where(and(eq(attachment.itemId, it.id), sql`${attachment.deletedAt} is null`))
 			.orderBy(desc(attachment.createdAt));
-		const mayPrivate = role === 'owner' || role === 'admin' || role === 'member';
-		return rows.filter((a) => a.visibility === 'public' || mayPrivate);
+		const mayPrivate = mayPrivateFiles(role);
+		return rows
+			.filter((r) => r.attachment.visibility === 'public' || mayPrivate)
+			.map((r) => ({
+				...r.attachment,
+				// Null on files from before the uploader was recorded; the page then shows no name
+				uploader: r.attachment.createdBy ? (r.uploaderName ?? FORMER_MEMBER) : null
+			}));
 	});
+}
+
+/** Changes the caption of a file. A project writer may do it, as for its visibility. */
+export async function renameAttachment(ctx: Ctx, raw: z.input<typeof renameInput>) {
+	const input = renameInput.parse(raw);
+	return run(ctx, (tx) =>
+		idempotent(ctx, tx, async () => {
+			const [a] = await tx
+				.select()
+				.from(attachment)
+				.where(and(eq(attachment.id, input.attachment), sql`${attachment.deletedAt} is null`))
+				.for('update');
+			if (!a) throw new OpError('NOT_FOUND', 'No such attachment.');
+			await requireCap(tx, ctx, 'write', a.projectId);
+			// A file of an item this person cannot see answers like a file that does not exist
+			if (a.itemId) await findItem(tx, ctx, a.itemId, { includeTrashed: true });
+			await rateLimit(tx, ctx, 'write');
+			if (a.caption === input.caption) return { attachment: a, changed: false };
+			const [row] = await tx
+				.update(attachment)
+				.set({ caption: input.caption, updatedAt: sql`now()` })
+				.where(eq(attachment.id, a.id))
+				.returning();
+			await appendEvent(tx, {
+				orgId: ctx.orgId,
+				projectId: a.projectId,
+				itemId: a.itemId,
+				...actorFields(ctx),
+				verb: 'attachment.update',
+				targetType: 'attachment',
+				targetId: a.id,
+				before: { caption: a.caption } as never,
+				after: { caption: row.caption } as never
+			});
+			return { attachment: row, changed: true };
+		})
+	);
+}
+
+/** How many files of an item the caller sees, with the same filter as listAttachments. */
+export async function countAttachments(tx: Tx, itemId: string, role: Role | null) {
+	const mayPrivate = mayPrivateFiles(role);
+	const [r] = await tx
+		.select({ n: sql<number>`count(*)::int` })
+		.from(attachment)
+		.where(
+			and(
+				eq(attachment.itemId, itemId),
+				sql`${attachment.deletedAt} is null`,
+				mayPrivate ? undefined : eq(attachment.visibility, 'public')
+			)
+		);
+	return r?.n ?? 0;
 }
 
 async function accessibleAttachment(ctx: Ctx, attachmentId: string) {
@@ -231,7 +307,8 @@ export async function attachmentLink(ctx: Ctx, attachmentId: string) {
 export async function serveAttachmentResponse(
 	ctx: Ctx,
 	attachmentId: string,
-	ifNoneMatch?: string | null
+	ifNoneMatch?: string | null,
+	options: { download?: boolean } = {}
 ): Promise<Response> {
 	const meta = await readAttachmentMeta(ctx, attachmentId);
 	if (isMockupKey(meta.storageKey)) {
@@ -250,10 +327,16 @@ export async function serveAttachmentResponse(
 		return new Response(file.bytes as BodyInit, { status: 200, headers });
 	}
 	const link = await attachmentLink(ctx, attachmentId);
+	// A download asks this server's own file route to save the file instead of showing it. A link to object storage
+	// keeps its signed query untouched, so there the browser decides
+	const own = ctx.services?.baseUrl
+		? link.url.startsWith(`${ctx.services.baseUrl.replace(/\/$/, '')}/api/v1/files/`)
+		: false;
+	const location = options.download && own ? `${link.url}&download=1` : link.url;
 	// A plain response, because the link may point at another address (object storage), which redirect() refuses
 	return new Response(null, {
 		status: 302,
-		headers: { location: link.url, 'cache-control': 'private, max-age=60' }
+		headers: { location, 'cache-control': 'private, max-age=60' }
 	});
 }
 

@@ -16,7 +16,9 @@ import { orgContext } from '#lib/server/web/ctx.js';
 export const GET: RequestHandler = async ({ params, locals, url, request }) => {
 	const { ctx } = await orgContext(locals, params.org, url.pathname);
 	try {
-		return await serveAttachmentResponse(ctx, params.id, request.headers.get('if-none-match'));
+		return await serveAttachmentResponse(ctx, params.id, request.headers.get('if-none-match'), {
+			download: url.searchParams.get('download') === '1'
+		});
 	} catch (e) {
 		if (e instanceof OpError) error(404, 'Not found');
 		throw e;
