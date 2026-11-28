@@ -21,7 +21,9 @@ function ensureDir(dir) {
 }
 const has = (cmd, args = ['--version']) => {
     try {
-        execFileSync(cmd, args, { stdio: 'ignore', timeout: 4000 });
+        // windowsHide: a bridge started with no console of its own (a hook, the quiet door, a detached `browser done`) would otherwise
+        // open a console window for this check on Windows, and it flashes on the screen
+        execFileSync(cmd, args, { stdio: 'ignore', timeout: 4000, windowsHide: true });
         return true;
     }
     catch {
@@ -132,7 +134,9 @@ function windowsStore(dir = configDir()) {
     const ps = (script, input) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], {
         encoding: 'utf8',
         input,
-        stdio: ['pipe', 'pipe', 'ignore']
+        stdio: ['pipe', 'pipe', 'ignore'],
+        // No console window flashes when the bridge itself runs without one
+        windowsHide: true
     }).trim();
     return {
         kind: 'windows',
