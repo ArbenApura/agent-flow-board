@@ -1,7 +1,7 @@
 // IMPORTED DEP-MODULES
 import { describe, expect, it } from 'vitest';
 // IMPORTED MODULES
-import { imageWidth, sniffImageMime } from '../../src/lib/server/ops/imageType';
+import { imageHeight, imageWidth, sniffImageMime } from '../../src/lib/server/ops/imageType';
 
 // -- HELPERS -- //
 
@@ -119,6 +119,28 @@ describe('sniffImageMime and imageWidth', () => {
 	it('reads the primary item width of an AVIF, not its thumbnail', () => {
 		expect(sniffImageMime(avif(1440))).toBe('image/avif');
 		expect(imageWidth(avif(1440), 'image/avif')).toBe(1440);
+	});
+
+	// THE HEIGHT COMES FROM THE SAME HEADER AS THE WIDTH: A MARKER BOX IS CHECKED AGAINST THE WHOLE PICTURE (AFB-20261128-1126)
+	it('reads the height of each type, and null from a truncated file', () => {
+		expect(imageHeight(png(1440), 'image/png')).toBe(10);
+		expect(imageHeight(jpeg(1440), 'image/jpeg')).toBe(10);
+		expect(imageHeight(jpeg(1440, 0xc2, 65_000), 'image/jpeg')).toBe(10);
+		expect(imageHeight(vp8(1440), 'image/webp')).toBe(10);
+		expect(imageHeight(vp8x(1440), 'image/webp')).toBe(10);
+		expect(imageHeight(vp8l(1440), 'image/webp')).toBe(1);
+		expect(imageHeight(avif(1440), 'image/avif')).toBe(10);
+		// A lossless WebP packs the height in the 14 bits after the width: 1440 by 900
+		const tall = vp8l(1440);
+		tall[22] |= ((900 - 1) & 3) << 6;
+		tall[23] = ((900 - 1) >> 2) & 255;
+		tall[24] = ((900 - 1) >> 10) & 15;
+		expect(imageWidth(tall, 'image/webp')).toBe(1440);
+		expect(imageHeight(tall, 'image/webp')).toBe(900);
+		expect(imageHeight(png(1440).subarray(0, 18), 'image/png')).toBeNull();
+		expect(imageHeight(jpeg(1440).subarray(0, 12), 'image/jpeg')).toBeNull();
+		expect(imageHeight(vp8(1440).subarray(0, 24), 'image/webp')).toBeNull();
+		expect(imageHeight(avif(1440).subarray(0, 60), 'image/avif')).toBeNull();
 	});
 
 	it('refuses an AVIF-looking file with only a heic or mif1 brand', () => {

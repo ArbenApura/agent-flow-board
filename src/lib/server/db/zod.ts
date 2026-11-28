@@ -38,8 +38,11 @@ import {
 	PITFALL_PATH_MAX,
 	PITFALL_TEXT_MAX,
 	projectPitfall,
+	MAX_MARK_TEXT,
+	MAX_MARKS_PER_SCREEN,
 	report,
 	screen,
+	screenMark,
 	SETUP_KEYS,
 	SETUP_STATES,
 	section,
@@ -109,6 +112,25 @@ export const screenAddInput = createInsertSchema(screen, {
 })
 	.pick({ screenKey: true, mode: true, width: true, caption: true, note: true, phaseKey: true })
 	.extend({ item: z.string().min(1) });
+
+// -- SCREEN MARKERS (AFB-20261128-1126): ONE NUMBERED BOX ON ONE PICTURE, THE SAME SCHEMA FOR /api/v1, MCP AND THE BRIDGE -- //
+
+/** The largest coordinate a box may name. The real bound is the picture's own size, checked in the operation. */
+const MARK_COORD_MAX = 200_000;
+export const screenMarkInput = createInsertSchema(screenMark, {
+	n: (s) => s.int().min(1).max(MAX_MARKS_PER_SCREEN),
+	x: (s) => s.int().min(0).max(MARK_COORD_MAX),
+	y: (s) => s.int().min(0).max(MARK_COORD_MAX),
+	w: (s) => s.int().min(1).max(MARK_COORD_MAX),
+	h: (s) => s.int().min(1).max(MARK_COORD_MAX),
+	text: (s) => s.min(1).max(MAX_MARK_TEXT)
+}).pick({ n: true, kind: true, x: true, y: true, w: true, h: true, text: true });
+export const screenMarksInput = z.array(screenMarkInput).max(MAX_MARKS_PER_SCREEN);
+/** The markers of one stored picture. The checksum says which picture they were made for, so they can never land on another. */
+export const screenMarksBody = z.object({
+	checksum: z.string().regex(/^[0-9a-f]{64}$/, 'The checksum is the sha256 of the picture, in hex'),
+	marks: screenMarksInput
+});
 // -- PROJECT PITFALLS (AFB-20261125-1527): THE ONE INPUT SCHEMA OF THE UI, /api/v1 AND MCP -- //
 
 /** A new pitfall: its kind, one short plain fact, an optional repo path and the plan it came from. */

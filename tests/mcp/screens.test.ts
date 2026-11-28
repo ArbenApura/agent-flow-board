@@ -171,4 +171,40 @@ describe('screen tools', () => {
 		const seen = await call(reader, 'screen_list', { item: ref });
 		expect(seen.screens.length).toBeGreaterThan(0);
 	});
+
+	// MARKERS TRAVEL INSIDE THE SAME TOOL CALL AS THE PICTURE, FOR A HARNESS WITH NO SHELL (AFB-20261128-1126)
+	it('stores the markers sent with a picture and gives them back in the list', async () => {
+		const base = { sessionId, item: ref, screen: 'marked', mode: 'light', width: 1440 };
+		const mark = { n: 1, kind: 'problem', x: 16, y: 12, w: 180, h: 40, text: 'Label is cut' };
+		const made = await call(member, 'screen_add', { ...base, imageBase64: b64(40), marks: [mark] });
+		expect(made.error).toBeUndefined();
+		expect(made.markers).toBe(1);
+		const listed = (await call(reader, 'screen_list', { item: ref })).screens.find(
+			(s: { screen: string }) => s.screen === 'marked'
+		);
+		expect(listed.markers).toEqual([mark]);
+		expect(listed.pixelWidth).toBe(1440);
+		expect(listed.pixelHeight).toBe(900);
+		// A box that ends outside the picture is refused and nothing of the call is stored
+		const outside = await call(member, 'screen_add', {
+			...base,
+			screen: 'outside',
+			imageBase64: b64(41),
+			marks: [{ ...mark, y: 880, h: 40 }]
+		});
+		expect(outside.error?.code).toBe('INVALID');
+		const after = (await call(reader, 'screen_list', { item: ref })).screens;
+		expect(after.some((s: { screen: string }) => s.screen === 'outside')).toBe(false);
+		// More than 40 is refused by the tool's own input schema
+		const many = await member.callTool({
+			name: 'screen_add',
+			arguments: {
+				...base,
+				screen: 'many',
+				imageBase64: b64(42),
+				marks: Array.from({ length: 41 }, (_, i) => ({ ...mark, n: i + 1 }))
+			}
+		});
+		expect(many.isError).toBe(true);
+	});
 });

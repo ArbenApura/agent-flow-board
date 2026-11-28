@@ -26,6 +26,7 @@
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import Columns2 from '@lucide/svelte/icons/columns-2';
+	import Hash from '@lucide/svelte/icons/hash';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ZoomIn from '@lucide/svelte/icons/zoom-in';
 	import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -45,8 +46,39 @@
 		before?: ScreenView;
 		after?: ScreenView;
 	};
+	type Marker = ScreenView['markers'][number];
 
 	// -- CONSTANTS -- //
+
+	// What each kind of marker is called and which fixed status colour it takes (never the accent: a status never uses it)
+	// `ring` is the same token as `line`, for the outline that is drawn as a shadow; `soft` is see-through, so the marked element stays visible
+	const KINDS: Record<Marker['kind'], { word: string; line: string; ring: string; soft: string }> =
+		{
+			problem: {
+				word: 'Problem',
+				line: 'border-warning',
+				ring: 'var(--warning)',
+				soft: 'bg-warning-soft/60'
+			},
+			change: {
+				word: 'Changed',
+				line: 'border-info',
+				ring: 'var(--info)',
+				soft: 'bg-info-soft/60'
+			},
+			look: {
+				word: 'Check',
+				line: 'border-success',
+				ring: 'var(--success)',
+				soft: 'bg-success-soft/60'
+			}
+		};
+	// The list reads problems first, then what changed, then what to check
+	const KIND_ORDER: Marker['kind'][] = ['problem', 'change', 'look'];
+	// The outline is as thick as the compare handle's border, and a box is never drawn smaller than its number badge
+	const MARK_LINE = 2;
+	const MARK_MIN = 20;
+	const MARKERS_PREF = 'afb.screens.markers';
 
 	// A very tall full-page capture still fits at this floor
 	const MIN_ZOOM = 0.02;
@@ -71,6 +103,10 @@
 	let split = $state(0.5);
 	let info = $state(true);
 	let hint = $state(true);
+	// Whether the numbered markers are drawn over the picture. The list in the details stays either way
+	let markersOn = $state(true);
+	// The marker under the pointer or the focus, as "<picture id>-<number>", so its outline and its line light up together
+	let hot = $state<string | null>(null);
 	// True while a confirmation is open on top of the modal, so the keys do not move the viewer behind it
 	let removing = $state(false);
 	let prevKey = '';
@@ -108,6 +144,17 @@
 			: null
 	);
 	const percent = $derived(Math.round(zoom * 100));
+	// The picture that fills the canvas: the latest one while comparing (the first is laid over its left part)
+	const main = $derived(comparing ? (slot?.after ?? shown) : shown);
+	const hasMarkers = $derived(
+		(slot?.before?.markers.length ?? 0) + (slot?.after?.markers.length ?? 0) > 0
+	);
+	// The markers of the picture on show, as the list reads them
+	const listed = $derived(
+		[...(main?.markers ?? [])].sort(
+			(a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.n - b.n
+		)
+	);
 
 	// -- REACTIVE STATEMENTS -- //
 
@@ -128,6 +175,13 @@
 		split = 0.5;
 		hint = true;
 		info = window.innerWidth >= 1024;
+		hot = null;
+		// The last choice of this viewer, when the browser lets it be read
+		try {
+			markersOn = localStorage.getItem(MARKERS_PREF) !== 'off';
+		} catch {
+			markersOn = true;
+		}
 	});
 
 	// The wheel zooms around the pointer. The listener is not passive, so the page behind never scrolls with it
@@ -286,16 +340,55 @@
 		goto(hrefOf(null), { reset: false });
 	}
 
+	/** The height of a picture in the CSS pixels its markers are written in, or null for a picture stored before markers existed. */
+	const pageHeight = (s: ScreenView) =>
+		s.pixelWidth && s.pixelHeight ? s.pixelHeight / (s.pixelWidth / s.width) : null;
+
+	/**
+	 * Where a marker sits, in percent of its own picture: the layer it is drawn in has the same box as that picture, so the marker is
+	 * stretched, moved and cut exactly as the picture is. The outline width and the smallest size are divided by the zoom, so they keep
+	 * their size on screen. Null when the picture has no size to place it with.
+	 */
+	function markStyle(s: ScreenView, m: Marker) {
+		const h = pageHeight(s);
+		if (!h) return null;
+		return `left: ${(m.x / s.width) * 100}%; top: ${(m.y / h) * 100}%; width: ${(m.w / s.width) * 100}%; height: ${(m.h / h) * 100}%; min-width: ${MARK_MIN / zoom}px; min-height: ${MARK_MIN / zoom}px; box-shadow: inset 0 0 0 ${MARK_LINE / zoom}px ${KINDS[m.kind].ring};`;
+	}
+
+	function toggleMarkers() {
+		markersOn = !markersOn;
+		// A hidden badge can no longer say the pointer left it
+		hot = null;
+		try {
+			localStorage.setItem(MARKERS_PREF, markersOn ? 'on' : 'off');
+		} catch {
+			/* The choice simply lasts for this visit */
+		}
+	}
+
+	/** Moves the picture so a marker is in the middle of the viewer, keeping the zoom. On a small screen the details sheet closes first, so nothing covers it. */
+	function centreOn(s: ScreenView, m: Marker) {
+		const h = pageHeight(s);
+		if (!viewport || !h) return;
+		if (window.innerWidth < 1024) info = false;
+		const r = viewport.getBoundingClientRect();
+		panX = r.width / 2 - ((m.x + m.w / 2) / s.width) * natural.w * zoom;
+		panY = r.height / 2 - ((m.y + m.h / 2) / h) * natural.h * zoom;
+		hint = false;
+	}
+
 	/** Keys inside the open modal: arrows step, plus and minus zoom, 0 fits, 1 shows actual size, Shift and arrows pan. */
 	function onKey(e: KeyboardEvent) {
 		if (!selected || removing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
 		const target = e.target as HTMLElement;
 		// A focused control that uses the arrow keys itself (the capture switch, the divider) keeps them
-		if (
-			target.isContentEditable ||
-			target.closest('input, textarea, select, [role=radiogroup], [data-viewer-ui]')
-		)
+		if (target.isContentEditable || target.closest('input, textarea, select, [role=radiogroup]'))
 			return;
+		// The buttons of the viewer keep every other key, but M still switches the markers right after a click on one of them
+		if (target.closest('[data-viewer-ui]')) {
+			if ((e.key === 'm' || e.key === 'M') && hasMarkers) toggleMarkers();
+			return;
+		}
 		if (e.shiftKey && e.key.startsWith('Arrow')) {
 			e.preventDefault();
 			panX += e.key === 'ArrowLeft' ? PAN_STEP : e.key === 'ArrowRight' ? -PAN_STEP : 0;
@@ -306,6 +399,7 @@
 		else if (e.key === '-') zoomCentre(0.8);
 		else if (e.key === '0') fit();
 		else if (e.key === '1') actualSize();
+		else if ((e.key === 'm' || e.key === 'M') && hasMarkers) toggleMarkers();
 	}
 
 	async function removeShot() {
@@ -340,6 +434,38 @@
 	}
 </script>
 
+<!-- THE MARKERS OF ONE PICTURE (AFB-20261128-1126): NUMBERED OUTLINES IN A LAYER THAT HAS THE PICTURE'S OWN BOX, SO IT IS MOVED, SCALED, STRETCHED AND CUT WITH IT. -->
+<!-- THE PLACES, THE OUTLINE WIDTH, THE BADGE SCALE AND THE CUT ARE RUNTIME COORDINATES. THE OUTLINES TAKE NO POINTER, SO DRAGGING AND PINCHING WORK THROUGH THEM -->
+{#snippet markLayer(s: ScreenView, cut: string)}
+	<div class="pointer-events-none absolute inset-0" style={cut} data-testid="screen-markers">
+		{#each s.markers as m (m.n)}
+			{@const place = markStyle(s, m)}
+			{@const key = `${s.id}-${m.n}`}
+			{#if place}
+				<div
+					class={cn(
+						'absolute transition-colors duration-150 motion-reduce:transition-none',
+						hot === key && KINDS[m.kind].soft
+					)}
+					style={place}
+				>
+					<!-- THE NUMBER SITS INSIDE THE BOX, SO IT IS NEVER CUT AT THE EDGE OF THE PICTURE, AND KEEPS ITS SIZE AT ANY ZOOM -->
+					<span
+						class={cn(
+							'pointer-events-auto absolute top-0 left-0 origin-top-left rounded-full border bg-surface px-1.5 text-badge font-semibold text-ink [font-variant-numeric:tabular-nums]',
+							KINDS[m.kind].line
+						)}
+						style="transform: scale({1 / zoom});"
+						aria-hidden="true"
+						onpointerenter={() => (hot = key)}
+						onpointerleave={() => (hot = null)}>{m.n}</span
+					>
+				</div>
+			{/if}
+		{/each}
+	</div>
+{/snippet}
+
 <!-- A resize or a phone turn fits the picture again while the modal is open -->
 <svelte:window
 	onkeydown={onKey}
@@ -363,6 +489,7 @@
 		<ul class="grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))] gap-4">
 			{#each slots as s (s.key)}
 				{@const cover = s.after ?? s.before}
+				{@const problems = cover?.markers.filter((m) => m.kind === 'problem').length ?? 0}
 				<li>
 					<a
 						href={hrefOf(s.key)}
@@ -398,6 +525,10 @@
 									>{s.width} px</span
 								>
 								{#if s.before && s.after}<span class="text-xs text-muted">First and latest</span
+									>{/if}
+								<!-- PROBLEMS THE AGENT MARKED ON THE LATEST PICTURE AND DID NOT FIX -->
+								{#if problems}<Badge tone="warning"
+										>{problems === 1 ? '1 problem' : `${problems} problems`}</Badge
 									>{/if}
 							</span>
 							{#if cover?.caption}
@@ -437,7 +568,7 @@
 		<div
 			bind:this={viewport}
 			role="application"
-			aria-label="Screenshot viewer. Drag to pan, scroll to zoom, plus and minus to zoom, 0 to fit, 1 for actual size."
+			aria-label="Screenshot viewer. Drag to pan, scroll to zoom, plus and minus to zoom, 0 to fit, 1 for actual size. M shows or hides the markers."
 			class="relative min-w-0 flex-1 cursor-grab touch-none overflow-hidden bg-raised select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent active:cursor-grabbing"
 			data-testid="screen-viewer"
 			onpointerdown={pointerDown}
@@ -476,6 +607,13 @@
 							draggable="false"
 							style="clip-path: inset(0 {(1 - split) * 100}% 0 0);"
 						/>
+					{/if}
+					{#if markersOn && main}
+						<!-- EACH PICTURE BRINGS ITS OWN MARKERS: WHILE COMPARING, THE LATEST ONES SHOW RIGHT OF THE DIVIDER AND THE FIRST ONES LEFT OF IT -->
+						{@render markLayer(main, comparing ? `clip-path: inset(0 0 0 ${split * 100}%);` : '')}
+						{#if comparing && slot.before}
+							{@render markLayer(slot.before, `clip-path: inset(0 ${(1 - split) * 100}% 0 0);`)}
+						{/if}
 					{/if}
 				</div>
 
@@ -553,6 +691,18 @@
 							<span class="max-sm:sr-only">Compare</span>
 						</Button>
 					{/if}
+					{#if hasMarkers}
+						<Button
+							variant="subtle"
+							iconOnly
+							aria-pressed={markersOn}
+							aria-label={markersOn ? 'Hide markers' : 'Show markers'}
+							class="aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
+							onclick={toggleMarkers}
+						>
+							<Hash size={18} aria-hidden="true" />
+						</Button>
+					{/if}
 					<Button
 						variant="subtle"
 						aria-pressed={info}
@@ -596,6 +746,42 @@
 						</p>
 					</section>
 				{/if}
+				{#if main && listed.length}
+					<!-- THE MARKERS OF THE PICTURE ON SHOW: PROBLEMS FIRST. WRITTEN BY THE AGENT, SO PLAIN TEXT ONLY. A LINE MOVES THE PICTURE TO ITS MARKER -->
+					<section class="flex flex-col gap-1.5">
+						<h3 class="text-base font-semibold">Markers</h3>
+						<ul class="flex flex-col">
+							{#each listed as m (m.n)}
+								{@const key = `${main.id}-${m.n}`}
+								<li>
+									<button
+										type="button"
+										class={cn(
+											'flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-2.5 text-left text-sm transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent motion-reduce:transition-none',
+											hot === key && 'bg-raised'
+										)}
+										onpointerenter={() => (hot = key)}
+										onpointerleave={() => (hot = null)}
+										onfocus={() => (hot = key)}
+										onblur={() => (hot = null)}
+										onclick={() => centreOn(main, m)}
+									>
+										<span
+											class={cn(
+												'shrink-0 rounded-full border bg-surface px-1.5 text-badge font-semibold text-ink [font-variant-numeric:tabular-nums]',
+												KINDS[m.kind].line
+											)}>{m.n}</span
+										>
+										<span class="min-w-0 [overflow-wrap:anywhere]">
+											<span class="font-semibold text-ink">{KINDS[m.kind].word}</span>
+											<span class="text-muted">{m.text}</span>
+										</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line pt-4 text-sm">
 					<dt class="text-muted">Mode</dt>
 					<dd>{slot.mode === 'dark' ? 'Dark' : 'Light'}</dd>
@@ -614,7 +800,7 @@
 				</dl>
 				<p class="border-t border-line pt-4 text-xs text-muted">
 					Keys: arrows for previous and next, plus and minus to zoom, 0 to fit, 1 for actual size,
-					Shift and arrows to pan.
+					Shift and arrows to pan. M shows or hides the markers.
 				</p>
 			</aside>
 		{/if}

@@ -16,6 +16,8 @@ const REPORT_JSON_BYTES = 256 * 1024;
 const MOCKUP_JSON_BYTES = 1024 * 1024;
 /** The body of a live editing call: base64 of a few updates of 256 KB. */
 const LIVE_JSON_BYTES = 2 * 1024 * 1024;
+/** The markers of one screenshot as JSON. */
+export const SCREEN_MARKS_JSON_BYTES = 64 * 1024;
 /** A little room over the file cap for the request's own framing. */
 const SLACK = 64 * 1024;
 
@@ -34,6 +36,9 @@ export function bodyLimit(method: string, path: string): number {
 	// A screenshot of a plan goes up as the raw PNG; the cap is read while it streams in (AFB-20261124-0926)
 	if (/^\/orgs\/[^/]+\/screens\/?$/.test(path) && method === 'POST')
 		return MAX_SCREEN_BYTES + SLACK;
+	// The markers of a screenshot are a small list: 40 boxes of 200 characters fit many times over (AFB-20261128-1126)
+	if (/^\/orgs\/[^/]+\/screens\/[^/]+\/marks\/?$/.test(path) && method === 'PUT')
+		return SCREEN_MARKS_JSON_BYTES;
 	// A built report is one JSON body: the PDF and a picture of each page as base64 text, and the spec (AFB-20261128-1144)
 	if (/^\/orgs\/[^/]+\/report\/?$/.test(path) && method === 'PUT')
 		return (

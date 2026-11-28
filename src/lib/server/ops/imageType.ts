@@ -51,18 +51,34 @@ export function imageWidth(bytes: Uint8Array, mime: ScreenMime): number | null {
 	return w !== null && w > 0 ? w : null;
 }
 
+/**
+ * The pixel height of a picture of a known type, read from the same header as its width, or null when it cannot be read. A marker box is
+ * checked against the whole picture, so a picture with markers needs both (AFB-20261128-1126).
+ */
+export function imageHeight(bytes: Uint8Array, mime: ScreenMime): number | null {
+	const h =
+		mime === 'image/png'
+			? pngWidth(bytes, true)
+			: mime === 'image/jpeg'
+				? jpegWidth(bytes, true)
+				: mime === 'image/webp'
+					? webpWidth(bytes, true)
+					: avifWidth(bytes, true);
+	return h !== null && h > 0 ? h : null;
+}
+
 // -- PNG -- //
 
-/** The width from the first chunk (IHDR). */
-function pngWidth(b: Uint8Array): number | null {
+/** The width from the first chunk (IHDR), or the height that follows it. */
+function pngWidth(b: Uint8Array, height = false): number | null {
 	if (b.byteLength < 24 || ascii(b, 12, 4) !== 'IHDR') return null;
-	return u32be(b, 16);
+	return u32be(b, height ? 20 : 16);
 }
 
 // -- JPEG -- //
 
-/** Walks the segments by their length field to the first start-of-frame marker and reads the width there. */
-function jpegWidth(b: Uint8Array): number | null {
+/** Walks the segments by their length field to the first start-of-frame marker and reads the width there (the height sits just before it). */
+function jpegWidth(b: Uint8Array, height = false): number | null {
 	let i = 2;
 	for (let n = 0; n < MAX_STEPS; n++) {
 		// Fill bytes before a marker are allowed
@@ -81,7 +97,7 @@ function jpegWidth(b: Uint8Array): number | null {
 		// SOF0 to SOF15 except DHT (C4), JPG (C8) and DAC (CC)
 		if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
 			if (len < 8 || i + 9 > b.byteLength) return null;
-			return u16be(b, i + 7);
+			return u16be(b, height ? i + 5 : i + 7);
 		}
 		i += 2 + len;
 	}
@@ -90,20 +106,25 @@ function jpegWidth(b: Uint8Array): number | null {
 
 // -- WEBP -- //
 
-/** Lossy (VP8), lossless (VP8L) and extended (VP8X, also animated) all carry the width in their first chunk. */
-function webpWidth(b: Uint8Array): number | null {
+/** Lossy (VP8), lossless (VP8L) and extended (VP8X, also animated) all carry the width and the height in their first chunk. */
+function webpWidth(b: Uint8Array, height = false): number | null {
 	const kind = ascii(b, 12, 4);
 	if (kind === 'VP8 ') {
 		if (b.byteLength < 30 || b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null;
-		return (b[26] | (b[27] << 8)) & 0x3fff;
+		return height ? (b[28] | (b[29] << 8)) & 0x3fff : (b[26] | (b[27] << 8)) & 0x3fff;
 	}
 	if (kind === 'VP8L') {
 		if (b.byteLength < 25 || b[20] !== 0x2f) return null;
-		return ((b[21] | (b[22] << 8)) & 0x3fff) + 1;
+		// Two 14-bit numbers packed one after the other, each one less than the size
+		return height
+			? (((b[22] >> 6) | (b[23] << 2) | ((b[24] & 0x0f) << 10)) & 0x3fff) + 1
+			: ((b[21] | (b[22] << 8)) & 0x3fff) + 1;
 	}
 	if (kind === 'VP8X') {
 		if (b.byteLength < 30) return null;
-		return (b[24] | (b[25] << 8) | (b[26] << 16)) + 1;
+		return height
+			? (b[27] | (b[28] << 8) | (b[29] << 16)) + 1
+			: (b[24] | (b[25] << 8) | (b[26] << 16)) + 1;
 	}
 	return null;
 }
@@ -148,8 +169,8 @@ function avifBrand(b: Uint8Array): boolean {
 	return brands.some((x) => x === 'avif' || x === 'avis');
 }
 
-/** The ispe width of the primary item: pitm names it, ipma links it to property numbers, ipco holds the properties. */
-function avifWidth(b: Uint8Array): number | null {
+/** The ispe width (or height) of the primary item: pitm names it, ipma links it to property numbers, ipco holds the properties. */
+function avifWidth(b: Uint8Array, height = false): number | null {
 	const top = children(b, 0, b.byteLength);
 	const meta = top.find((x) => x.type === 'meta');
 	// meta is a full box: four bytes of version and flags come before its children
@@ -169,7 +190,8 @@ function avifWidth(b: Uint8Array): number | null {
 	for (const ipma of props.filter((x) => x.type === 'ipma')) {
 		for (const index of associations(b, ipma, primary) ?? []) {
 			const prop = list[index - 1];
-			if (prop?.type === 'ispe' && prop.start + 12 <= prop.end) return u32be(b, prop.start + 4);
+			if (prop?.type === 'ispe' && prop.start + 12 <= prop.end)
+				return u32be(b, prop.start + (height ? 8 : 4));
 		}
 	}
 	return null;

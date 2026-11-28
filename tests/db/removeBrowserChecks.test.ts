@@ -118,12 +118,14 @@ describe('migration 0053_remove_browser_checks', () => {
 		const lessonTables = ['project_pitfall', 'session_file'];
 		// And for the report table of 0063 (AFB-20261128-1144)
 		const reportTables = ['report'];
-		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables])
+		// And for the marker table of 0064 (AFB-20261128-1126). It points at screen, so it is dropped before screen below
+		const markTables = ['screen_mark'];
+		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables, ...markTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
 			);
 		await run(oldDir);
-		for (const t of [...testingTables, ...lessonTables, ...reportTables].reverse())
+		for (const t of [...testingTables, ...lessonTables, ...reportTables, ...markTables].reverse())
 			await owner.query(`DROP TABLE ${t}`);
 		await owner.query(`DROP TABLE auth_method_setting`);
 		await owner.query(`DROP TABLE screen`);
@@ -161,7 +163,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0060_screen_mime',
 			'0061_remove_qa_map',
 			'0062_testing',
-			'0063_report'
+			'0063_report',
+			'0064_screen_mark'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

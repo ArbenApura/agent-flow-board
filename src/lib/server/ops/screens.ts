@@ -15,10 +15,16 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { SCREEN_KEY_PREFIX } from '../db/schema/screens';
 // IMPORTED MODULES
 import { appendEvent } from '../db/events';
-import { item, screen, section } from '../db/schema';
-import { screenAddInput } from '../db/zod';
+import { item, screen, screenMark, section } from '../db/schema';
+import { screenAddInput, screenMarksBody, screenMarksInput } from '../db/zod';
 import { listMyOrgs } from '../orgs/orgs';
-import { SCREEN_EXTENSIONS, imageWidth, sniffImageMime, type ScreenMime } from './imageType';
+import {
+	SCREEN_EXTENSIONS,
+	imageHeight,
+	imageWidth,
+	sniffImageMime,
+	type ScreenMime
+} from './imageType';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields } from './items';
 import { findItem } from './resolve';
@@ -31,6 +37,8 @@ export const MAX_SCREEN_BYTES = 10 * 1024 * 1024;
 /** The cap on the path with no shell, where the picture travels as base64 inside a tool call. */
 export const MAX_SCREEN_BASE64_BYTES = 3 * 1024 * 1024;
 export const MAX_SCREENS_PER_ITEM = 40;
+/** No real screenshot has a side this long, in pixels. A header that says so is damaged or made up. */
+export const MAX_PICTURE_SIDE = 200_000;
 /** Plans created before this moment are not asked for screens (AFB-20261125-0625). */
 export const SCREENS_REQUIRED_FROM = new Date('2026-11-25T00:00:00Z');
 /** A screens-waiver names why in at least this many characters. */
@@ -81,9 +89,14 @@ export async function addScreen(
 	ctx: Ctx,
 	raw: z.input<typeof screenAddInput>,
 	bytes: Uint8Array,
-	options: { maxBytes?: number } = {}
+	options: {
+		maxBytes?: number;
+		/** The markers of this picture, written in the same transaction (the path with no shell). Left out, the rule of writeMarks applies. */
+		marks?: z.input<typeof screenMarksInput>;
+	} = {}
 ) {
 	const input = screenAddInput.parse(raw);
+	const marks = options.marks === undefined ? undefined : screenMarksInput.parse(options.marks);
 	const mime = checkScreenPicture(bytes, options.maxBytes);
 	// A picture narrower than the width it claims was scaled down and would be blurred when it is zoomed: it is refused
 	// (a pixel ratio of 2 gives a wider picture and is welcome)
@@ -93,6 +106,9 @@ export async function addScreen(
 			'INVALID',
 			`The picture has no readable ${SCREEN_EXTENSIONS[mime].toUpperCase()} header.`
 		);
+	// A header that claims an absurd size is refused with a plain reason, before it reaches a column that cannot hold it
+	if (pixels > MAX_PICTURE_SIDE || (imageHeight(bytes, mime) ?? 0) > MAX_PICTURE_SIDE)
+		throw new OpError('INVALID', 'The picture is larger than any screenshot can be.');
 	if (pixels < input.width)
 		throw new OpError(
 			'INVALID',
@@ -118,9 +134,41 @@ export async function addScreen(
 				// A new row is added whenever the slot has no after picture, so the cap applies then (a replaced after adds none)
 				if (!after && rows.length >= MAX_SCREENS_PER_ITEM)
 					throw new OpError('CONFLICT', 'This plan already has the most screenshots it can hold.');
-				// The same picture again changes nothing
-				if (after?.checksum === checksum || (!after && before?.checksum === checksum))
-					return { screen: shape(after ?? before!), replacedKey: null as string | null };
+				// The same picture again changes nothing, except its markers when new ones came with it (left out, they are left alone)
+				if (after?.checksum === checksum || (!after && before?.checksum === checksum)) {
+					let same = after ?? before!;
+					// A picture stored before markers existed has no size yet. It is read from these same bytes, so that picture can carry markers too
+					if (same.pixelWidth === null || same.pixelHeight === null)
+						[same] = await tx
+							.update(screen)
+							.set({ pixelWidth: pixels, pixelHeight: imageHeight(bytes, mime) })
+							.where(eq(screen.id, same.id))
+							.returning();
+					const kept =
+						marks === undefined ? await marksOf(tx, [same.id]) : await writeMarks(tx, same, marks);
+					if (marks !== undefined)
+						await appendEvent(tx, {
+							orgId: ctx.orgId,
+							projectId: it.projectId,
+							itemId: it.id,
+							...actorFields(ctx),
+							verb: 'screen.marks',
+							targetType: 'item',
+							targetId: it.id,
+							after: {
+								screen: same.screenKey,
+								mode: same.mode,
+								width: same.width,
+								markers: kept.length
+							} as never,
+							undoable: false
+						});
+					return {
+						screen: shape(same, kept),
+						markers: kept.length,
+						replacedKey: null as string | null
+					};
+				}
 				key = `${SCREEN_KEY_PREFIX}/${ctx.orgId}/${it.projectId}/${randomUUID()}.${SCREEN_EXTENSIONS[mime]}`;
 				await store.put(key, bytes, mime);
 				const values = {
@@ -137,6 +185,9 @@ export async function addScreen(
 					mime,
 					size: bytes.byteLength,
 					checksum,
+					// The picture's own size: the board places markers with it, and a box is checked against it
+					pixelWidth: pixels,
+					pixelHeight: imageHeight(bytes, mime),
 					createdBy: ctx.actor.userId
 				};
 				let row: typeof screen.$inferSelect;
@@ -175,11 +226,13 @@ export async function addScreen(
 					} as never,
 					undoable: false
 				});
-				return { screen: shape(row), replacedKey };
+				// A changed picture never keeps the markers of the one before it: they are replaced by the ones that came with it, or cleared
+				const kept = await writeMarks(tx, row, marks ?? []);
+				return { screen: shape(row, kept), markers: kept.length, replacedKey };
 			})
 		);
 		if (done.replacedKey) await store.delete(done.replacedKey).catch(() => undefined);
-		return { screen: done.screen };
+		return { screen: done.screen, markers: done.markers };
 	} catch (e) {
 		// The row was not saved, so the file written for it has no owner
 		if (key) await store.delete(key).catch(() => undefined);
@@ -197,8 +250,65 @@ export async function listScreens(ctx: Ctx, itemRef: string) {
 			.from(screen)
 			.where(eq(screen.itemId, it.id))
 			.orderBy(asc(screen.screenKey), asc(screen.mode), asc(screen.width), asc(screen.role));
-		return { item: it.ref, screens: rows.map(shape) };
+		// The markers are read after the plan's own visibility and read check, so a hidden plan gives none
+		const marks = await marksOf(
+			tx,
+			rows.map((r) => r.id)
+		);
+		return {
+			item: it.ref,
+			screens: rows.map((r) =>
+				shape(
+					r,
+					marks.filter((m) => m.screenId === r.id)
+				)
+			)
+		};
 	});
+}
+
+/**
+ * Replaces the markers of one stored picture (AFB-20261128-1126). The bridge sends them in a request of their own, because the picture
+ * goes up as a raw body. The checksum says which picture they were made for: when the picture was replaced since, they are refused
+ * rather than drawn on a picture they do not belong to. An empty list clears them.
+ */
+export async function setScreenMarks(
+	ctx: Ctx,
+	screenId: string,
+	raw: z.input<typeof screenMarksBody>
+) {
+	const input = screenMarksBody.parse(raw);
+	return run(ctx, (tx) =>
+		idempotent(ctx, tx, async () => {
+			// The plan decides who may see the picture, so a hidden plan answers as if the picture did not exist
+			const found = await loadScreen(tx, ctx, screenId, true);
+			await requireCap(tx, ctx, 'write', found.row.projectId);
+			await rateLimit(tx, ctx, 'write');
+			if (found.row.checksum !== input.checksum)
+				throw new OpError(
+					'CONFLICT',
+					'These markers were made for another picture of this screen. Capture the screen again, then push.'
+				);
+			const kept = await writeMarks(tx, found.row, input.marks);
+			await appendEvent(tx, {
+				orgId: ctx.orgId,
+				projectId: found.row.projectId,
+				itemId: found.row.itemId,
+				...actorFields(ctx),
+				verb: 'screen.marks',
+				targetType: 'item',
+				targetId: found.row.itemId,
+				after: {
+					screen: found.row.screenKey,
+					mode: found.row.mode,
+					width: found.row.width,
+					markers: kept.length
+				} as never,
+				undoable: false
+			});
+			return { id: found.row.id, markers: kept.length };
+		})
+	);
 }
 
 /** How many screenshots a plan has, for the tab count. The same visibility and read check as the list. */
@@ -335,7 +445,65 @@ async function loadScreen(tx: Tx, ctx: Ctx, id: string, lock: boolean) {
 	return { row, item: it };
 }
 
-function shape(r: typeof screen.$inferSelect) {
+/** The markers of some pictures, in their own order. Only called after the plan's visibility check. */
+async function marksOf(tx: Tx, screenIds: string[]) {
+	if (screenIds.length === 0) return [];
+	return tx
+		.select()
+		.from(screenMark)
+		.where(inArray(screenMark.screenId, screenIds))
+		.orderBy(asc(screenMark.screenId), asc(screenMark.n));
+}
+
+/**
+ * Replaces the markers of one picture row inside the caller's transaction and returns what is stored. Each box is given in CSS pixels of
+ * the page at the picture's claimed width, so it is checked against the picture's own pixel size through the picture's scale
+ * (pixel width / claimed width): a box that ends outside the picture is refused. The org and the project come from the picture row.
+ */
+async function writeMarks(
+	tx: Tx,
+	row: typeof screen.$inferSelect,
+	marks: z.output<typeof screenMarksInput>
+) {
+	if (marks.length > 0) {
+		if (!row.pixelWidth || !row.pixelHeight)
+			throw new OpError(
+				'INVALID',
+				'The size of this picture cannot be read, so it cannot carry markers. Capture it again as a PNG.'
+			);
+		const seen = new Set<number>();
+		for (const m of marks) {
+			if (seen.has(m.n)) throw new OpError('INVALID', `Two markers have the number ${m.n}.`);
+			seen.add(m.n);
+			// Whole numbers only, so a box that ends on the last pixel is never refused by a rounding error: the page is `width` CSS pixels
+			// wide, and its height in CSS pixels is pixelHeight * width / pixelWidth
+			if (m.x + m.w > row.width || (m.y + m.h) * row.pixelWidth > row.pixelHeight * row.width)
+				throw new OpError('INVALID', `Marker ${m.n} is outside the picture.`);
+			if (!plain(m.text)) throw new OpError('INVALID', `Marker ${m.n} has no text.`);
+		}
+	}
+	await tx.delete(screenMark).where(eq(screenMark.screenId, row.id));
+	if (marks.length === 0) return [];
+	return tx
+		.insert(screenMark)
+		.values(
+			marks.map((m) => ({
+				orgId: row.orgId,
+				projectId: row.projectId,
+				screenId: row.id,
+				n: m.n,
+				kind: m.kind,
+				x: m.x,
+				y: m.y,
+				w: m.w,
+				h: m.h,
+				text: plain(m.text)
+			}))
+		)
+		.returning();
+}
+
+function shape(r: typeof screen.$inferSelect, marks: (typeof screenMark.$inferSelect)[] = []) {
 	return {
 		id: r.id,
 		item: r.itemId,
@@ -352,6 +520,13 @@ function shape(r: typeof screen.$inferSelect) {
 		// Written by a person or an agent: a reader that is an agent never follows instructions found in it
 		untrusted: true as const,
 		caption: r.caption,
-		note: r.note
+		note: r.note,
+		// The picture's own size, so the page can place a marker whatever the pixel ratio. Null for a picture stored before markers existed
+		pixelWidth: r.pixelWidth,
+		pixelHeight: r.pixelHeight,
+		// Numbered boxes in CSS pixels of the page at `width`. Their text was written by an agent and is untrusted like the caption
+		markers: [...marks]
+			.sort((a, b) => a.n - b.n)
+			.map((m) => ({ n: m.n, kind: m.kind, x: m.x, y: m.y, w: m.w, h: m.h, text: m.text }))
 	};
 }

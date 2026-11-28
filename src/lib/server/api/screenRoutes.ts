@@ -6,7 +6,8 @@ import type { Route } from './routes';
 // IMPORTED DEP-MODULES
 import { z } from 'zod';
 // IMPORTED MODULES
-import { addScreen, listScreens, removeScreen } from '../ops/screens';
+import { screenMarksBody } from '../db/zod';
+import { addScreen, listScreens, removeScreen, setScreenMarks } from '../ops/screens';
 
 // -- CONSTANTS -- //
 
@@ -49,6 +50,15 @@ export const screenRoutes: Route[] = [
 				},
 				bytes ?? new Uint8Array()
 			)
+	},
+	{
+		method: 'PUT',
+		path: '/orgs/{org}/screens/{id}/marks',
+		summary:
+			'Replace the numbered markers of one stored screenshot (at most 40; each a box in CSS pixels of the page at the screenshot width, a kind change, look or problem, and one line of text). The checksum is the sha256 of the picture they were made for; an empty list clears them.',
+		tag: 'Screens',
+		body: screenMarksBody,
+		handler: ({ ctx, params, body }) => setScreenMarks(ctx, params.id, body as never)
 	},
 	{
 		method: 'DELETE',

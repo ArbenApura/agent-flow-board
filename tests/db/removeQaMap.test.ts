@@ -26,7 +26,9 @@ const LATER_TABLES = [
 	'test_plan_case',
 	'test_surface',
 	// The report table of 0063 (AFB-20261128-1144)
-	'report'
+	'report',
+	// The marker table of 0064 (AFB-20261128-1126)
+	'screen_mark'
 ];
 const ORG = '00000000-0000-4000-8000-000000000001';
 const PROJ = '00000000-0000-4000-8000-000000000011';
@@ -127,7 +129,12 @@ describe('migration 0061_remove_qa_map', () => {
 		await admin.query(`ALTER TABLE qa_run FORCE ROW LEVEL SECURITY`);
 
 		const applied = await run(MIGRATIONS_DIR);
-		expect(applied).toEqual(['0061_remove_qa_map', '0062_testing', '0063_report']);
+		expect(applied).toEqual([
+			'0061_remove_qa_map',
+			'0062_testing',
+			'0063_report',
+			'0064_screen_mark'
+		]);
 
 		const items = await admin.query<{
 			id: string;
