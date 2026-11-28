@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
 // IMPORTED MODULES
 import { outPath, parseBox, parseMarks, pngSize } from './capture.js';
 import { hidePort, hostOf, redact, REDACTED } from './redact.js';
-import { rememberPlacement, windowFlags } from './service.js';
+import { brandProfile, rememberPlacement, windowFlags } from './service.js';
 import {
 	dropGone,
 	endSession,
@@ -360,16 +360,72 @@ describe('browser sessions: tabs are owned by id, never by position', () => {
 describe('browser window: hidden unless the person asks for one', () => {
 	it('gives no window by default, and a placed window when asked', () => {
 		expect(windowFlags({ mode: 'hidden' })).toEqual(['--headless=new']);
-		expect(windowFlags({ mode: 'visible' })).toEqual([]);
+		// A window carries its own name, so the taskbar says AFB Browser and not the title of a page
+		expect(windowFlags({ mode: 'visible' })).toEqual(['--window-name=AFB Browser']);
 		expect(windowFlags({ mode: 'visible', position: [1920, 0], size: 'maximized' })).toEqual([
+			'--window-name=AFB Browser',
 			'--window-position=1920,0',
 			'--start-maximized'
 		]);
 		expect(windowFlags({ mode: 'visible', size: [1600, 1000] })).toEqual([
+			'--window-name=AFB Browser',
 			'--window-size=1600,1000'
 		]);
 		// A visible window is never started minimised: a minimised window that asks to come forward makes the taskbar flash
 		expect(windowFlags({ mode: 'visible' })).not.toContain('--start-minimized');
+	});
+
+	it('names the profile and tints its frame, on a first start and on a profile that exists, and changes nothing else', () => {
+		const profile = mkdtempSync(join(tmpdir(), 'afb-brand-'));
+		onTestFinished(() => rmSync(profile, { recursive: true, force: true }));
+		const file = join(profile, 'Default', 'Preferences');
+		type Prefs = {
+			profile: Record<string, unknown>;
+			browser: { theme: Record<string, unknown>; window_placement?: unknown };
+		};
+		const read = () => JSON.parse(readFileSync(file, 'utf8')) as Prefs;
+		// A first start: the file is made, and the browser's own list of profiles is not invented
+		brandProfile(profile);
+		expect(read().profile).toEqual({ name: 'AFB Browser', using_default_name: false });
+		// The colour is the board's accent #2563eb as the signed number Chrome keeps
+		expect(read().browser.theme).toEqual({
+			user_color2: -14326805,
+			color_variant2: 1,
+			is_grayscale2: false
+		});
+		expect(existsSync(join(profile, 'Local State'))).toBe(false);
+		// A profile that exists keeps everything else it had
+		writeFileSync(
+			file,
+			JSON.stringify({
+				profile: { name: 'Your Chrome', avatar_index: 26 },
+				browser: { window_placement: { left: 5 } },
+				other: 1
+			})
+		);
+		writeFileSync(
+			join(profile, 'Local State'),
+			JSON.stringify({
+				profile: { info_cache: { Default: { name: 'Your Chrome', gaia_id: 'x' } } }
+			})
+		);
+		brandProfile(profile);
+		expect(read().profile).toEqual({
+			name: 'AFB Browser',
+			avatar_index: 26,
+			using_default_name: false
+		});
+		expect(read().browser.window_placement).toEqual({ left: 5 });
+		expect((read() as unknown as { other: number }).other).toBe(1);
+		expect(JSON.parse(readFileSync(join(profile, 'Local State'), 'utf8'))).toEqual({
+			profile: {
+				info_cache: { Default: { name: 'AFB Browser', gaia_id: 'x', is_using_default_name: false } }
+			}
+		});
+		// A file that is there but broken is left exactly as it is
+		writeFileSync(file, '{ not json');
+		brandProfile(profile);
+		expect(readFileSync(file, 'utf8')).toBe('{ not json');
 	});
 
 	it('refuses a window choice it cannot read', async () => {

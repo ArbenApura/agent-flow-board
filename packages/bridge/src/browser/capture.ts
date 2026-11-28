@@ -170,12 +170,20 @@ export async function runCapture(o: {
 				});
 			let ratio = 2;
 			// The tab becomes the active one of the window (the window itself stays where it is): a tab behind another one is not painted
-			// Asking a real window to come forward makes its taskbar button flash, so with a window it is asked only when the tab is behind another
-			if (
-				readState()?.window === 'hidden' ||
-				(await page.evaluate(() => document.visibilityState).catch(() => 'hidden')) !== 'visible'
-			)
-				await page.bringToFront().catch(() => undefined);
+			// Asking a real window to come forward makes its taskbar button flash (measured on 2026-11-28), so it is asked only of a browser
+			// with no window. With a window the tab stays where it is: the browser renders a tab that is being captured also when it is
+			// not the one in front
+			if (readState()?.window === 'hidden') await page.bringToFront().catch(() => undefined);
+			else {
+				// A tab that is not in front repaints only while something watches it: a tiny screencast makes the browser render it for
+				// as long as this capture runs (the dark picture of a light page hung for 45 seconds without it)
+				cdp.on('Page.screencastFrame', ({ sessionId }: { sessionId: number }) => {
+					void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
+				});
+				await cdp
+					.send('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 32, maxHeight: 32 })
+					.catch(() => undefined);
+			}
 			await metrics(ratio);
 			await page.emulateMedia({ colorScheme: mode });
 			if (typeof modeAttr === 'string')
@@ -261,6 +269,7 @@ export async function runCapture(o: {
 					)
 					.catch(() => undefined);
 			await page.emulateMedia({ colorScheme: null }).catch(() => undefined);
+			await cdp.send('Page.stopScreencast').catch(() => undefined);
 			await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
 			await cdp.detach().catch(() => undefined);
 		}

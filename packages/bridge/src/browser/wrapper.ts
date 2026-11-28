@@ -18,9 +18,11 @@ import {
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 // IMPORTED MODULES
+import { pidAlive } from '../inspect/lock.js';
 import { hidePort, hostOf, redact } from './redact.js';
 import {
 	browserStatus,
+	ensureProxy,
 	listTargets,
 	openForSignIn,
 	resetProfile,
@@ -58,6 +60,7 @@ import {
 	windowChoice,
 	withBrowserLock,
 	writeRegistry,
+	writeState,
 	type OwnedTab,
 	type SessionEntry,
 	type WindowChoice
@@ -155,7 +158,7 @@ export const USAGE = `Usage: agent-flow-board browser <command> --session <id> [
   window hidden | window visible [--position <left>,<top>] [--maximized | --size <width>x<height>]     the person's choice; hidden (no window) is the default
   show | hide      for this run only, on the person's word: start it again with a window so they can watch, and put it away again. Both close every session's tabs
   signin <url>     open the same browser and profile with nothing driving it, for a sign-in a site refuses in a driven browser (Google)
-  open <url> [--clean] [--width <px> --height <px>]     open a tab this session owns, at most 3 (tab-new is the same); reuse a tab with goto
+  open <url> [--clean] [--width <px> --height <px>]     open a tab this session owns, at most 3 (tab-new is the same); reuse a tab with goto. --clean is for a mockup or a local draft: without sign-ins when the browser has no window, an ordinary tab of the one window when it has
   done             ALWAYS the last browser command of a session: closes its tabs, removes its scratch pictures, stops a browser nobody uses
   tab-list | tab-select <handle> | tab-close [handle]
   goto <url> | back | forward | reload | viewport <width> <height>
@@ -282,7 +285,7 @@ export const withoutTabList = (text: string) =>
 	text.replace(/^### Open tabs\r?\n(?:(?!### ).*\r?\n?)*/m, '');
 
 const tabLine = (tab: OwnedTab, entry: SessionEntry, title: string, url: string) =>
-	`- ${tab.handle}${entry.current === tab.handle ? ' (current)' : ''}${tab.cleanContext ? ' [clean]' : ''} [${title}](${url})`;
+	`- ${tab.handle}${entry.current === tab.handle ? ' (current)' : ''}${tab.clean || tab.cleanContext ? ' [clean]' : ''} [${title}](${url})`;
 
 /**
  * Runs one browser command and returns the exit code. `argv` is everything after the word `browser`.
@@ -298,6 +301,34 @@ export async function runBrowserCommand(argv: string[], io: BrowserIo): Promise<
 	};
 	if (name === 'help' || name === '--help') {
 		io.out(USAGE + '\n');
+		return 0;
+	}
+	if (name === 'proxy-run') {
+		// THE QUIET DOOR ITSELF. Started by the bridge beside a browser with a window, never by a person or an agent: it runs until the
+		// browser is gone or another door has taken its place, and prints nothing
+		const browserPort = Number(positional[0]);
+		const mine = readState();
+		if (!Number.isInteger(browserPort) || !mine || mine.port !== browserPort) return 1;
+		const { runProxy } = await import('./proxy.js');
+		await runProxy({
+			browserPort,
+			// Read strictly: a list that is being written this moment must not look like "no session owns a tab"
+			tabs: () =>
+				Object.values(readRegistry(true).sessions).flatMap((entry) =>
+					entry.tabs.map((tab) => tab.targetId)
+				),
+			ready: (port) => {
+				const now = readState();
+				if (now && now.port === browserPort)
+					writeState({ ...now, proxyPort: port, proxyPid: process.pid });
+			},
+			alive: async () => {
+				const now = readState();
+				return Boolean(
+					now && now.port === browserPort && now.proxyPid === process.pid && pidAlive(now.pid)
+				);
+			}
+		}).catch(() => undefined);
 		return 0;
 	}
 	if (!OWN.has(name) && !PASS_THROUGH.has(name))
@@ -512,11 +543,14 @@ export async function runBrowserCommand(argv: string[], io: BrowserIo): Promise<
 		}
 
 		return await withBrowserLock(async () => {
-			const state = await startBrowser({
-				yes: flags.get('--yes') === true,
-				bridgeVersion: bridgeVersion(),
-				log: io.log
-			});
+			// A browser with a window is reached through the quiet door, so a new or a selected tab never makes the taskbar button flash
+			const state = await ensureProxy(
+				await startBrowser({
+					yes: flags.get('--yes') === true,
+					bridgeVersion: bridgeVersion(),
+					log: io.log
+				})
+			);
 			const registry = readRegistry();
 			await sweepIdle(registry, state.port, cli);
 			const entry = entryOf(registry, session);
@@ -545,7 +579,7 @@ export async function runBrowserCommand(argv: string[], io: BrowserIo): Promise<
 							`The page did not answer "${args[0]}" within ${COMMAND_TIMEOUT_MS / 1000} seconds. The session was attached again.`
 						);
 					}
-					io.out(hidePort(redact(withoutTabList(done.out)), state.port));
+					io.out(hidePort(hidePort(redact(withoutTabList(done.out)), state.port), state.proxyPort));
 					return done.ok ? 0 : 1;
 				};
 				/**
@@ -616,7 +650,7 @@ export async function runBrowserCommand(argv: string[], io: BrowserIo): Promise<
 				}
 				const tab = need();
 				if (name === 'goto') {
-					const url = checkAddress(positional[0], Boolean(tab.cleanContext));
+					const url = checkAddress(positional[0], Boolean(tab.clean || tab.cleanContext));
 					logLine(session, name, hostOf(url));
 					return pass(['goto', url]);
 				}
@@ -679,6 +713,12 @@ export async function runBrowserCommand(argv: string[], io: BrowserIo): Promise<
 		});
 	} catch (e) {
 		// An error of the browser tool may name the browser's own address: it is never shown
-		return fail(hidePort(redact(e instanceof Error ? e.message : String(e)), readState()?.port));
+		const now = readState();
+		return fail(
+			hidePort(
+				hidePort(redact(e instanceof Error ? e.message : String(e)), now?.port),
+				now?.proxyPort
+			)
+		);
 	}
 }

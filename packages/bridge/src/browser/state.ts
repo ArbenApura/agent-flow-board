@@ -29,6 +29,12 @@ export type BrowserState = {
 	startedAt: string;
 	/** Whether it has a window. Missing in a state written by an older bridge, which always opened one. */
 	window?: WindowMode;
+	/**
+	 * The quiet door of a browser with a window (`proxy.ts`): the loopback port the sessions connect through, and the process that
+	 * listens there. Never printed and never logged, like the port above.
+	 */
+	proxyPort?: number;
+	proxyPid?: number;
 };
 
 /** `hidden` runs the browser with no window at all; `visible` opens one where the person said. */
@@ -49,8 +55,10 @@ type Settings = { browser?: unknown; window?: unknown };
 export type OwnedTab = {
 	handle: string;
 	targetId: string;
-	/** The isolated context of a tab opened with --clean, removed with the tab. */
+	/** The isolated context of a tab opened with --clean in a browser with no window, removed with the tab. */
 	cleanContext?: string;
+	/** Opened with --clean: it may hold a local draft or a mockup address, whether or not it has a context of its own. */
+	clean?: boolean;
 	/** The size the session asked for, applied again after a capture. */
 	viewport?: { width: number; height: number };
 	/** The last capture of this tab, so the same picture in both colour modes is noticed. */
@@ -186,8 +194,11 @@ export const readState = () => readJson<BrowserState>(stateFile());
 export const writeState = (state: BrowserState) => writeJson(stateFile(), state);
 export const clearState = () => rmSync(stateFile(), { force: true });
 
-export function readRegistry(): Registry {
+/** `strict` throws when the file is there but could not be read (it was being written), so a caller never takes that for "no tabs". */
+export function readRegistry(strict = false): Registry {
 	const found = readJson<Registry>(registryFile());
+	if (strict && !found && existsSync(registryFile()))
+		throw new Error('The list of sessions could not be read just now.');
 	return found && typeof found.nextTab === 'number' && found.sessions
 		? found
 		: { nextTab: 1, sessions: {} };

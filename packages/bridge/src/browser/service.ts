@@ -59,6 +59,15 @@ const KEEP_PAINTING = [
 	'--disable-background-timer-throttling'
 ];
 const START_WAIT_MS = 20_000;
+/** What the window, the profile and the taskbar call it. */
+export const BROWSER_NAME = 'AFB Browser';
+/**
+ * The colour of the window frame: the default accent of Agent Flow Board (#2563eb), as the signed 32 bit ARGB number Chrome keeps a
+ * theme colour in. The frame is tinted so the window is never taken for the person's everyday Chrome.
+ */
+const FRAME_COLOUR = (0xff2563eb | 0) as number;
+/** Chrome's "tonal spot" way of making a theme from one colour, the one its own colour picker uses. */
+const COLOUR_VARIANT = 1;
 /** The file Chromium writes its debugging port to, inside the profile folder. */
 const PORT_FILE = 'DevToolsActivePort';
 
@@ -84,7 +93,8 @@ async function endpointAlive(port: number): Promise<boolean> {
 /** The flags that give the browser no window, or a window at the place and size the person chose. */
 export function windowFlags(choice: WindowChoice): string[] {
 	if (choice.mode === 'hidden') return ['--headless=new'];
-	const flags: string[] = [];
+	// The window says what it is in the taskbar and the window list, instead of the title of whatever page an agent has open
+	const flags: string[] = [`--window-name=${BROWSER_NAME}`];
 	if (choice.position) flags.push(`--window-position=${choice.position[0]},${choice.position[1]}`);
 	if (choice.size === 'maximized') flags.push('--start-maximized');
 	else if (choice.size) flags.push(`--window-size=${choice.size[0]},${choice.size[1]}`);
@@ -100,6 +110,60 @@ export async function browserStatus(): Promise<BrowserStatus> {
 		profile: profileExists(),
 		state: running ? state : null
 	};
+}
+
+/**
+ * Makes sure the quiet door (`proxy.ts`) of a browser with a window is listening, and returns the state that names it. A browser with no
+ * window needs none: nothing can flash. The door is a small process of its own that outlives this command and ends with the browser.
+ */
+export async function ensureProxy(state: BrowserState): Promise<BrowserState> {
+	if (state.window === 'hidden') return state;
+	if (state.proxyPort && (await doorAddress(state.proxyPort))) return state;
+	// The same node flags as this command, so a bridge that runs through a loader starts a door that can load too
+	spawn(
+		process.execPath,
+		[...process.execArgv, process.argv[1], 'browser', 'proxy-run', String(state.port)],
+		{ detached: true, stdio: 'ignore', windowsHide: true }
+	).unref();
+	// It writes its port into the state file itself, once it listens
+	for (let i = 0; i < 60; i++) {
+		await sleep(100);
+		const now = readState();
+		if (now?.pid === state.pid && now.proxyPort && now.proxyPort !== state.proxyPort) return now;
+	}
+	// Without the door the sessions still work; the taskbar button may flash when a tab is opened
+	return state;
+}
+
+/**
+ * The browser's own WebSocket address as the quiet door on `doorPort` hands it on, or null when no door answers there. A door is known
+ * to be there because it answers, never because a process with its remembered number exists: a number is given to another program
+ * soon after a crash.
+ */
+async function doorAddress(doorPort: number): Promise<string | null> {
+	try {
+		const res = await fetch(`${endpointOf(doorPort)}/json/version`, {
+			signal: AbortSignal.timeout(1500)
+		});
+		const { webSocketDebuggerUrl } = (await res.json()) as { webSocketDebuggerUrl?: unknown };
+		if (typeof webSocketDebuggerUrl !== 'string') return null;
+		const url = new URL(webSocketDebuggerUrl);
+		url.port = String(doorPort);
+		return url.href;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Where a session's CLI connects: through the quiet door when one answers, else straight to the browser. `key` changes when the place
+ * changes, so a session attached to the old place attaches again.
+ */
+export async function attachPoint(port: number): Promise<{ key: number; url: string }> {
+	const state = readState();
+	const doorPort = state && state.port === port ? state.proxyPort : undefined;
+	const url = doorPort ? await doorAddress(doorPort) : null;
+	return doorPort && url ? { key: doorPort, url } : { key: port, url: endpointOf(port) };
 }
 
 /** The page tabs of the running browser, with their stable ids. */
@@ -164,6 +228,7 @@ export async function startBrowser(o: {
 	const profile = profileDir(kind);
 	mkdirSync(profile, { recursive: true, mode: 0o700 });
 	const shown: WindowChoice = { ...windowChoice(), ...(o.window ? { mode: o.window } : {}) };
+	brandProfile(profile);
 	if (shown.mode === 'visible') rememberPlacement(profile, shown);
 	// A port file left by the last run would be read as this run's port
 	rmSync(join(profile, PORT_FILE), { force: true });
@@ -217,6 +282,54 @@ export async function startBrowser(o: {
 	if (shown.mode === 'visible' && (shown.position || shown.size))
 		await placeWindow(port, shown).catch(() => undefined);
 	return state;
+}
+
+/**
+ * Gives the profile the name "AFB Browser" and a window frame in the Agent Flow Board colour, so nobody takes this window for their
+ * everyday Chrome. Both are ordinary settings Chrome keeps in the profile (the names were checked in Chrome 158), the same on Windows,
+ * Linux and macOS, and they are written before the browser starts because a running browser writes its own copy back over the file.
+ * Nothing else in the profile is read or changed, and the sign-ins are not in these files.
+ */
+export function brandProfile(profile: string): void {
+	const write = (file: string, change: (json: Record<string, unknown>) => void) => {
+		let json: Record<string, unknown> = {};
+		try {
+			json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+		} catch {
+			// A first start has no file yet and Chrome takes one that is given to it; a file that is there but cannot be read is left alone
+			if (existsSync(file)) return;
+		}
+		change(json);
+		mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+		const temp = `${file}.${process.pid}.tmp`;
+		writeFileSync(temp, JSON.stringify(json), { mode: 0o600 });
+		renameSync(temp, file);
+	};
+	const part = (json: Record<string, unknown>, key: string) => {
+		if (!json[key] || typeof json[key] !== 'object') json[key] = {};
+		return json[key] as Record<string, unknown>;
+	};
+	try {
+		write(join(profile, 'Default', 'Preferences'), (prefs) => {
+			const person = part(prefs, 'profile');
+			person.name = BROWSER_NAME;
+			person.using_default_name = false;
+			const theme = part(part(prefs, 'browser'), 'theme');
+			theme.user_color2 = FRAME_COLOUR;
+			theme.color_variant2 = COLOUR_VARIANT;
+			theme.is_grayscale2 = false;
+		});
+		// The name in the profile menu is read from the browser's own list of profiles, which only exists after a first start
+		const list = join(profile, 'Local State');
+		if (existsSync(list))
+			write(list, (state) => {
+				const entry = part(part(part(state, 'profile'), 'info_cache'), 'Default');
+				entry.name = BROWSER_NAME;
+				entry.is_using_default_name = false;
+			});
+	} catch {
+		/* The name and the colour are a convenience: a browser that starts without them is still the AFB Browser */
+	}
 }
 
 /**
@@ -356,6 +469,7 @@ export async function openForSignIn(url: string): Promise<void> {
 		);
 	const profile = profileDir(kind);
 	mkdirSync(profile, { recursive: true, mode: 0o700 });
+	brandProfile(profile);
 	rememberPlacement(profile, windowChoice());
 	spawn(
 		executable,
@@ -381,6 +495,8 @@ export async function stopBrowser(): Promise<boolean> {
 		clearState();
 		return false;
 	}
+	// The quiet door is not ended from here: it ends by itself within seconds of the browser going, and a process is never ended by a
+	// remembered number, which may belong to another program by now
 	const { pid, port } = now.state;
 	await withBridge(port, async (browser) => {
 		const session = await browser.newBrowserCDPSession();

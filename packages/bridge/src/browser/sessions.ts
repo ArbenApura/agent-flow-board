@@ -11,8 +11,8 @@ import { join } from 'node:path';
 // IMPORTED MODULES
 import { activeBrowsersDir, playwrightRuntimeDir } from '../inspect/browser.js';
 import {
+	attachPoint,
 	closeTarget,
-	endpointOf,
 	listTargets,
 	pageOfTarget,
 	withBridge,
@@ -21,6 +21,7 @@ import {
 import {
 	cliRoot,
 	MAX_TABS_PER_SESSION,
+	readState,
 	scratchDir,
 	SESSION_IDLE_MS,
 	type OwnedTab,
@@ -169,12 +170,25 @@ export async function ensureAttached(
 	port: number,
 	cli: CliRunner
 ): Promise<void> {
-	if (entry.attachedPort === port) return;
+	// Through the quiet door when the browser has a window, so opening and selecting a tab never asks the window to come forward
+	const point = await attachPoint(port);
+	if (entry.attachedPort === point.key) return;
 	// A CLI session left from an earlier browser is ended first; an error here only means there was none
 	await cli(entry.cli, ['detach'], 10_000);
-	const attached = await cli(entry.cli, ['attach', `--cdp=${endpointOf(port)}`], 30_000);
+	const attached = await cli(entry.cli, ['attach', `--cdp=${point.url}`], 30_000);
 	if (!attached.ok) throw new Error('The session could not attach to the AFB Browser. Try again.');
-	entry.attachedPort = port;
+	entry.attachedPort = point.key;
+	// A fresh CLI session acts on the first tab of the browser, which may be somebody else's: it is put back on this session's own tab.
+	// When that fails the command stops here with a plain sentence, so nothing is ever done on a tab that is not this session's
+	const tab = currentTab(entry);
+	if (tab)
+		await selectTab(entry, tab, port, cli).catch(() => {
+			// Not attached as far as the next command is concerned: it tries the whole attach again
+			entry.attachedPort = null;
+			throw new Error(
+				`This session was attached to the AFB Browser again, but its tab ${tab.handle} could not be selected. Run the command again; if it keeps failing, close the tab (tab-close ${tab.handle}) and open one.`
+			);
+		});
 }
 
 /**
@@ -222,14 +236,13 @@ export async function recoverAfterTimeout(
 ): Promise<void> {
 	await cli(entry.cli, ['detach'], 10_000);
 	entry.attachedPort = null;
-	await ensureAttached(entry, port, cli);
-	const tab = currentTab(entry);
-	if (tab) await selectTab(entry, tab, port, cli).catch(() => (entry.current = null));
+	// It selects the session's own tab again. When that fails the session stays unattached, and the next command attaches once more
+	await ensureAttached(entry, port, cli).catch(() => undefined);
 }
 
 /**
- * Opens a tab the session owns and makes it the current one. A plain tab lives in the signed-in profile; a clean tab lives in an isolated
- * context with no saved state, for a mockup or a local draft, and the context is kept after this short command ends.
+ * Opens a tab the session owns and makes it the current one. A plain tab lives in the signed-in profile; a clean tab is for a mockup or a
+ * local draft, and with a browser that has no window it lives in an isolated context with no saved state, kept after this short command ends.
  */
 export async function openTab(
 	registry: Registry,
@@ -245,7 +258,11 @@ export async function openTab(
 		);
 	let targetId = '';
 	let cleanContext: string | undefined;
-	if (o.clean) {
+	// Chrome shows an isolated context as a window of its own. With a visible browser that looks like a second browser popping up over
+	// the person's work, and every tab must stay in the one window: so a clean tab is isolated only when the browser has no window, and
+	// with a window it is an ordinary tab of that window (it still opens only what a clean tab may open)
+	const isolate = o.clean && readState()?.window === 'hidden';
+	if (isolate) {
 		await withBridge(port, async (browser) => {
 			const session = await browser.newBrowserCDPSession();
 			const made = (await session.send('Target.createBrowserContext', {
@@ -275,9 +292,14 @@ export async function openTab(
 		targetId = (fresh.find((t) => t.url === o.url) ?? fresh[0])?.id ?? '';
 	}
 	if (!targetId) throw new Error('The tab was opened but could not be found. Try again.');
-	const tab: OwnedTab = { handle: `t${registry.nextTab++}`, targetId, cleanContext };
+	const tab: OwnedTab = {
+		handle: `t${registry.nextTab++}`,
+		targetId,
+		cleanContext,
+		...(o.clean ? { clean: true } : {})
+	};
 	entry.tabs.push(tab);
-	if (o.clean) await selectTab(entry, tab, port, cli);
+	if (isolate) await selectTab(entry, tab, port, cli);
 	else entry.current = tab.handle;
 	return tab;
 }
