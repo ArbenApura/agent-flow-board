@@ -886,7 +886,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'workflow_get',
-		'Read a workflow: flow, flow-task, flow-interview, flow-critic, flow-audit, flow-mockup, flow-align, flow-decide, flow-autopilot, flow-commit, flow-update-skills, flow-qa, flow-screens, flow-report. Files: flow has design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, lenses. Pass next as offset.',
+		'Read a workflow: flow, flow-task, flow-interview, flow-critic, flow-audit, flow-mockup, flow-align, flow-decide, flow-autopilot, flow-commit, flow-update-skills, flow-qa, flow-screens, flow-report. Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, lenses. Offset: next.',
 		{
 			name: z.enum([
 				'flow',
