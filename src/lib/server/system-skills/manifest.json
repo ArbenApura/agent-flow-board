@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.38.0",
-		"releasedAt": "2026-11-28"
+		"version": "1.38.1",
+		"releasedAt": "2026-11-29"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.25.1",
+			"version": "1.25.2",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -222,6 +222,10 @@
 				{
 					"version": "1.25.1",
 					"hash": "3d8bd7f3b09e6e675b7140dc43b3b7f84da82810579d970efb12a6693e0ad57b"
+				},
+				{
+					"version": "1.25.2",
+					"hash": "a15a3c5d9e49434fdbbc7596e8eb7df7a58c83696a4063d7bfd234a92851b95a"
 				}
 			]
 		},
@@ -780,6 +784,29 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.38.1",
+			"date": "2026-11-29",
+			"notes": [
+				"flow 1.25.2: the session is named at once. Right after every work_start (a switch to another item included) an agent whose harness offers a session-rename tool (Claude Desktop: set_session_title) calls it with the displayTitle of the reply, because a hook can send a title only when a session starts or a person types a prompt, and an answer on a choice card is not a prompt. The reference records which hook events Claude Code takes a sessionTitle from."
+			],
+			"skills": {
+				"flow": "1.25.2",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.11.3",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.10.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.1.1",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2"
+			}
+		},
 		{
 			"version": "1.38.0",
 			"date": "2026-11-28",

@@ -66,7 +66,7 @@ The two rows that carry a permission rule (talk and files, notes) are in `SKILL.
 
 ### Hooks and nudges (section 3, step 6b)
 
-Register the hooks with `agent-flow-board hooks print claude|antigravity|gemini|codex`; `agent-flow-board hooks setup <tool>` writes the file for Claude Code and Codex. Gaps: Antigravity gets only the board reply line; only Claude Code and Codex release their claim on SessionEnd (Codex gives that hook 3 seconds at most, so it is best effort), so elsewhere the claim clears by `work_stop` or after the 120 minute running limit; Codex runs no hook until the person has reviewed it once in its `/hooks` screen; a bridge that is not signed in returns `{}` on every hook.
+Register the hooks with `agent-flow-board hooks print claude|antigravity|gemini|codex`; `agent-flow-board hooks setup <tool>` writes the file for Claude Code and Codex. Gaps: Antigravity gets only the board reply line; only Claude Code and Codex release their claim on SessionEnd (Codex gives that hook 3 seconds at most, so it is best effort), so elsewhere the claim clears by `work_stop` or after the 120 minute running limit; Codex runs no hook until the person has reviewed it once in its `/hooks` screen; a bridge that is not signed in returns `{}` on every hook. Session titles: Claude Code takes a hook's `sessionTitle` only from SessionStart (sources `startup`, `resume` and `fork`, not `compact` or `clear`) and UserPromptSubmit, never from PostToolUse, and an answer on a choice card fires no UserPromptSubmit, so a `work_start` after the last typed prompt leaves the Claude Desktop sidebar on its own title until the person types again; the agent closes that gap with the harness's rename tool (`flow` section 0, step 4).
 
 ### Errors
 
