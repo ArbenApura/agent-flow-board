@@ -5,6 +5,7 @@ import { error } from '@sveltejs/kit';
 // IMPORTED ENVS
 import { BETTER_AUTH_SECRET } from '$app/env/private';
 // IMPORTED CONSTANTS
+import { REPORT_KEY_PREFIX } from '#lib/server/db/schema/reports.js';
 import { SCREEN_KEY_PREFIX } from '#lib/server/db/schema/screens.js';
 import { TEST_PROOF_KEY_PREFIX } from '#lib/server/db/schema/testing.js';
 // IMPORTED MODULES
@@ -20,7 +21,13 @@ export const GET: RequestHandler = async ({ params, url }) => {
 	// Mockup files are served only by the mockup routes, which send the isolating headers. Screenshots and test proofs only by
 	// the pictures route, which checks the plan's visibility
 	const prefix = params.key.split('/')[0];
-	if (isMockupKey(params.key) || prefix === SCREEN_KEY_PREFIX || prefix === TEST_PROOF_KEY_PREFIX)
+	// A plan's report is served only by the pictures route too, for the same reason (AFB-20261128-1144)
+	if (
+		isMockupKey(params.key) ||
+		prefix === SCREEN_KEY_PREFIX ||
+		prefix === TEST_PROOF_KEY_PREFIX ||
+		prefix === REPORT_KEY_PREFIX
+	)
 		error(404, 'Not found');
 	const exp = Number(url.searchParams.get('exp'));
 	const sig = url.searchParams.get('sig') ?? '';

@@ -2,6 +2,8 @@
 
 // IMPORTED TYPES
 import type { Ctx } from './context';
+// IMPORTED CONSTANTS
+import { REPORT_BYLINE_MAX, REPORT_FOOTER_MAX } from '../../report/spec';
 // IMPORTED DEP-MODULES
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -59,6 +61,14 @@ export const projectInput = z.object({
 	streams: streamList().default(() => standardStreams())
 });
 
+/** One line of plain text: control characters and line breaks out, trimmed, at most `max` characters as sent. */
+const reportLine = (max: number) =>
+	z
+		.string()
+		.max(max)
+		// eslint-disable-next-line no-control-regex
+		.transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim());
+
 export const projectUpdateInput = z.object({
 	project: z.string().min(1),
 	expectVersion: z.number().int().optional(),
@@ -68,10 +78,13 @@ export const projectUpdateInput = z.object({
 	themes: z
 		.array(z.object({ key: z.string().min(1).max(30), label: z.string().min(1).max(40) }))
 		.max(8)
-		.optional()
+		.optional(),
+	// The two lines a project sets for its PDF reports (AFB-20261128-1144): plain text, an empty line prints nothing
+	reportByline: reportLine(REPORT_BYLINE_MAX).optional(),
+	reportFooter: reportLine(REPORT_FOOTER_MAX).optional()
 });
 
-const PATCH = ['name', 'rules', 'streams', 'themes'] as const;
+const PATCH = ['name', 'rules', 'streams', 'themes', 'reportByline', 'reportFooter'] as const;
 
 // -- FUNCTIONS -- //
 

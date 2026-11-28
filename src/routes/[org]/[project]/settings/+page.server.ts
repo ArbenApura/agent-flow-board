@@ -96,7 +96,10 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 			key: project.key,
 			name: project.name,
 			streams: project.streams,
-			themes: project.themes
+			themes: project.themes,
+			// The two lines of this project's PDF reports (AFB-20261128-1144)
+			reportByline: project.reportByline,
+			reportFooter: project.reportFooter
 		},
 		// How many items sit under each stream and scope, as this person may see them (private and trashed items are not counted)
 		usage: summary.areas.map((a) => ({ stream: a.stream, scope: a.scope, n: a.n })),

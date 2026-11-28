@@ -116,12 +116,14 @@ describe('migration 0053_remove_browser_checks', () => {
 		];
 		// And for the pitfall and session file tables of 0059 (AFB-20261125-1527)
 		const lessonTables = ['project_pitfall', 'session_file'];
-		for (const t of ['screen', ...testingTables, ...lessonTables])
+		// And for the report table of 0063 (AFB-20261128-1144)
+		const reportTables = ['report'];
+		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
 			);
 		await run(oldDir);
-		for (const t of [...testingTables, ...lessonTables].reverse())
+		for (const t of [...testingTables, ...lessonTables, ...reportTables].reverse())
 			await owner.query(`DROP TABLE ${t}`);
 		await owner.query(`DROP TABLE auth_method_setting`);
 		await owner.query(`DROP TABLE screen`);
@@ -158,7 +160,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0059_lesson_reuse',
 			'0060_screen_mime',
 			'0061_remove_qa_map',
-			'0062_testing'
+			'0062_testing',
+			'0063_report'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

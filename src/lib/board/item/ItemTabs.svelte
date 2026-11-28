@@ -16,6 +16,7 @@
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 
 	// -- REQUIRED PROPS -- //
 
@@ -50,6 +51,7 @@
 		mockups: PanelsTopLeft,
 		screens: GalleryThumbnails,
 		testing: FlaskConical,
+		report: ScrollText,
 		activity: Activity,
 		files: Paperclip,
 		discussion: MessagesSquare

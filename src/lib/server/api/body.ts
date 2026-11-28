@@ -4,10 +4,14 @@
 import { NOTE_LIMITS } from '../../shared/notes';
 import { MAX_MOCKUP_BYTES, MAX_SCREENSHOT_BYTES } from '../ops/mockups';
 import { MAX_SCREEN_BYTES } from '../ops/screens';
+import { MAX_REPORT_PAGES } from '../db/schema/reports';
+import { MAX_REPORT_PAGE_BYTES, MAX_REPORT_PDF_BYTES } from '../ops/reports';
 import { MAX_BODY_BYTES } from './dispatch';
 
 // -- CONSTANTS -- //
 
+/** A report spec is at most 60,000 characters of JSON; escaping and the envelope make it a little larger. */
+const REPORT_JSON_BYTES = 256 * 1024;
 /** A JSON body of a mockup call (notes, a pin, settings) is text, never a file. */
 const MOCKUP_JSON_BYTES = 1024 * 1024;
 /** The body of a live editing call: base64 of a few updates of 256 KB. */
@@ -30,6 +34,15 @@ export function bodyLimit(method: string, path: string): number {
 	// A screenshot of a plan goes up as the raw PNG; the cap is read while it streams in (AFB-20261124-0926)
 	if (/^\/orgs\/[^/]+\/screens\/?$/.test(path) && method === 'POST')
 		return MAX_SCREEN_BYTES + SLACK;
+	// A built report is one JSON body: the PDF and a picture of each page as base64 text, and the spec (AFB-20261128-1144)
+	if (/^\/orgs\/[^/]+\/report\/?$/.test(path) && method === 'PUT')
+		return (
+			Math.ceil((MAX_REPORT_PDF_BYTES + MAX_REPORT_PAGES * MAX_REPORT_PAGE_BYTES) * 1.4) +
+			REPORT_JSON_BYTES +
+			SLACK
+		);
+	// The spec alone, when its HTML is asked for
+	if (/^\/orgs\/[^/]+\/report\/html\/?$/.test(path) && method === 'POST') return REPORT_JSON_BYTES;
 	// A bundle is JSON that holds the parts as strings, so escaping makes it a little bigger than the page it makes
 	if (/^\/orgs\/[^/]+\/mockups\/bundle\/?$/.test(path) && method === 'POST')
 		return MAX_MOCKUP_BYTES * 2 + SLACK;

@@ -38,6 +38,7 @@ import {
 	PITFALL_PATH_MAX,
 	PITFALL_TEXT_MAX,
 	projectPitfall,
+	report,
 	screen,
 	SETUP_KEYS,
 	SETUP_STATES,
@@ -92,6 +93,7 @@ export const mockupKitSelect = createSelectSchema(mockupKit);
 export const mockupKitAssetSelect = createSelectSchema(mockupKitAsset);
 export const mockupPartSelect = createSelectSchema(mockupPart);
 export const screenSelect = createSelectSchema(screen);
+export const reportSelect = createSelectSchema(report);
 
 // -- SCREENS (AFB-20261124-0926): THE ONE INPUT SCHEMA OF THE UI, /api/v1, MCP AND THE BRIDGE -- //
 

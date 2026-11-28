@@ -19,6 +19,7 @@ import {
 	noteFile,
 	org,
 	orgDeletionLog,
+	report,
 	screen,
 	testProof
 } from '../db/schema';
@@ -99,6 +100,10 @@ export async function purgeOrg(
 		const pictures = await tx.select({ key: noteFile.storageKey }).from(noteFile);
 		// The screenshots of plans (AFB-20261124-0926): the nightly backup keeps their rows only, so purge is where the files go
 		const screenFiles = await tx.select({ key: screen.storageKey }).from(screen);
+		// The reports of plans (AFB-20261128-1144): each is a PDF and one picture for each page
+		const reportFiles = await tx
+			.select({ key: report.storageKey, pages: report.pageKeys })
+			.from(report);
 		// The proof pictures of test results (AFB-20261127-0438): rows only in the backup too, and a gone proof has no file left
 		const proofFiles = await tx
 			.select({ key: testProof.storageKey })
@@ -122,6 +127,7 @@ export async function purgeOrg(
 				),
 				...pictures.map((f) => f.key),
 				...screenFiles.map((f) => f.key),
+				...reportFiles.flatMap((f) => [f.key, ...f.pages]),
 				...proofFiles.map((f) => f.key).filter((k): k is string => !!k)
 			],
 			archives: archives.map((a) => a.key!).filter(Boolean)

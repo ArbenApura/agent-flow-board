@@ -8,7 +8,7 @@
 	// IMPORTED MODULES
 	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { itemTabsBar } from '#lib/board/item/itemTabsBar.svelte.js';
-	import { itemTabsFrom, parseItemTab } from '#lib/board/item/itemTabs.js';
+	import { hiddenItemTab, itemTabsFrom, parseItemTab } from '#lib/board/item/itemTabs.js';
 	import ItemTabs from '#lib/board/item/ItemTabs.svelte';
 	import { clearCache } from '#lib/board/swr.js';
 	import VisibilityPill from '#lib/board/item/VisibilityPill.svelte';
@@ -152,7 +152,8 @@
 	// A Testing tab link on a plan with no test cases and no waiver opens the plan, as the tab itself is hidden there
 	const tab = $derived.by(() => {
 		const t = parseItemTab(page.url.searchParams.get('tab'));
-		return t === 'testing' && !data.testing?.shown ? 'plan' : t;
+		// The same for a Report tab link on a plan with no report, or whose report was just removed (AFB-20261128-1144)
+		return hiddenItemTab(t, data.testing?.shown === true, data.report?.shown === true) ? 'plan' : t;
 	});
 	const env = $derived<TabEnv>({
 		org,
@@ -668,6 +669,11 @@
 		{:else if tab === 'testing' && data.testing}
 			{#await import('#lib/board/item/TestingTab.svelte') then m}<m.default
 					testing={data.testing}
+				/>{/await}
+		{:else if tab === 'report' && data.report?.view}
+			{#await import('#lib/board/item/ReportTab.svelte') then m}<m.default
+					{env}
+					report={data.report.view}
 				/>{/await}
 		{:else}
 			<!-- Discussion, files and activity arrive after the first paint, so a skeleton holds their place -->

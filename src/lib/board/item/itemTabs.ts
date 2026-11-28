@@ -15,6 +15,7 @@ export const ITEM_TABS = [
 	'mockups',
 	'screens',
 	'testing',
+	'report',
 	'activity',
 	'files',
 	'discussion'
@@ -33,6 +34,7 @@ export const ITEM_TAB_LABEL: Record<ItemTab, string> = {
 	mockups: 'Mockups',
 	screens: 'Screens',
 	testing: 'Testing',
+	report: 'Report',
 	activity: 'Activity',
 	files: 'Files',
 	discussion: 'Discussion'
@@ -81,8 +83,14 @@ export function itemTabsFrom(
 	const kids =
 		family && isRecord(family.kids) && typeof item.id === 'string' ? family.kids[item.id] : null;
 	const kidCount = length(kids);
+	// The Report tab shows on a plan that has a PDF report (AFB-20261128-1144), so a plan without one shows no empty tab
+	const report = isRecord(data.report) ? data.report : null;
+	const reportShown = report?.shown === true;
 	const tabs = ITEM_TABS.filter(
-		(t) => (t !== 'children' || kidCount > 0) && (t !== 'testing' || testingShown)
+		(t) =>
+			(t !== 'children' || kidCount > 0) &&
+			(t !== 'testing' || testingShown) &&
+			(t !== 'report' || reportShown)
 	);
 	const asked = parseItemTab(params.get('tab'));
 	return {
@@ -96,7 +104,11 @@ export function itemTabsFrom(
 			screens: typeof screens?.count === 'number' ? screens.count : 0,
 			testing: testingCount
 		},
-		// A hidden tab in the address (Testing on a plan with no cases and no waiver) shows the plan
-		active: asked === 'testing' && !testingShown ? 'plan' : asked
+		// A hidden tab in the address (Testing on a plan with no cases and no waiver, Report on a plan with no report) shows the plan
+		active: hiddenItemTab(asked, testingShown, reportShown) ? 'plan' : asked
 	};
 }
+
+/** True when the tab asked for is one this plan does not show, so the page opens the plan instead. */
+export const hiddenItemTab = (asked: ItemTab, testingShown: boolean, reportShown: boolean) =>
+	(asked === 'testing' && !testingShown) || (asked === 'report' && !reportShown);
