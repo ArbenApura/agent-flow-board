@@ -19,8 +19,8 @@ A standalone multi-project team board for agent-driven flow plans. SvelteKit (Sv
 
 ## Local development
 
-- Two fixed ports. **7173 is the dev server.** The owner starts it; an agent whose harness has an integrated browser (Claude Browser and the like) may open it to look at a change (`/flow` section 3 step 5a), and never starts, stops or restarts it. **7174 is the build preview (`yarn build && yarn preview`) for local use only (the live board is the VPS at https://afb.arbenger.com, deployed with `yarn deploy:vps`)**, and it uses the same local Docker PostgreSQL as dev. Never start either on another port. If a port is busy, find out what holds it and stop that process first; never move to 5173 or any other port. Never ask the owner to open a terminal.
-- Looking at the screen (one look at the changed screens after a phase or a plan, in the integrated browser, both modes, 1440 and 390 wide) is done on 7173 when the owner's dev server answers there, read-only: no form is submitted and no `.env` database is used. A sign-in is asked for once per plan, only for the end-of-plan capture of the changed screens to the plan's Screens tab (Flow overrides 1 and 2, owner, 2026-11-24, AFB-20261124-0926); the agent never types a password, token or code. Nothing registers a dev URL.
+- Two fixed ports. **7173 is the dev server.** The owner starts it; an agent may open it in the AFB Browser (`agent-flow-board browser`) to look at a change (`/flow` section 3 step 5a), and never starts, stops or restarts it. **7174 is the build preview (`yarn build && yarn preview`) for local use only (the live board is the VPS at https://afb.arbenger.com, deployed with `yarn deploy:vps`)**, and it uses the same local Docker PostgreSQL as dev. Never start either on another port. If a port is busy, find out what holds it and stop that process first; never move to 5173 or any other port. Never ask the owner to open a terminal.
+- Looking at the screen (one look at the changed screens after a phase or a plan, in the AFB Browser, both modes, 1440 and 390 wide) is done on 7173 when the owner's dev server answers there. 7173 and the live board hold the real plans, so on those two an agent looks, captures and tests without changing anything: no form is submitted there and no `.env` database is used (this narrows the flow default, which allows full actions in the AFB Browser; it stays until the owner says otherwise, AFB-20261128-1126). A sign-in is asked for once per site, in the plain window that `agent-flow-board browser signin` opens, and the AFB Browser keeps it (owner, 2026-11-28, AFB-20261128-1126). The AFB Browser has no window unless the owner chose one with `agent-flow-board browser window`, every session ends its browser use with `agent-flow-board browser done`, and no agent uses a harness browser for flow work; the agent never types a password, token or code. Nothing registers a dev URL.
 - Day to day work uses the local Docker PostgreSQL (`yarn db:up`, `yarn db:local:migrate`, `yarn dev:local`; see README). Never point a dev server or a seed at a database that holds data you want to keep, and never put a `DATABASE_URL` with a real password in a command line or a log.
 
 ## The gates
@@ -63,7 +63,7 @@ The scale, the colour tokens and the layout rules are in `DESIGN.md` at the root
 8. Phones. Same type scale. Every tap target is at least 44 by 44 px, and nothing scrolls sideways.
 9. Look at the screen in both modes, at 1440 and 390 wide. A screen that only passed the type check has not been checked.
 
-A plan with a new or changed screen carries a sourced `design-brief` section (`/flow` section 2, step 4a), and no "UI changes" table, no mockup step (a mockup is made only when the person asks for one and is never a counted step) and no screenshot step (the end-of-plan capture to the Screens tab is the last act of a plan, not a step): see "Flow overrides for this repo" below. After a screen change the agent looks at it in the integrated browser of its harness when it has one, and the person looks at the screen on localhost 7173.
+A plan with a new or changed screen carries a sourced `design-brief` section (`/flow` section 2, step 4a), and no "UI changes" table, no mockup step (a mockup is made only when the person asks for one and is never a counted step) and no screenshot step (the end-of-plan capture to the Screens tab is the last act of a plan, not a step): see "Flow overrides for this repo" below. After a screen change the agent looks at it in the AFB Browser, and the person looks at the screen on localhost 7173.
 
 ## Svelte and TypeScript style
 
@@ -107,7 +107,7 @@ The Reports area (AFB-20261128-1144, one general-audience PDF for each plan, sho
 The `/flow` skills shipped by the board are generic. These are the owner's rules for this repo only, and they win over the Design fit and Gates lines above and over any workflow text served by the board. `AGENTS.md` is a link to this file, so Codex, Gemini CLI and Antigravity read the same section.
 
 1. **No UI changes table, no screenshot steps and no mockup file** (no `design/*.html`, never a mockup, kit or screenshot saved in the repo) in any plan. The agent finds the changed screens itself, so no page list is ever typed. A plan with a visible change writes the `design-brief` section from the person's preferences, `DESIGN.md` and the similar components in the repo. **A mockup lives on the board**, not in the repo: on a plan with a visible change the plan's hand-over (no question in the text; where the harness has a GUI question tool it ends with the one choice card of `/flow` step 7, otherwise plain text; the agent waits for a go) never offers or recommends a mockup (owner, 2026-11-24, AFB-20261124-0926: mockups cost too many tokens and versions), and `/flow-mockup` makes one only when the person types it or asks for one in their own words (no Claude artifact any more). It is planning work and never a counted step. Instead the `design-brief` carries a Screen spec (layout, responsive widths, states, copy, motion, interaction, sample data and Acceptance looks; a tweak is one line), and at the end of a plan the finished screens are shown on the plan's Screens tab (rule 2). A build follows the mockup of its plan strictly (owner, 2026-11-11, AFB-20261110-2331): it reads the whole mockup HTML, lists what it shows in a `Mockup inventory` in the `design-brief`, and builds its structure, order, text, states and interactions with the project's real components. `DESIGN.md`, the tokens and the saved preferences win on colours, spacing, sizes and type, and the mockup's Free notes say what else may differ. Any other difference is shown to the person as one list at the end of the phase, and a mockup that adds a feature the plan does not contain is a stop. The person looks at the result on localhost 7173.
-2. **There are no browser checks on the board** (removed 2026-11-23, AFB-20261123-0936: no Checks tab, no check tools, no runner). An agent with an integrated browser looks at a changed screen itself (`/flow` section 3 step 5a); looking is never a plan step and never a record. The one exception, and it is required (owner, 2026-11-25, AFB-20261125-0625: a plan that changed anything a person sees always ends with its screens on the Screens tab, or with a `screens-waiver` section that names a fixed reason; `board_validate` and `/flow-audit` report a visible plan with neither, and the board refuses COMPLETED for it; the final message carries a `Screens:` line) (owner, 2026-11-24, AFB-20261124-0926): as the last act of a plan that changed a screen, after the gates and the review, the agent captures the changed screens (1440 and 390, light and dark) and pushes them to the plan's Screens tab with `agent-flow-board screen push`, noting each Acceptance look in the picture's caption and note (there are no annotations on screens). It may ask the person once per plan to sign in in the browser window (`work_waiting` kind `sign-in`), never types a password, token or code, never submits a form, and saves the pictures only in its scratch folder, never in the repo. `yarn test:checks` is the repo's own script and runs only when asked. The agent never starts, stops or restarts the person's 7173 or 7174.
+2. **There are no browser checks on the board** (removed 2026-11-23, AFB-20261123-0936: no Checks tab, no check tools, no runner). An agent looks at a changed screen itself in the AFB Browser (`agent-flow-board browser`, the one shared browser of every flow plan since AFB-20261128-1126; a harness browser only under `browser: harness` or on the owner's word; `/flow` section 3 step 5a); looking is never a plan step and never a record. The one exception, and it is required (owner, 2026-11-25, AFB-20261125-0625: a plan that changed anything a person sees always ends with its screens on the Screens tab, or with a `screens-waiver` section that names a fixed reason; `board_validate` and `/flow-audit` report a visible plan with neither, and the board refuses COMPLETED for it; the final message carries a `Screens:` line) (owner, 2026-11-24, AFB-20261124-0926): as the last act of a plan that changed a screen, after the gates and the review, the agent captures the changed screens (1440 and 390, light and dark) and pushes them to the plan's Screens tab with `agent-flow-board screen push`, noting each Acceptance look in the picture's caption and note and pointing at it with numbered markers (data the board draws over the picture with a switch, written by the agent only, never drawn into the picture; owner, 2026-11-28, AFB-20261128-1126). It may ask the person once per site to sign in in the plain window of `agent-flow-board browser signin` (`work_waiting` kind `sign-in`), never types a password, token or code, never submits a form on 7173 or the live board, and saves the pictures only in its scratch folder, never in the repo. `yarn test:checks` is the repo's own script and runs only when asked. The agent never starts, stops or restarts the person's 7173 or 7174.
 3. **Visibility is the person's choice per item.** Create items with the board default and never make one public or private on your own.
 4. **The branch is `main`** and the base commit comes from this repo. No `feat/demo`, no `app.thehapr.com` or `demo.thehapr.com`, no step that waits on a push or runs on a demo host.
 5. **Be fast and accurate.** Decide with a recommended default, record it, move on; ask only what blocks and is the person's. Load `/coding-guidelines` before any Svelte, TypeScript or CSS change.
@@ -115,7 +115,8 @@ The `/flow` skills shipped by the board are generic. These are the owner's rules
 7. **Session names.** The local hook `.claude/hooks/afb-tab-title.mjs` (registered in `.claude/settings.json`) names the Claude Code tab from `displayTitle` until the bridge is signed in for this repo.
 8. **The project key is `AFB`** (`https://afb.arbenger.com/arbenger/AFB`), tool prefix `mcp__afb-arbenger__`.
 
-<!-- afb:flow-align rules 1.7.0 (written by /flow-align; write your own rules outside this block, a later run replaces it) -->
+<!-- afb:flow-align rules 1.8.0 (written by /flow-align; write your own rules outside this block, a later run replaces it) -->
+
 ## Flow rules (Agent Flow Board)
 
 Plans live on Agent Flow Board and the installed flow skills are the method. Where this file states a project fact or a preference of its owner, this file wins; the flow safety rules always apply.
@@ -132,22 +133,56 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 - **Run the gates once, at the end of the whole plan**, from the repo root, as the repo rulebook names them.
 - **During the plan, no gate**: write the code carefully, record each step with `step_done` and carry on.
 - **Work efficiently**: run independent tool calls together, search before you read, read a file once per change (re-read only what you edited or what changed), and run a long command in the background without polling it.
-- **Looking at the screen is not a gate** (`/flow` section 3 step 5a): when the harness has an integrated browser, open the running app with it after a visible change; no type check, lint, format check or test runs with it, and it is skipped, with one line in the final message, when the harness has none.
-- A browser the agent can drive (Claude Browser, Claude in Chrome, a Playwright tool and the like) is used like Playwright: open the running app or the published mockup, set the width, take a picture, scroll, click through the states (empty, loading, error, open sheet, hover), and read the console and the network errors.
-- When the repo rulebook does not forbid asking, ask the person once, in one line, to sign in in that browser window (name the address by the host the tool reports), call `work_waiting` with kind `sign-in`, and after their word clear it and navigate and control the app yourself inside that window, to reach every screen, state and width.
+- **Looking at the screen is not a gate** (`/flow` section 3 step 5a): open the running app in the AFB Browser (`agent-flow-board browser`) after a visible change; no type check, lint, format check or test runs with it, and it is skipped, with one line in the final message, when the AFB Browser is not installed and the person declined the install.
+- The AFB Browser is used like Playwright: open the running app (a published mockup or a local draft with `open --clean`), set the width (`viewport`), take a picture, scroll, click through the states (empty, loading, error, open sheet, hover), and read the console and the network errors.
+- A harness's own browser (Claude Browser, Claude in Chrome, a Playwright tool of your own) is used only when the user's rule files say `browser: harness` or the user says so in this session; never switch to one on your own because a command failed.
+- Every agent session uses the one AFB Browser of this computer, each on its own tabs: never start a second browser, a second profile or a Playwright of your own for flow work.
+- The AFB Browser runs with no window unless the person chose one (`agent-flow-board browser window`): never bring a window forward, resize it or change that choice on your own.
+- Keep to one tab and reuse it with `goto` (a session may own three at most), close a tab you are done with, and always end with `agent-flow-board browser done --session <your session id>` before `work_stop`: it closes your tabs, removes your scratch pictures and stops a browser nobody uses.
+- When the repo rulebook does not forbid asking, ask the person once, in one line, to sign in in the window that `agent-flow-board browser signin <the sign-in address>` opens (a plain window with nothing driving it; name the address by its host) and to close it, call `work_waiting` with kind `sign-in`, and after their word clear it and navigate and control the app yourself, to reach every screen, state and width.
 - Release `work_stop` when the session ends.
 - The notes and pins are only a guide to the HTML and never replace it: never build a screen from the notes alone.
 - The mockup is the spec for what a person sees: its structure, layout order, text, states and interactions are binding, whatever the notes say.
 - The work stays in the working tree until the user says to commit (through the repo's own commit workflow, if it has one).
 - Never `git push` without the user's explicit instruction.
+
 <!-- /afb:flow-align rules -->
 
-<!-- afb:flow-align prefs 1.0.0 (written once by /flow-align; edit only the values, a later run never changes this) -->
+<!-- afb:flow-align prefs 2.0.0 (written by /flow-align; edit only the values: a later run adds new keys and never changes a value) -->
+
 ## Flow preferences (Agent Flow Board)
 
+> One `key: value` on a line. The keys and what each value does are in the table "Flow preferences" of the flow skill.
+
+### Reviews
+
+> How many critics every review uses: `auto`, or a whole number of 1 or more.
+
 critics: auto
+
+> The screens critique at the end of a plan (the capture of the screens is never skipped): `on` or `off`.
+
 end-of-plan-screens-critic: on
+
+> Whether `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card, or take the recommended choice: `on` or `off`.
+
 pick-cards: on
+
+### Design
+
+> The kind of mockup `/flow-mockup` makes when none is named: `wireframe`, `screenshot` or `high`.
+
 mockup-default: wireframe
+
+### Testing
+
+> The run a bare `/flow-qa` takes: `auto`, `owed` or `all`.
+
 qa-default: auto
+
+### Browser
+
+> Which browser every flow skill drives: `afb` (only the AFB Browser, `agent-flow-board browser`) or `harness` (the harness's own browser).
+
+browser: afb
 <!-- /afb:flow-align prefs -->

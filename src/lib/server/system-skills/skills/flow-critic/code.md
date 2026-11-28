@@ -101,7 +101,7 @@ yarn vitest run <changed test files and their neighbours>   # (example) related 
 yarn vitest run tests/db/isolation.test.ts tests/ops/access.test.ts   # (example) tenancy and access invariants, fast
 ```
 
-A screen is looked at only as the repo rulebook allows (in the harness's integrated browser, or by the user).
+A screen is looked at only as the repo rulebook allows (in the AFB Browser, or by the user).
 
 **Invariant tests.** Find the tests the repo rulebook names as pinning its invariants (tenant isolation, access rules, validation schemas, entry points calling the same operations). Know what each pins and what it cannot see (a query outside the tenant wrapper, an unregistered table, a new operation with no case), run them, and tell the critics.
 

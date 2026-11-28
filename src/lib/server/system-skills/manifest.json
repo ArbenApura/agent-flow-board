@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.36.0",
+		"version": "1.37.0",
 		"releasedAt": "2026-11-28"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.24.0",
+			"version": "1.25.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -214,11 +214,15 @@
 				{
 					"version": "1.24.0",
 					"hash": "302d66971795af3733ae1e95f0d4858be149c0fcbff9a92e5664149ffe135fa8"
+				},
+				{
+					"version": "1.25.0",
+					"hash": "c3effe3e1f78cee19ed2d26766cd73f5b6231c6917d8cc933fcf903dad34ff29"
 				}
 			]
 		},
 		"flow-audit": {
-			"version": "1.3.12",
+			"version": "1.3.13",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -307,6 +311,10 @@
 				{
 					"version": "1.3.12",
 					"hash": "5788a22a61a18a8b57726c32558b44bee1bc269a7ad7a1b280c0d649fa2ad911"
+				},
+				{
+					"version": "1.3.13",
+					"hash": "9c4551740c3736f8db1a77cf5ec4be443f9aae955109541094300b0bd7fbfada"
 				}
 			]
 		},
@@ -396,7 +404,7 @@
 			]
 		},
 		"flow-mockup": {
-			"version": "1.11.1",
+			"version": "1.11.2",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -489,6 +497,10 @@
 				{
 					"version": "1.11.1",
 					"hash": "8c8a31714b7e3c048accfdcca5d80fe4a79672386f5f9eeac304ad3d8517597d"
+				},
+				{
+					"version": "1.11.2",
+					"hash": "bdbddff5271522dc3107211accd66775858e4bf0416e5d468574f28335090e84"
 				}
 			]
 		},
@@ -530,7 +542,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.8.1",
+			"version": "1.9.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -583,6 +595,10 @@
 				{
 					"version": "1.8.1",
 					"hash": "a441c9359a7daaaae30842f99465bb7491630dd06c0c36abde9f2c8e87ddae8d"
+				},
+				{
+					"version": "1.9.0",
+					"hash": "7d220a201b74dfbf4dfcb703b7368ce06018effc8aec51ce30d8f4c40b2da855"
 				}
 			]
 		},
@@ -642,7 +658,7 @@
 			]
 		},
 		"flow-qa": {
-			"version": "2.0.0",
+			"version": "2.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -663,11 +679,15 @@
 				{
 					"version": "2.0.0",
 					"hash": "51a3645777fad72a62a8b9ac8b1f1c158cb1634054326374c798f9d3bdc9817f"
+				},
+				{
+					"version": "2.1.0",
+					"hash": "22964da70170d3e6bd14df56a92dfbacbf68ce8e0ce7c25460ff8faed9713555"
 				}
 			]
 		},
 		"flow-screens": {
-			"version": "1.0.5",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -692,6 +712,10 @@
 				{
 					"version": "1.0.5",
 					"hash": "3efa405c4c8aa3e1e6f60275a59e856fa02649bbe6f4af69bfca9c6cf10f3689"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "fa659a17a38ef59e958754d2039892316f7da24245739d8d50887a1d6b5a6c44"
 				}
 			]
 		},
@@ -717,7 +741,7 @@
 			]
 		},
 		"flow-critic": {
-			"version": "2.1.0",
+			"version": "2.1.1",
 			"history": [
 				{
 					"version": "2.0.0",
@@ -726,6 +750,10 @@
 				{
 					"version": "2.1.0",
 					"hash": "168d55bc73f088786b8f7b0ea8801267be58888fc68565a97cd2fbab19ff7aa4"
+				},
+				{
+					"version": "2.1.1",
+					"hash": "e54e424c3360132b50f131584dcb393d76eff486ec7b463121ac50dac52e8d41"
 				}
 			]
 		},
@@ -740,6 +768,34 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.37.0",
+			"date": "2026-11-28",
+			"notes": [
+				"The AFB Browser (AFB-20261128-1126): every flow skill now drives one shared browser on the person's computer, agent-flow-board browser, instead of the harness's own. It keeps the person's sign-ins, gives each agent session its own tabs, and takes pictures at their true size, so a desktop capture is no longer refused for being narrower than it claims.",
+				"flow 1.25.0: steps 5a, 5b, 10 and 10a name the AFB Browser; screens.md holds its commands, the clean tab for a mockup, the per-tab size, the capture command and the markers; a new preference `browser` (afb by default, harness for the harness's own browser, and the user's word in a session wins); full actions in the AFB Browser are allowed unless the repo rulebook narrows it, with one confirmation kept for an action that pays, deletes for good, sends a message or changes access on a live site.",
+				"flow-screens 1.1.0: captures with agent-flow-board browser capture and names numbered markers on what changed, on each Acceptance look and on problems found; screen push sends them and guards the host a picture was taken on.",
+				"flow-qa 2.1.0: test cases run in the AFB Browser, with the tab's size set per device; the write rule follows the rulebook's narrowing instead of refusing every live site.",
+				"flow-align 1.9.0: rules block 1.8.0 with the AFB Browser lines; the preferences template 2.0.0 is grouped with a note for each key, and an older template is upgraded with every value carried over.",
+				"flow-mockup 1.11.2, flow-critic 2.1.1, flow-audit 1.3.13: the same browser, a mockup always in a clean tab."
+			],
+			"skills": {
+				"flow": "1.25.0",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.11.2",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.9.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.1.1",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2"
+			}
+		},
 		{
 			"version": "1.36.0",
 			"date": "2026-11-28",

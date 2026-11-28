@@ -6,7 +6,7 @@ What the build reads: **only the numbered callouts** (the list under the picture
 
 Steps:
 
-1. Capture the real screen from the running app in the harness browser (`flow-mockup` section "Screenshot rules"): 1280 and 408 wide, in each colour mode the app has. Never capture a screen that shows a secret, a token or a real person's data: draw that screen as a wireframe.
+1. Capture the real screen from the running app in the AFB Browser (`flow-mockup` section "Screenshot rules"): 1280 and 408 wide, in each colour mode the app has. Never capture a screen that shows a secret, a token or a real person's data: draw that screen as a wireframe.
 2. Save each capture as JPEG (or downscale it), then embed it as a `data:` address. The whole page stays under 3,000,000 characters, so keep each picture to about 300 KB or less. A page with four pictures (two widths, two modes) is the most this starter holds.
 3. Place each pin over the picture in **percent coordinates** (`left` and `top` as a share of the picture's width and height), so it holds at every device width. Number the pins in the order of the callout list.
 4. Write one callout per pin as text under the picture: what changes and where ("1. Add a filter row above the table, sticky on scroll"). Be concrete: "looks nice" is not a callout.

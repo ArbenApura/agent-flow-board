@@ -374,10 +374,10 @@ describe('the one flow-critic skill (AFB-20261125-1442, AFB-20261125-1548)', () 
 			MANIFEST.removedFiles ?? {}
 		);
 
-	it('updates an installed old flow-critic to 2.1.0 and writes all its files, deleting none', () => {
+	it('updates an installed old flow-critic to 2.1.1 and writes all its files, deleting none', () => {
 		const critic = planned().skills.find((s) => s.name === 'flow-critic')!;
 		expect(critic.action).toBe('update');
-		expect(critic.version).toBe('2.1.0');
+		expect(critic.version).toBe('2.1.1');
 		// The old monolith's file names ship again, so nothing is removed and every one is rewritten from the served text
 		expect(critic.removedFiles).toEqual([]);
 		expect(critic.files.map((f) => f.path)).toContain('plan-lenses.md');

@@ -22,7 +22,8 @@ const FORBIDDEN: { name: string; pattern: RegExp }[] = [
 	{ name: 'a local path', pattern: /[A-Za-z]:[\\/]|\/Users\/|\/home\/[a-z]/ },
 	{ name: 'a fixed port or database port', pattern: /\b(5433|5180|5190|7173|7174)\b/ },
 	{ name: 'HAPR', pattern: /\bHAPR\b/ },
-	{ name: 'the bare project key AFB', pattern: /\bAFB\b(?!-)/ },
+	// "AFB Browser" is the product's name for its shared browser (AFB-20261128-1126), not this repo's project key, so it alone is allowed
+	{ name: 'the bare project key AFB', pattern: /\bAFB\b(?!-| Browser)/ },
 	{
 		name: 'a gate command',
 		pattern: /\byarn (check|eslint|prettier|vitest|test|build|db:|deploy)/
@@ -805,14 +806,16 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are five named keys in flow, in the flow-align template, and below the safety list', () => {
+	it('the preferences are six named keys in flow, in the flow-align template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
 			'end-of-plan-screens-critic',
 			'pick-cards',
 			'mockup-default',
-			'qa-default'
+			'qa-default',
+			// Which browser every flow skill drives (AFB-20261128-1126)
+			'browser'
 		];
 		const block = sources['flow-align'].find((f) => f.path === 'rules-block.md')!.text;
 		const template = block.slice(block.indexOf('<!-- afb:flow-align prefs'));
@@ -820,6 +823,14 @@ describe('the modules and the new skills keep their own rules', () => {
 			expect(flow, k).toContain(`| \`${k}\` |`);
 			expect(template, k).toMatch(new RegExp(`^${k}: `, 'm'));
 		}
+		// The template is grouped and versioned: a group heading and a note are never read as a key, and the default browser is the AFB Browser
+		expect(template).toContain('<!-- afb:flow-align prefs 2.0.0 ');
+		expect(template).toMatch(/^browser: afb$/m);
+		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
+			expect(line).not.toMatch(/^[a-z-]+: /);
+		const align = sources['flow-align'].find((f) => f.path === 'SKILL.md')!.text;
+		expect(align).toContain('**with every value the person set carried over, key by key**');
+		expect(align).toContain('Never change a value');
 		expect(flow).toContain('0` or `off` is reported once and read as `auto`');
 		expect(flow).toContain('They never win over the safety rules above');
 		// The template sits outside the rules block, whose lines stay sentences of flow

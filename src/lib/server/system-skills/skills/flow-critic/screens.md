@@ -22,10 +22,10 @@ Use the browser protocol of `/flow` section 3 step 5a (open the page, set the wi
 
 1. Work in a temporary folder **outside the repo** (the session scratch folder). For a mockup, make the local copy with the kit head in place of the marker as `/flow-mockup` says, and add a "still" style (`*{animation:none!important;transition:none!important}` and any reveal or stroke-draw reset) so the pictures show the final state. Count-up numbers and similar script animations can still be caught half way: list them as known artefacts for the critics.
 2. Take one picture of every screen at each width with a tall viewport so the whole page shows; sheets and dialogs with a normal-height viewport. Also take the other states the plan names (loading, empty, error, no access, each variant) at phone and desktop width. Name each file `<screen>-<mode>-<width>[-state].png` (mode is light or dark, so the two never collide).
-3. **Phone pictures can lie.** A headless browser can lay a page out wider than the phone width and crop the right edge. Check the right edge of every phone picture; when one is cropped, confirm the layout in the harness browser at that width and tell the critics which picture to distrust.
+3. **Phone pictures can lie.** A headless browser can lay a page out wider than the phone width and crop the right edge. Check the right edge of every phone picture; when one is cropped, confirm the layout in the AFB Browser at that width and tell the critics which picture to distrust.
 4. **Look at two or three pictures yourself** before dispatching. If blank, half-animated or the wrong screen, fix the render first.
 
-**When the harness browser cannot be driven**, use a headless Chromium from the command line, one call per picture (the address of a local file or local web page; window size `<width>,<height>`):
+**When the AFB Browser is not installed** (or, under `browser: harness`, the harness browser cannot be driven), use a headless Chromium from the command line, one call per picture (the address of a local file or local web page; window size `<width>,<height>`):
 
 - Windows (PowerShell): `& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=4000 --window-size=408,1900 --screenshot=<out.png> <url>` (or `msedge.exe`, or the `chrome-headless-shell` that Playwright installs under `%LOCALAPPDATA%\ms-playwright`).
 - macOS: the same flags with `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.

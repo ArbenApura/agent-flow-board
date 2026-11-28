@@ -11,7 +11,7 @@ What the starter gives you:
 
 Rules: nothing loads from a network address, no web font, no icon font and no drawn copy of the app's icons (a `.ph` box holding the icon's name is enough). The page draws no device frame and no switch of its own. Give every region a stable `data-ref="<name>"`.
 
-To look at the page, open the file in the harness browser at 1280 and 408 wide, in each mode (`#screen=<key>&state=<value>` and `data-mode` on the root). Take one PNG of the first screen at 1280 for the card, then publish with `agent-flow-board mockup push <file.html> --item <reference> --screenshot <file.png> --renders --widths 408,1280`.
+To look at the page, open the file in the AFB Browser (`open <file.html> --clean`) at 1280 and 408 wide, in each mode (`#screen=<key>&state=<value>` and `data-mode` on the root). Take one PNG of the first screen at 1280 for the card, then publish with `agent-flow-board mockup push <file.html> --item <reference> --screenshot <file.png> --renders --widths 408,1280`.
 
 ```html
 <!doctype html>

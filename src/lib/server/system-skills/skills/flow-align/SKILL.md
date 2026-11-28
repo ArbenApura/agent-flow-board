@@ -57,7 +57,7 @@ Stale means checked, never guessed: a line is class a or b only after you looked
 - A confirmation the owner wrote into their own file on purpose. A repo may want a stop the generic flow does not: that is the owner's override, not friction.
 - A memory recording a dated decision of the person. Its words are never changed. When it is class a, b or c, add one dated line under it saying what no longer holds and which rule says so, and leave the rest.
 - A correct line that only repeats a flow rule: the owner's emphasis, leave it.
-- The preferences template of section 8 (between the `afb:flow-align prefs` markers), and any `key: value` line of the `/flow` "Flow preferences" table anywhere: the values are the person's own, never classified, reworded, replaced or removed.
+- The preferences template of section 8 (between the `afb:flow-align prefs` markers), and any `key: value` line of the `/flow` "Flow preferences" table anywhere: the values are the person's own, never classified, reworded, replaced or removed. The one change ever made to the template is the upgrade of section 8, which carries every value over.
 
 A line that is both a stop and a safety rule is protected. A line you cannot place with evidence is left alone and listed.
 
@@ -81,9 +81,17 @@ New wording comes **only from this skill and its `rules-block.md`**. Never copy 
 - No rulebook in the repo: create none, and say so in the report.
 - A block already there: replace it in place only when its marker version is older than the one in `rules-block.md`. Never a second block.
 - The text between the markers is never classified, and its lines are never reworded.
-- A rulebook line that opposes a block line wins: write the block without that one line, and list it. That is the only change ever made inside the block. (example) A rulebook line forbidding asking the person for a sign-in opposes the block's line about asking the person to sign in in the browser window: that block line is left out and listed, and the rulebook line is never changed.
+- A rulebook line that opposes a block line wins: write the block without that one line, and list it. That is the only change ever made inside the block. (example) A rulebook line forbidding asking the person for a sign-in opposes the block's line about asking the person to sign in in the window of `agent-flow-board browser signin`: that block line is left out and listed, and the rulebook line is never changed.
 - Whether a block line is needed is judged on the rulebook **with the block removed**, so a second run decides the same way as the first.
-- **The preferences template.** `rules-block.md` holds a second, separate pair of markers (`afb:flow-align prefs`) around the `key: value` lines of the `/flow` "Flow preferences" table. Write it into the same root rulebook, after the rules block, **only when the rulebook has no such marker pair and none of those keys elsewhere**; never replace, reword, move or remove it on a later run, so values the person edited survive, and never write it into a user-level file. It is outside the rules block, so the rules block's lines stay sentences of `/flow`.
+- **The preferences template.** `rules-block.md` holds a second, separate pair of markers (`afb:flow-align prefs`) around the `key: value` lines of the `/flow` "Flow preferences" table, in groups, each key under one note line that names its allowed values. Write it into the same root rulebook, after the rules block, **only when the rulebook has no such marker pair and none of those keys elsewhere**; never write it into a user-level file. It is outside the rules block, so the rules block's lines stay sentences of `/flow`.
+- **Upgrading the template (the one closed change to it).** When the marker pair is there and its version is older than the one in `rules-block.md` (a marker with no version is the oldest), write the template of `rules-block.md` in its place, **with every value the person set carried over, key by key**:
+  1. Read each `key: value` line between the old markers before you write anything, and keep the list in the report.
+  2. In the new block, each of those keys gets the person's value, exactly as written. A key the old block did not have gets the default of `rules-block.md`.
+  3. Never change a value, also one the `/flow` table does not allow: carry it over and report it.
+  4. A line between the old markers that is neither one of the keys nor a note or a heading of the template (the person's own remark, a key that no longer exists) is kept, word for word, at the end of the new block under a `### Other` heading, and listed.
+  5. Keys that sit outside the markers are never moved or changed. When a key is both inside and outside, list it: the `/flow` rule says which one wins.
+  6. A block already at the version of `rules-block.md` is left exactly as it is, so a second run changes nothing.
+  The safe writing of section 9 applies (the backup first), and the report says in one line the old and the new version and each key added with its default. Never remove, reword or move the block for any other reason, so values the person edited survive.
 
 ## 9. Safe writing
 
