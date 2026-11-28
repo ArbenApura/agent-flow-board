@@ -43,6 +43,7 @@ const NAMES = [
 	'flow-interview',
 	'flow-mockup',
 	'flow-qa',
+	'flow-report',
 	'flow-screens',
 	'flow-task',
 	'flow-update-skills'

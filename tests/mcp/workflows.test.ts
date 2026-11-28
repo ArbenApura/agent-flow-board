@@ -94,7 +94,8 @@ describe('workflow text', () => {
 			'flow-update-skills',
 			'flow-critic',
 			'flow-qa',
-			'flow-screens'
+			'flow-screens',
+			'flow-report'
 		])
 			expect(workflowByName(name), name).toBeDefined();
 		expect(SERVER_INSTRUCTIONS).toContain('flow-update-skills');

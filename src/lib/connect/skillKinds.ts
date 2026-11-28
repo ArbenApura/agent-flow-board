@@ -94,6 +94,12 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		summary:
 			'Opens your running app, captures the screens a plan changed sharp and whole, and shows them on the plan’s Screens tab.'
 	},
+	'flow-report': {
+		kind: 'Plan',
+		icon: 'clipboard-list',
+		summary:
+			'Only when you ask: writes a short PDF report of a plan in plain words, with its screenshots marked, and keeps it on the plan’s Report tab.'
+	},
 	'flow-update-skills': {
 		kind: 'Setup',
 		icon: 'compass',

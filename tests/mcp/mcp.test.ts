@@ -238,7 +238,8 @@ describe('MCP server', () => {
 			'flow-commit',
 			'flow-update-skills',
 			'flow-qa',
-			'flow-screens'
+			'flow-screens',
+			'flow-report'
 		]) {
 			const each = await call(client, 'workflow_get', { name });
 			expect(each.name, name).toBe(name);
