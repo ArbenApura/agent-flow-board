@@ -10,7 +10,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { NOTE_LIMITS } from '../../shared/notes';
 import { item, itemAlias, note, project, projectCols, projectLogoV } from '../db/schema';
 import { effectiveProjectRole } from '../orgs/roles';
-import { OpError, orgRoleOf, projectAllowed, projectRoleOf } from './context';
+import { OpError, orgRoleOf, projectAllowed, projectIsLive, projectRoleOf } from './context';
 
 // -- CONSTANTS -- //
 
@@ -104,6 +104,8 @@ async function requireVisible(tx: Tx, ctx: Ctx, row: typeof item.$inferSelect) {
 	if (!actor?.userId) return;
 	const notFound = () => new OpError('NOT_FOUND', 'No item with that name.');
 	if (!projectAllowed(actor, row.projectId)) throw notFound();
+	// An item of a deleted project is hidden (the alias path reaches it by name alone)
+	if (!(await projectIsLive(tx, row.projectId))) throw notFound();
 	// Both roles are read once per transaction, however many items are checked
 	const orgRole = await orgRoleOf(tx, ctx.orgId, actor.userId);
 	if (!orgRole) throw notFound();
@@ -121,6 +123,7 @@ async function requireVisible(tx: Tx, ctx: Ctx, row: typeof item.$inferSelect) {
 export async function noteRoleOf(tx: Tx, ctx: Ctx, projectId: string): Promise<Role | null> {
 	const actor = ctx.actor;
 	if (!actor?.userId || !projectAllowed(actor, projectId)) return null;
+	if (!(await projectIsLive(tx, projectId))) return null;
 	const orgRole = await orgRoleOf(tx, ctx.orgId, actor.userId);
 	if (!orgRole) return null;
 	const role = effectiveProjectRole(orgRole, await projectRoleOf(tx, projectId, actor.userId));
@@ -186,16 +189,24 @@ export async function requireNoteVisible(
 }
 
 /** A project by its key (CKT) or id, inside the caller's org. */
-export async function findProject(tx: Tx, ctx: Ctx, keyOrId: string) {
+export async function findProject(
+	tx: Tx,
+	ctx: Ctx,
+	keyOrId: string,
+	options: { includeDeleted?: boolean; lock?: boolean } = {}
+) {
 	const q = keyOrId.trim();
+	// A deleted project answers like one that does not exist, except to the Owner verbs that delete, restore and list it
+	const live = options.includeDeleted ? undefined : sql`${project.deletedAt} is null`;
 	const where = isUuid(q)
-		? and(eq(project.id, q), eq(project.orgId, ctx.orgId))
-		: and(eq(project.orgId, ctx.orgId), sql`upper(${project.key}) = ${q.toUpperCase()}`);
+		? and(eq(project.id, q), eq(project.orgId, ctx.orgId), live)
+		: and(eq(project.orgId, ctx.orgId), sql`upper(${project.key}) = ${q.toUpperCase()}`, live);
 	// The logo is never read here: it is up to 270 KB and a page only needs its version
-	const [row] = await tx
+	const base = tx
 		.select({ ...projectCols, logoV: projectLogoV })
 		.from(project)
 		.where(where);
+	const [row] = options.lock ? await base.for('update') : await base;
 	if (!row || (ctx.actor && !projectAllowed(ctx.actor, row.id)))
 		throw new OpError('NOT_FOUND', `No project named "${keyOrId}".`);
 	return row;

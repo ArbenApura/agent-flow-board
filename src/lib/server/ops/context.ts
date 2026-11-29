@@ -11,7 +11,15 @@ import type { JobRunner } from '../adapters/jobs';
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 // IMPORTED MODULES
-import { member, org, project, projectCols, projectMember, requestLog } from '../db/schema';
+import {
+	member,
+	org,
+	project,
+	projectCols,
+	projectMember,
+	requestLog,
+	user as userTable
+} from '../db/schema';
 import { withTenant } from '../db/tenant';
 import { effectiveProjectRole } from '../orgs/roles';
 
@@ -150,6 +158,7 @@ export const ORG_LOCKED_MESSAGE =
 const liveOrgs = new WeakMap<Tx, Set<string>>();
 const memberRoles = new WeakMap<Tx, Map<string, Role | null>>();
 const projectRoles = new WeakMap<Tx, Map<string, Role | null>>();
+const liveProjects = new WeakMap<Tx, Map<string, boolean>>();
 
 const memoOf = <V>(store: WeakMap<Tx, Map<string, V>>, tx: Tx): Map<string, V> => {
 	let m = store.get(tx);
@@ -165,6 +174,53 @@ export async function assertOrgLive(tx: Tx, orgId: string): Promise<void> {
 	if (o?.deletedAt) throw new OpError('ORG_LOCKED', ORG_LOCKED_MESSAGE);
 	if (!seen) liveOrgs.set(tx, (seen = new Set()));
 	seen.add(orgId);
+}
+
+/**
+ * True while the project is not deleted (AFB-20261129-1151). Read once per transaction for a live project; a deleted one is
+ * asked again. The row is read by id inside the org wall, so another org's project answers false too.
+ */
+export async function projectIsLive(tx: Tx, projectId: string): Promise<boolean> {
+	const seen = memoOf(liveProjects, tx);
+	if (seen.get(projectId)) return true;
+	const [p] = await tx
+		.select({ deletedAt: project.deletedAt })
+		.from(project)
+		.where(eq(project.id, projectId));
+	const live = !!p && !p.deletedAt;
+	if (live) seen.set(projectId, true);
+	return live;
+}
+
+/** Refuses any work on a deleted project with the answer a project that does not exist gives. */
+export async function assertProjectLive(tx: Tx, projectId: string): Promise<void> {
+	if (!(await projectIsLive(tx, projectId)))
+		throw new OpError('NOT_FOUND', 'That project does not exist.');
+}
+
+/**
+ * Lets the rest of this transaction see deleted projects and their rows. Only the owner verbs that delete, restore, list
+ * and purge a project call it, after their own Owner check.
+ */
+export async function showDeletedProjects(tx: Tx): Promise<void> {
+	await tx.execute(sql`select set_config('app.include_deleted', 'on', true)`);
+	// What was read as live earlier in this transaction is read again
+	liveProjects.delete(tx);
+}
+
+/**
+ * Reads the caller's live org role and refuses anyone but an Owner. Project overrides, the admin role and a token's
+ * limits never pass. Returns the person's name for the log.
+ */
+export async function requireOrgOwner(tx: Tx, ctx: Ctx): Promise<string> {
+	const [row] = await tx
+		.select({ role: member.role, name: userTable.name })
+		.from(member)
+		.innerJoin(userTable, eq(userTable.id, member.userId))
+		.where(and(eq(member.orgId, ctx.orgId), eq(member.userId, ctx.actor.userId)));
+	if (row?.role !== 'owner' || ctx.actor.tokenId || ctx.actor.tokenCaps)
+		throw new OpError('FORBIDDEN', 'Only an Owner can delete or restore a project.');
+	return row.name;
 }
 
 /** A person's role in the org, read once per transaction. Null when they are not a member. */
@@ -218,6 +274,7 @@ export async function requireCap(
 	if (projectId) {
 		if (!projectAllowed(ctx.actor, projectId))
 			throw new OpError('NOT_FOUND', 'That project does not exist.');
+		await assertProjectLive(tx, projectId);
 		role = effectiveProjectRole(orgRole, await projectRoleOf(tx, projectId, ctx.actor.userId));
 		if (!role) throw new OpError('NOT_FOUND', 'That project does not exist.');
 	}

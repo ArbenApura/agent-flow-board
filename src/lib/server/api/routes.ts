@@ -68,10 +68,14 @@ import { PITFALL_NOTICE, addPitfall, listPitfalls, removePitfall } from '../ops/
 import { pitfallAddInput } from '../db/zod';
 import {
 	createProject,
+	deleteProject,
 	getProject,
+	listDeletedProjects,
 	listProjects,
+	projectDeletionSummary,
 	projectInput,
 	projectUpdateInput,
+	restoreProject,
 	updateProject
 } from '../ops/projects';
 import {
@@ -860,6 +864,41 @@ export const routes: Route[] = [
 		body: z.object({ name: z.string().max(200) }),
 		handler: ({ ctx, body }) =>
 			deleteOrg(ctx.handle, ctx.orgId, ctx.actor.userId, (body as { name: string }).name)
+	},
+	{
+		method: 'GET',
+		path: '/orgs/{org}/projects/{project}/deletion',
+		summary: 'What deleting the project would remove (org owners only)',
+		tag: 'Members',
+		sessionOnly: true,
+		handler: ({ ctx, params }) => projectDeletionSummary(ctx, params.project)
+	},
+	{
+		method: 'POST',
+		path: '/orgs/{org}/projects/{project}/delete',
+		summary:
+			'Delete the project (org owners only). It is hidden at once and erased after the grace period unless an owner restores it.',
+		tag: 'Members',
+		sessionOnly: true,
+		body: z.object({ name: z.string().max(200) }),
+		handler: ({ ctx, params, body }) =>
+			deleteProject(ctx, { project: params.project, typedName: (body as { name: string }).name })
+	},
+	{
+		method: 'POST',
+		path: '/orgs/{org}/projects/{project}/restore',
+		summary: 'Restore a deleted project before it is erased (org owners only)',
+		tag: 'Members',
+		sessionOnly: true,
+		handler: ({ ctx, params }) => restoreProject(ctx, params.project)
+	},
+	{
+		method: 'GET',
+		path: '/orgs/{org}/deleted-projects',
+		summary: 'The deleted projects waiting to be erased (org owners only)',
+		tag: 'Members',
+		sessionOnly: true,
+		handler: ({ ctx }) => listDeletedProjects(ctx)
 	},
 	{
 		method: 'PUT',

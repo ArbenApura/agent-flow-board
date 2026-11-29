@@ -159,6 +159,14 @@
 		await goto(`/deleted/${org}`, { invalidateAll: true });
 	}
 
+	/** Brings a deleted project back. Refused by the server once the erase has started. */
+	async function restoreDeleted(key: string) {
+		await act(
+			() => api(org, `/projects/${key}/restore`, { method: 'POST', body: {} }),
+			'Project restored.'
+		);
+	}
+
 	async function uploadLogo(file: File | undefined) {
 		if (!file) return;
 		await act(() => putPicture(`/orgs/${org}/logo`, file), 'Logo saved.');
@@ -353,6 +361,32 @@
 				onretry={() => filterAudit(auditProject)}
 				group="Safety"
 			/>
+		{/if}
+
+		{#if isOwner && data.deletedProjects.length}
+			<!-- DELETED PROJECTS: AN OWNER CAN BRING ONE BACK UNTIL ITS ERASE DATE -->
+			<Section
+				id="deleted-projects"
+				group="Safety"
+				icon={Trash2}
+				title="Deleted projects"
+				text="Hidden for everyone. Each is erased for good on its date, and an owner can restore it until then."
+			>
+				<ul class="flex flex-col gap-2" data-testid="deleted-projects">
+					{#each data.deletedProjects as p (p.id)}
+						<li
+							class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-raised/50 p-3 text-sm text-ink"
+						>
+							<span>
+								<span class="font-mono font-semibold">{p.key}</span>
+								{p.name}
+								<span class="block text-muted">Erased on {formatUtcDate(p.purgeAt)} (UTC)</span>
+							</span>
+							<Button onclick={() => restoreDeleted(p.key)}>Restore</Button>
+						</li>
+					{/each}
+				</ul>
+			</Section>
 		{/if}
 
 		{#if isOwner}

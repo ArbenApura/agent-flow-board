@@ -878,6 +878,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 							.where(
 								and(
 									eq(project.orgId, ctx.orgId),
+									// A deleted project is hidden from every tool (AFB-20261129-1151)
+									sql`${project.deletedAt} is null`,
 									sql`upper(${project.key}) = ${a.project.toUpperCase()}`
 								)
 							)

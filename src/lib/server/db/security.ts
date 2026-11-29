@@ -44,6 +44,14 @@ export function usingClause(t: TenantEntry): string {
 		: orgWall;
 }
 
+/**
+ * Runs a statement only once the project table has its `deleted_at` column (AFB-20261129-1151). The statements run after
+ * every migration, so a database that is still being brought up migration by migration reaches the column first and the
+ * policy afterwards; one that stops before it simply has no deleted projects to hide.
+ */
+const whenProjectCanBeDeleted = (statement: string) =>
+	`DO $guard$ BEGIN IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'project' AND column_name = 'deleted_at') THEN EXECUTE $stmt$${statement}$stmt$; END IF; END $guard$`;
+
 /** Every statement, in order, safe to run again. */
 export function securityStatements(): string[] {
 	const out: string[] = [];
@@ -75,8 +83,18 @@ export function securityStatements(): string[] {
 		);
 		if (t.selectPolicy) {
 			out.push(`DROP POLICY IF EXISTS ${q(t.selectPolicy.name)} ON ${q(t.name)}`);
+			const create = `CREATE POLICY ${q(t.selectPolicy.name)} ON ${q(t.name)} FOR SELECT TO ${RUNTIME_ROLE} USING (${t.selectPolicy.using})`;
+			out.push(t.name === 'project' ? whenProjectCanBeDeleted(create) : create);
+		}
+		// A deleted project's rows are hidden from every read and write (AFB-20261129-1151). A restrictive policy has to be
+		// passed on top of the org and project walls. Only the owner verbs that delete, restore, list and purge a project
+		// turn the setting on, after their own role check. The subquery is uncorrelated, so it is built once per statement.
+		out.push(`DROP POLICY IF EXISTS project_live ON ${q(t.name)}`);
+		if (t.scope === 'project') {
 			out.push(
-				`CREATE POLICY ${q(t.selectPolicy.name)} ON ${q(t.name)} FOR SELECT TO ${RUNTIME_ROLE} USING (${t.selectPolicy.using})`
+				whenProjectCanBeDeleted(
+					`CREATE POLICY project_live ON ${q(t.name)} AS RESTRICTIVE FOR ALL TO ${RUNTIME_ROLE} USING ("project_id" not in (select "id" from "project" where "deleted_at" is not null) or current_setting('app.include_deleted', true) = 'on')`
+				)
 			);
 		}
 		out.push(

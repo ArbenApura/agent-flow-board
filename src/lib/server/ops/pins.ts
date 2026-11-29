@@ -46,6 +46,7 @@ export async function unpinProject(ctx: Ctx, projectKeyOrId: string) {
 			.where(
 				and(
 					eq(project.orgId, ctx.orgId),
+					sql`${project.deletedAt} is null`,
 					isUuid(q) ? eq(project.id, q) : sql`upper(${project.key}) = ${q.toUpperCase()}`
 				)
 			);

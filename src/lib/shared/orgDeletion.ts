@@ -17,3 +17,8 @@ export function purgeAt(deletedAt: Date): Date {
 export function sameOrgName(typed: string, name: string): boolean {
 	return typed.normalize('NFC').trim() === name.normalize('NFC').trim();
 }
+
+/** Deleting a project (AFB-20261129-1151): the typed text must be the project name, or its key, by the same rule. */
+export function sameProjectName(typed: string, p: { key: string; name: string }): boolean {
+	return sameOrgName(typed, p.name) || sameOrgName(typed, p.key);
+}

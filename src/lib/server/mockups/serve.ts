@@ -376,6 +376,12 @@ export async function findPublicMockup(
 	});
 	if (!found) return null;
 	return withTenant(handle, { orgId: found.orgId, projectId: found.projectId }, async (tx) => {
+		// The first read has no org set, so the deleted-project policy cannot see the project: a deleted one is refused here
+		const [live] = await tx
+			.select({ deletedAt: project.deletedAt })
+			.from(project)
+			.where(eq(project.id, found.projectId));
+		if (!live || live.deletedAt) return null;
 		if (found.itemId) {
 			const [plan] = await tx
 				.select({ visibility: item.visibility, deletedAt: item.deletedAt })

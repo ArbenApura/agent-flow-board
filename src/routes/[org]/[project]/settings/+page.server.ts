@@ -28,6 +28,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 			project: null,
 			usage: [],
 			canManage: false,
+			isOwner: false,
 			activity: null,
 			activityFailed: false,
 			trash: null,
@@ -86,6 +87,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 		// How many items sit under each stream and scope, as this person may see them (private and trashed items are not counted)
 		usage: summary.areas.map((a) => ({ stream: a.stream, scope: a.scope, n: a.n })),
 		canManage,
+		// Only an organisation owner may delete a project, and the verb reads the live role again
+		isOwner: org.role === 'owner',
 		activity,
 		activityFailed,
 		trash,

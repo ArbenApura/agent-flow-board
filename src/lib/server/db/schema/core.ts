@@ -143,6 +143,10 @@ export const project = tenantTable(
 		reportByline: text('report_byline').notNull().default(''),
 		/** The line at the bottom of each page of this project's PDF reports. Empty prints nothing. */
 		reportFooter: text('report_footer').notNull().default(''),
+		/** Set when an org Owner deletes the project (AFB-20261129-1151). It is hidden for everyone until it is restored or erased once the grace period ends. The key stays reserved meanwhile. */
+		deletedAt: timestamp('deleted_at', { withTimezone: true }),
+		/** Set when the purge claims the project. From then on it can no longer be restored. */
+		purgeStartedAt: timestamp('purge_started_at', { withTimezone: true }),
 		...stamps(),
 		version: version()
 	},
@@ -150,7 +154,14 @@ export const project = tenantTable(
 		unique('project_org_key_uq').on(t.orgId, t.key),
 		// Projects are found by upper(key)
 		index('project_org_upper_key_idx').on(t.orgId, sql`upper(${t.key})`)
-	]
+	],
+	// The purge sweep (no org set) may read deleted projects only, nothing else. It never grants a write.
+	{
+		selectPolicy: {
+			name: 'project_purge_sweep',
+			using: "current_setting('app.purge_sweep', true) = 'on' and deleted_at is not null"
+		}
+	}
 );
 
 /** Every project column except the picture, for reads that answer to a page, the API or a tool. */
@@ -254,6 +265,34 @@ export const orgDeletionLog = tenantTable(
 	(t) => [
 		index('org_deletion_log_org_idx').on(t.orgId),
 		oneOf('org_deletion_log_event_chk', t.event, ORG_DELETION_EVENTS)
+	],
+	{ appendOnly: true }
+);
+
+// -- PROJECT DELETION LOG (outlives the project: project_id has no foreign key, so the purge does not erase it) -- //
+
+export const PROJECT_DELETION_EVENTS = ['deleted', 'restored', 'purged'] as const;
+
+/** Who deleted which project and when (AFB-20261129-1151). Insert only. It holds no tokens, secrets or project content. It goes with the org when the org is erased. */
+export const projectDeletionLog = tenantTable(
+	'project_deletion_log',
+	'org',
+	{
+		id: id(),
+		orgId: orgId(),
+		/** The project this row is about. Not a foreign key on purpose, the row must survive the project. */
+		projectId: uuid('project_id').notNull(),
+		projectKey: text('project_key').notNull(),
+		projectName: text('project_name').notNull(),
+		event: text('event', { enum: PROJECT_DELETION_EVENTS }).notNull(),
+		/** The person who acted. Not a foreign key, so deleting a person never changes the log. */
+		actorUserId: text('actor_user_id'),
+		actorLabel: text('actor_label').notNull().default(''),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		index('project_deletion_log_project_idx').on(t.projectId),
+		oneOf('project_deletion_log_event_chk', t.event, PROJECT_DELETION_EVENTS)
 	],
 	{ appendOnly: true }
 );

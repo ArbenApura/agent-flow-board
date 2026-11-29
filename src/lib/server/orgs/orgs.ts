@@ -353,7 +353,9 @@ export async function setProjectRole(
 		const [proj] = await tx
 			.select({ id: project.id })
 			.from(project)
-			.where(and(eq(project.id, projectId), eq(project.orgId, orgId)));
+			.where(
+				and(eq(project.id, projectId), eq(project.orgId, orgId), sql`${project.deletedAt} is null`)
+			);
 		if (!proj) throw new OrgError('NOT_FOUND', 'That project does not exist in this organisation.');
 		if (!canAssignRole(actorRow?.role ?? null, null, role ?? 'member'))
 			throw new OrgError('FORBIDDEN', 'Your role does not allow that change.');
@@ -426,6 +428,7 @@ export async function orgDeletionSummary(
 					.select({ n: sql<number>`count(*)::int` })
 					.from(project)
 					.where(eq(project.orgId, orgId))
+				// The projects an Owner deleted are erased with the org too, and count as well
 			),
 			items: await one(
 				tx

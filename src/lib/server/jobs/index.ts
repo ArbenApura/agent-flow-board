@@ -10,7 +10,15 @@ import { getStorage } from '../adapters/index';
 import { backupStorage, registerBackups } from '../backup/index';
 import { NIL_ORG } from '../backup/run';
 import { getDb } from '../db/index';
-import { ORG_PURGE_JOB, ORG_PURGE_SWEEP_JOB, dueOrgPurges, purgeOrg } from '../orgs/purge';
+import {
+	ORG_PURGE_JOB,
+	ORG_PURGE_SWEEP_JOB,
+	PROJECT_PURGE_JOB,
+	dueOrgPurges,
+	dueProjectPurges,
+	purgeOrg,
+	purgeProject
+} from '../orgs/purge';
 
 // -- STATES -- //
 
@@ -29,6 +37,17 @@ function registerOrgPurge(jobs: JobRunner, handle: Awaited<ReturnType<typeof get
 	jobs.register(ORG_PURGE_SWEEP_JOB, async () => {
 		for (const orgId of await dueOrgPurges(handle))
 			await jobs.enqueue(ORG_PURGE_JOB, { orgId, allowLocked: true });
+		// Deleted projects of live orgs (AFB-20261129-1151): each job carries its org and project ids
+		for (const { orgId, projectId } of await dueProjectPurges(handle))
+			await jobs.enqueue(PROJECT_PURGE_JOB, { orgId, projectId });
+	});
+	jobs.register(PROJECT_PURGE_JOB, async (job) => {
+		const result = await purgeProject(
+			{ handle, storage: getStorage() },
+			job.payload.orgId,
+			job.payload.projectId!
+		);
+		if (result === 'purged') console.info(`Project ${job.payload.projectId} was erased.`);
 	});
 	jobs.register(ORG_PURGE_JOB, async (job) => {
 		const result = await purgeOrg(

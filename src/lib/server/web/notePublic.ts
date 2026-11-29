@@ -55,9 +55,11 @@ export async function findPublicNote(handle: DbHandle, token: string): Promise<P
 			? await tx.select({ name: user.name }).from(user).where(eq(user.id, found.createdBy))
 			: [];
 		const [proj] = await tx
-			.select({ name: project.name })
+			.select({ name: project.name, deletedAt: project.deletedAt })
 			.from(project)
 			.where(eq(project.id, found.projectId));
+		// The first read has no org set, so the deleted-project policy cannot see the project: a deleted one is refused here
+		if (!proj || proj.deletedAt) return null;
 		return {
 			orgId: found.orgId,
 			projectId: found.projectId,
@@ -94,6 +96,19 @@ export async function servePublicNoteFile(
 			return f ?? null;
 		}).catch(() => null);
 		if (!key) return gone();
+		// The read above has no org set, so a deleted project is refused here, inside its own org
+		const live = await withTenant(
+			deps.handle,
+			{ orgId: key.orgId, projectId: key.projectId },
+			async (tx) => {
+				const [p] = await tx
+					.select({ deletedAt: project.deletedAt })
+					.from(project)
+					.where(eq(project.id, key.projectId));
+				return Boolean(p) && !p.deletedAt;
+			}
+		);
+		if (!live) return gone();
 		const bytes = await deps.storage.get(key.storageKey);
 		if (!bytes) return gone();
 		return new Response(bytes as BodyInit, {

@@ -138,7 +138,7 @@ export async function boardBrief(ctx: Ctx, options: { openStatuses: readonly str
 		const all = await tx
 			.select({ id: project.id, key: project.key })
 			.from(project)
-			.where(eq(project.orgId, ctx.orgId))
+			.where(and(eq(project.orgId, ctx.orgId), sql`${project.deletedAt} is null`))
 			.orderBy(asc(project.key));
 		const overrides = await tx
 			.select()
@@ -309,7 +309,7 @@ export async function orgOverview(ctx: Ctx) {
 		const projects = await tx
 			.select({ ...projectCols, logoV: projectLogoV })
 			.from(project)
-			.where(eq(project.orgId, ctx.orgId))
+			.where(and(eq(project.orgId, ctx.orgId), sql`${project.deletedAt} is null`))
 			.orderBy(project.key);
 		const overrides = await tx
 			.select()

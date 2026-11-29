@@ -112,7 +112,10 @@ export async function folderPaths(tx: Tx, projectIds: string[]): Promise<Map<str
  */
 export async function readableProjectIds(tx: Tx, ctx: Ctx): Promise<string[]> {
 	const orgRole = await orgRoleOf(tx, ctx.orgId, ctx.actor.userId);
-	const all = await tx.select({ id: project.id }).from(project).where(eq(project.orgId, ctx.orgId));
+	const all = await tx
+		.select({ id: project.id })
+		.from(project)
+		.where(and(eq(project.orgId, ctx.orgId), sql`${project.deletedAt} is null`));
 	const overrides = await tx
 		.select({ projectId: projectMember.projectId, role: projectMember.role })
 		.from(projectMember)

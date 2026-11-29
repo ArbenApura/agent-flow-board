@@ -147,7 +147,7 @@ export async function appendOrgEvent(
 	const [first] = await tx
 		.select({ id: project.id })
 		.from(project)
-		.where(eq(project.orgId, ctx.orgId))
+		.where(and(eq(project.orgId, ctx.orgId), sql`${project.deletedAt} is null`))
 		.orderBy(project.key)
 		.limit(1);
 	// An org with no project yet has nowhere to hang the event, so the change simply is not logged

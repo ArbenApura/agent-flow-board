@@ -2,8 +2,10 @@
 	// IMPORTED DEP-TYPES
 	import type { PageProps } from './$types';
 	// IMPORTED ENVS
-	import { invalidate, invalidateAll } from '$app/navigation';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	// IMPORTED CONSTANTS
+	import { ORG_DELETE_GRACE_DAYS, sameProjectName } from '#lib/shared/orgDeletion.js';
 	// IMPORTED MODULES
 	import PageFrame from '#lib/ui/PageFrame.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -24,6 +26,7 @@
 	import Section from '#lib/settings/Section.svelte';
 	import StreamsEditor from '#lib/settings/StreamsEditor.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
@@ -35,6 +38,7 @@
 	import Layers from '@lucide/svelte/icons/layers';
 	import Activity from '@lucide/svelte/icons/activity';
 	import Trash from '@lucide/svelte/icons/trash';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 
 	// -- REQUIRED PROPS -- //
@@ -47,6 +51,12 @@
 	let streams = $state<StreamRow[]>([]);
 	let status = $state<Record<string, { saving: boolean; saved: boolean; error: string }>>({});
 	let retryingActivity = $state(false);
+	let deleteOpen = $state(false);
+	let typedName = $state('');
+	/** Kept while the dialog closes, so its numbers do not vanish during the transition. */
+	let deleteItems = $state<number | null>(null);
+	/** The project the dialog is about, kept when the page data is replaced while the dialog closes. */
+	let deleteTarget = $state<{ key: string; name: string } | null>(null);
 
 	// -- FUNCTIONS -- //
 
@@ -134,6 +144,28 @@
 
 	const patchProject = (id: string, body: Record<string, unknown>) =>
 		save(id, `/projects/${key}`, body);
+
+	async function openDelete() {
+		typedName = '';
+		deleteItems = null;
+		deleteTarget = p ? { key: p.key, name: p.name } : null;
+		deleteOpen = true;
+		try {
+			deleteItems = (await api<{ items: number }>(org, `/projects/${key}/deletion`)).items;
+		} catch {
+			// The number is a courtesy: the dialog still works without it
+		}
+	}
+
+	async function deleteProject() {
+		await toast.promise(api(org, `/projects/${key}/delete`, { body: { name: typedName } }), {
+			id: 'delete-project',
+			loading: 'Deleting the project...',
+			success: 'Project deleted. An owner can restore it from the organisation settings.',
+			error: (e) => (e instanceof Error ? e.message : 'The project was not deleted.')
+		});
+		await goto(`/${org}/settings?tab=deleted-projects`, { invalidateAll: true });
+	}
 
 	/** Undoes everything one agent session changed, after a confirmation that names what happens. */
 	async function undoSession(sessionId: string | null) {
@@ -304,6 +336,56 @@
 					<TrashPanel {org} projectKey={key} trash={data.trash.list} denied={data.trash.denied} />
 				{/if}
 			</Section>
+
+			<!-- DELETE THE PROJECT: ORG OWNERS ONLY, LAST ON THE PAGE -->
+			{#if data.isOwner}
+				<Section
+					id="delete"
+					icon={Trash2}
+					title="Delete this project"
+					text={`Hides it for everyone now, and erases it for good after ${ORG_DELETE_GRACE_DAYS} days. An owner can restore it until then.`}
+				>
+					<div>
+						<Button variant="danger" onclick={openDelete} data-testid="delete-project"
+							>Delete this project</Button
+						>
+					</div>
+				</Section>
+			{/if}
 		{/if}
 	</SettingsShell>
 </PageFrame>
+
+<!-- DELETING A PROJECT NEEDS ITS NAME TYPED, SO A MISTAKEN CLICK CANNOT DO IT -->
+<ConfirmDialog
+	open={deleteOpen}
+	onclose={() => (deleteOpen = false)}
+	title="Delete this project?"
+	confirmLabel="Delete this project"
+	tone="danger"
+	confirmDisabled={!deleteTarget || !sameProjectName(typedName, deleteTarget)}
+	onconfirm={deleteProject}
+>
+	<div class="flex flex-col gap-3 text-[15px] leading-6" data-testid="delete-project-dialog">
+		<p>
+			{deleteTarget?.name ?? ''} is hidden for everyone at once, and erased for good after {ORG_DELETE_GRACE_DAYS}
+			days. An owner can restore it until then.
+		</p>
+		{#if deleteItems !== null}
+			<p class="text-muted" data-testid="delete-project-counts">
+				It holds {deleteItems}
+				{deleteItems === 1 ? 'item' : 'items'}.
+			</p>
+		{/if}
+		<TextField
+			label="Type the project name to confirm"
+			bind:value={typedName}
+			placeholder={deleteTarget?.name ?? ''}
+			autocomplete="off"
+			autocapitalize="off"
+			autocorrect="off"
+			spellcheck={false}
+			data-testid="delete-project-name"
+		/>
+	</div>
+</ConfirmDialog>

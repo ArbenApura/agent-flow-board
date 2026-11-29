@@ -14,6 +14,7 @@ import {
 	emailStatus,
 	sendTestEmail
 } from '#lib/server/ops/settings.js';
+import { listDeletedProjects } from '#lib/server/ops/projects.js';
 import { listInvites } from '#lib/server/orgs/invites.js';
 import { listMembers, listProjectRoles, membersFor } from '#lib/server/orgs/orgs.js';
 import { childContext, orgContext } from '#lib/server/web/ctx.js';
@@ -38,8 +39,11 @@ export const load: PageServerLoad = async ({ parent, locals, depends }) => {
 	]);
 	// How people sign in is for owners only, and the verb checks the live role again
 	const authMethods = org.role === 'owner' ? await getAuthMethods(ctx) : null;
+	// The projects an owner deleted and can still restore (AFB-20261129-1151); the verb checks the live role again
+	const deletedProjects = org.role === 'owner' ? await listDeletedProjects(ctx) : [];
 	return {
 		authMethods,
+		deletedProjects,
 		settings,
 		members: membersFor(members, locals.user!.id),
 		// Only what the list shows: the stored token hash never leaves the server
