@@ -75,16 +75,11 @@ async function personCtx(
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, `/sign-in?next=${encodeURIComponent('/connect')}`);
-	// The tab is in the address, so a link opens the Skills or the Editor status tab; anything else is the tools tab
+	// The tab is in the address, so a link opens the Skills or the Bridge tab; anything else is the tools tab.
+	// The old Editor status tab is now part of the Bridge tab, so its links still land on it
 	const asked = url.searchParams.get('tab');
 	const tab: ConnectTabKey =
-		asked === 'skills'
-			? 'skills'
-			: asked === 'editor'
-				? 'editor'
-				: asked === 'bridge'
-					? 'bridge'
-					: 'tools';
+		asked === 'skills' ? 'skills' : asked === 'bridge' || asked === 'editor' ? 'bridge' : 'tools';
 	const skills = skillsTab();
 	const got = await personCtx(locals, url.searchParams.get('org'));
 	if (!got || got.orgs.length === 0)
@@ -106,17 +101,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// Independent reads run together. The bridge sign in is read on every tab: the tab cards say how it stands
 	const [connections, signIn] = await Promise.all([
 		listConnections(got.ctx),
-		// A failed read is said on the Editor status tab, never a blank
+		// A failed read is said on the Bridge tab, never a blank
 		bridgeSignIn(got.ctx).catch((e) => {
 			console.error('The bridge sign in of the person could not be read.', e);
 			return null;
 		})
 	]);
-	// The setup prompt is built only for the Editor status tab
+	// The setup prompt of the editor line is built only for the Bridge tab
 	const editor = {
 		person: locals.user!.name,
 		signIn,
-		brief: tab === 'editor' ? editorSetupMarkdown(AFB_BASE_URL, { slug: org.slug }) : ''
+		brief: tab === 'bridge' ? editorSetupMarkdown(AFB_BASE_URL, { slug: org.slug }) : ''
 	};
 	return {
 		tab,

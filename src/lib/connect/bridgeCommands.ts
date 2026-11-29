@@ -7,7 +7,15 @@ import { BRIDGE_PROGRAM } from './bridgeInstall';
 
 // -- TYPES -- //
 
-export type CommandKind = 'Sign in' | 'Hooks' | 'Stdio' | 'Held writes' | 'Mockups';
+export type CommandKind =
+	| 'Sign in'
+	| 'Hooks'
+	| 'Browser'
+	| 'Mockups'
+	| 'Screens and reports'
+	| 'Testing'
+	| 'Held writes'
+	| 'Stdio';
 export type BridgeCommand = { kind: CommandKind; command: string; text: string };
 
 // -- CONSTANTS -- //
@@ -15,9 +23,12 @@ export type BridgeCommand = { kind: CommandKind; command: string; text: string }
 export const COMMAND_KINDS: readonly CommandKind[] = [
 	'Sign in',
 	'Hooks',
-	'Stdio',
+	'Browser',
+	'Mockups',
+	'Screens and reports',
+	'Testing',
 	'Held writes',
-	'Mockups'
+	'Stdio'
 ];
 
 /** The arguments after the program name, with {server} and {org} where the page fills in the board address and the organisation. */
@@ -51,7 +62,53 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 	{
 		kind: 'Hooks',
 		args: 'hooks print claude --server {server} --org {org}',
-		text: 'Print the hook settings to paste by hand. Also antigravity, gemini and codex.'
+		text: 'Print the Claude Code hook settings to paste by hand. Also antigravity and gemini.'
+	},
+	{
+		kind: 'Hooks',
+		args: 'hooks print codex --server {server} --org {org}',
+		text: 'Print the Codex hooks.json to paste by hand.'
+	},
+	{
+		kind: 'Hooks',
+		args: 'git-hook install',
+		text: 'Add a git hook to this repository that warns when a commit names no board item. It never blocks a commit.'
+	},
+	{ kind: 'Hooks', args: 'git-hook uninstall', text: 'Remove that git hook again.' },
+	{
+		kind: 'Browser',
+		args: 'browser start --yes',
+		text: 'Install the AFB Browser once (about 320 MB). Every agent session shares it, each on its own tabs.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser status',
+		text: 'Say whether it runs, and whether it is your Chrome or the bridge’s own Chromium.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser use chrome|chromium|auto',
+		text: 'Choose your installed Chrome (with a profile of its own) or the bridge’s Chromium.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser window visible --maximized',
+		text: 'Give it a window you can watch. It has none by default; window hidden takes it away again.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser signin <url>',
+		text: 'Open a plain window to sign in to a site that refuses a driven browser. It keeps the sign-in.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser stop',
+		text: 'Close it. Your sign-ins are kept.'
+	},
+	{
+		kind: 'Browser',
+		args: 'browser help',
+		text: 'List the commands an agent drives it with: open, snapshot, click, capture and more.'
 	},
 	{
 		kind: 'Stdio',
@@ -77,6 +134,21 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 	},
 	{
 		kind: 'Mockups',
+		args: 'mockup shell <file.html> --server {server} --org {org} --project <key>',
+		text: 'Save the project shell that mockups made of parts sit in.'
+	},
+	{
+		kind: 'Mockups',
+		args: 'mockup parts <id> --server {server} --org {org}',
+		text: 'List the parts of a mockup version.'
+	},
+	{
+		kind: 'Mockups',
+		args: 'mockup pull <id> --parts <new folder> --server {server} --org {org}',
+		text: 'Get a mockup made of parts back as a folder.'
+	},
+	{
+		kind: 'Mockups',
 		args: 'mockup pull <id> --out <file.html> --server {server} --org {org}',
 		text: 'Get a published mockup back as a file.'
 	},
@@ -99,6 +171,26 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 		kind: 'Mockups',
 		args: 'mockup kit <file.html> --server {server} --org {org} --project <key>',
 		text: 'Save the project style kit (its built stylesheet and fonts).'
+	},
+	{
+		kind: 'Screens and reports',
+		args: 'screen push <file.png> --server {server} --org {org} --item <ref> --screen <slug> --mode light|dark --width <px>',
+		text: 'Upload one picture to a plan’s Screens tab, with the markers saved beside it.'
+	},
+	{
+		kind: 'Screens and reports',
+		args: 'report init --item <ref> --dir <folder> --server {server} --org {org}',
+		text: 'Write a report draft and the plan’s screen pictures into a scratch folder outside any repository.'
+	},
+	{
+		kind: 'Screens and reports',
+		args: 'report build <report.json> --item <ref> --server {server} --org {org}',
+		text: 'Print the report to an A4 PDF on this computer and keep it on the plan’s Report tab.'
+	},
+	{
+		kind: 'Testing',
+		args: 'test surfaces --server {server} --org {org} --project <key>',
+		text: 'Read the pages of this SvelteKit repository and send them to the Testing page.'
 	}
 ];
 

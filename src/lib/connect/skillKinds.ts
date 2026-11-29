@@ -9,10 +9,17 @@ export type SkillIcon =
 	| 'list-checks'
 	| 'messages-square'
 	| 'scan-search'
-	| 'clipboard-list'
 	| 'pencil-ruler'
 	| 'compass'
-	| 'sparkles';
+	| 'clipboard-check'
+	| 'signpost'
+	| 'rocket'
+	| 'git-commit-horizontal'
+	| 'bug'
+	| 'monitor-smartphone'
+	| 'file-chart-column'
+	| 'refresh-cw'
+	| 'puzzle';
 export type SkillInfo = { kind: SkillKind; icon: SkillIcon; summary: string };
 
 // -- CONSTANTS -- //
@@ -42,7 +49,7 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 	},
 	'flow-audit': {
 		kind: 'Check',
-		icon: 'clipboard-list',
+		icon: 'clipboard-check',
 		summary:
 			'Compares what was built with what the board says, in both directions, and fixes the board so it tells the truth.'
 	},
@@ -66,43 +73,43 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 	},
 	'flow-decide': {
 		kind: 'Plan',
-		icon: 'route',
+		icon: 'signpost',
 		summary:
 			'Decides small choices itself from the code and the plan, records them and reports, and asks only what is yours.'
 	},
 	'flow-autopilot': {
 		kind: 'Plan',
-		icon: 'route',
+		icon: 'rocket',
 		summary:
 			'Runs an approved plan to the end on its own, decides with flow-decide and stops only for the six real reasons.'
 	},
 	'flow-commit': {
 		kind: 'Plan',
-		icon: 'clipboard-list',
+		icon: 'git-commit-horizontal',
 		summary:
 			'Commits this session’s work with a conventional message that explains the problem, with or without a plan.'
 	},
 	'flow-qa': {
 		kind: 'Check',
-		icon: 'scan-search',
+		icon: 'bug',
 		summary:
 			'Tests the app like a person in your own browser, maps its features and files one bug per cause on the Testing page.'
 	},
 	'flow-screens': {
 		kind: 'Check',
-		icon: 'scan-search',
+		icon: 'monitor-smartphone',
 		summary:
 			'Opens your running app, captures the screens a plan changed sharp and whole, and shows them on the plan’s Screens tab.'
 	},
 	'flow-report': {
 		kind: 'Plan',
-		icon: 'clipboard-list',
+		icon: 'file-chart-column',
 		summary:
 			'Only when you ask: writes a short PDF report of a plan in plain words, with its screenshots marked, and keeps it on the plan’s Report tab.'
 	},
 	'flow-update-skills': {
 		kind: 'Setup',
-		icon: 'compass',
+		icon: 'refresh-cw',
 		summary:
 			'Checks, installs and updates these skills straight over the old files, and removes obsolete ones.'
 	}
@@ -120,9 +127,7 @@ function firstSentence(text: string): string {
 
 /** The kind, icon and line of one skill. An unknown skill is shown as Other with its own first sentence. */
 export function skillInfo(name: string, description: string): SkillInfo {
-	return (
-		SKILL_INFO[name] ?? { kind: 'Other', icon: 'sparkles', summary: firstSentence(description) }
-	);
+	return SKILL_INFO[name] ?? { kind: 'Other', icon: 'puzzle', summary: firstSentence(description) };
 }
 
 /** The skills that match what the person typed and the kind they chose. A word is looked for in the name and the line, any case. */

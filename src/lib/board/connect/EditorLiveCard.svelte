@@ -67,7 +67,7 @@
 
 	// -- REACTIVE STATES -- //
 
-	// The live line of the Editor status tab: one of five states, always with a plain reason
+	// The live line of the Bridge tab (once the Editor status tab): one of five states, always with a plain reason
 	const line = $derived.by(
 		(): {
 			tone: Tone;
@@ -146,14 +146,7 @@
 					TILE[line.tone]
 				)}
 			>
-				<!-- A SOFT RING SETTLES ONCE AROUND A SIGN IN THAT IS GOOD. IT NEVER LOOPS -->
-				{#if line.tone === 'success'}
-					<span
-						class="settle-in pointer-events-none absolute inset-0 rounded-xl bg-current opacity-0"
-						aria-hidden="true"
-					></span>
-				{/if}
-				<Icon size={20} class="relative" />
+				<Icon size={20} />
 			</span>
 			<div class="min-w-48 flex-1 text-sm text-ink">
 				<p class="font-medium">{line.title}</p>

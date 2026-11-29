@@ -127,7 +127,7 @@
 					data-row
 					style="--i:{i}"
 					class={cn(
-						'flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0 max-sm:px-3.5',
+						'flex items-start justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0 max-sm:px-3.5',
 						isNew(c) && 'bg-accent-soft/40'
 					)}
 				>
@@ -158,9 +158,7 @@
 								{/each}
 							</span>
 							<span class="text-xs text-muted tabular-nums"
-								>Can {c.permissions.join(', ')}. Last used {when(c.lastUsedAt)}. Ends {when(
-									c.expiresAt
-								)}.</span
+								>Last used {when(c.lastUsedAt)}. Ends {when(c.expiresAt)}.</span
 							>
 							<!-- THE ADDRESS IS SHOWN ONLY WHEN IT IS NOT THIS ORGANISATION'S OWN ADDRESS -->
 							{#if c.kind === 'oauth' && !c.resource}
@@ -205,6 +203,7 @@
 					<form
 						method="POST"
 						action="?/revoke"
+						class="shrink-0"
 						use:enhance={toastEnhance({
 							id: 'revoke-connection',
 							loading: 'Revoking the connection...',

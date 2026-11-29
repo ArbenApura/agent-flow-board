@@ -4,31 +4,9 @@
 	import History from '@lucide/svelte/icons/history';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import Terminal from '@lucide/svelte/icons/terminal';
 	// IMPORTED COMPONENTS
 	import Card from '#lib/ui/Card.svelte';
 </script>
-
-<!-- WHAT YOU WILL SEE: A SKETCH OF THE LINE, WITH GENERIC WORDS -->
-<Card
-	data-testid="editor-sketch"
-	icon={Terminal}
-	title="What you will see"
-	description="A sketch of the line."
->
-	<div class="overflow-hidden rounded-lg border border-line bg-raised">
-		<div class="flex items-center gap-2 px-3 py-2 font-mono text-xs text-ink">
-			<span class="size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true"></span>
-			<span class="truncate">PRJ-20261115-0905</span>
-			<span class="text-muted">·</span>
-			<span class="truncate text-muted">step 2 of 5</span>
-		</div>
-	</div>
-	<p class="mt-3 text-xs text-muted">
-		The line shows under your conversation once an item is claimed. It names the item the
-		conversation works on and nothing else.
-	</p>
-</Card>
 
 <!-- WHAT LANDS ON YOUR COMPUTER: THE THREE THINGS THE BRIDGE WRITES, FROM ITS README -->
 <Card

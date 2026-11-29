@@ -18,15 +18,15 @@
 		brief,
 		canSetUp,
 		signedIn,
-		bridgeHref
+		commandsHref
 	}: {
 		/** The setup prompt, built on the server for this organisation. Empty when it could not be built. */
 		brief: string;
 		canSetUp: boolean;
 		/** Once the bridge is signed in the moves show a check. */
 		signedIn: boolean;
-		/** The address of the Bridge tab, for the pointer under the install command. */
-		bridgeHref: string;
+		/** Where the list of every bridge command is, for the pointer under the install command. */
+		commandsHref: string;
 	} = $props();
 
 	// -- CONSTANTS -- //
@@ -50,7 +50,7 @@
 	data-testid="editor-setup"
 	icon={Activity}
 	title="Show your flow item in your editor"
-	description="Three moves. Afterwards each conversation shows the item it works on, with no token to make."
+	description="Claude Code only. Three moves, no token to make. Afterwards each conversation shows the item it works on."
 >
 	<ol data-testid="editor-moves">
 		<!-- 1. THE BRIDGE -->
@@ -60,9 +60,8 @@
 			<div class="min-w-0 flex-1" data-testid="bridge-install-step">
 				<h3 class="text-sm font-semibold text-ink">Install the bridge</h3>
 				<p class="mt-0.5 text-sm text-muted">
-					One command, once per computer. It needs {NODE_REQUIREMENT}. Install it globally, because
-					the hooks call it several times per tool call and a command started through npx each time
-					is too slow.
+					One command, once per computer. Globally, because the hooks call it on every tool call and
+					npx is too slow for that.
 				</p>
 				<div class="mt-3"><CommandBlock code={INSTALL_COMMAND} testid="bridge-install" /></div>
 				<ul class="mt-3 flex flex-wrap gap-2 text-xs text-muted" aria-label="Needs">
@@ -75,16 +74,11 @@
 					{/each}
 				</ul>
 				<p class="mt-3 text-sm text-muted">
-					Check it: run <span class="font-mono text-xs text-ink">{BRIDGE_PROGRAM}</span> with no
-					arguments. It prints its usage, and the list should include
-					<span class="font-mono text-xs text-ink">setup</span>. Your agent does this check first
-					and asks you before it installs anything.
-				</p>
-				<p class="mt-3 text-sm text-muted">
-					The same bridge also publishes mockups and has more commands.
-					<a href={bridgeHref} class="font-medium text-accent-text hover:underline"
-						>See the Bridge tab</a
-					>.
+					Check it: <span class="font-mono text-xs text-ink">{BRIDGE_PROGRAM}</span> with no
+					arguments should list <span class="font-mono text-xs text-ink">setup</span>.
+					<a href={commandsHref} class="cursor-pointer font-medium text-accent-text hover:underline"
+						>Every bridge command</a
+					> is further down.
 				</p>
 			</div>
 		</li>
@@ -95,8 +89,9 @@
 			<div class="min-w-0 flex-1">
 				<h3 class="text-sm font-semibold text-ink">Paste the setup prompt into Claude Code</h3>
 				<p class="mt-0.5 text-sm text-muted">
-					The agent signs the bridge in for you, shows you what it will write and asks before it
-					writes it.
+					The agent checks the bridge, shows you its plan, signs the bridge in as you, writes the
+					hooks of this repo (backing up the old file) and installs the editor mod. It asks before
+					each write, and you can stop it at any step.
 				</p>
 				<!-- ONE PLAIN BUTTON: CREATE TOKEN STAYS THE ONLY PRIMARY ACTION OF THE PAGE -->
 				<div class="mt-3 grid grid-cols-1 gap-2 sm:flex" data-testid="editor-actions">
@@ -117,7 +112,29 @@
 				<h3 class="text-sm font-semibold text-ink">Reload Claude Code</h3>
 				<p class="mt-0.5 text-sm text-muted">
 					Run <span class="font-mono text-xs text-ink">/reload-plugins</span> or start a new conversation.
-					The line shows once an item is claimed.
+					Once the conversation claims an item, this line shows above your message box:
+				</p>
+				<!-- WHAT YOU WILL SEE: THE BAND CLAUDE CODE SHOWS, PART FOR PART, WITH GENERIC WORDS. ON A PHONE THE TITLE TAKES ITS OWN ROW -->
+				<div
+					class="mt-3 flex min-w-0 items-center gap-x-1.5 gap-y-1 rounded-lg border border-line bg-raised px-3 py-2.5 text-xs whitespace-nowrap text-muted max-sm:flex-wrap"
+					data-testid="editor-sketch"
+					aria-label="Example of the line"
+				>
+					<span class="shrink-0 font-mono font-semibold text-ink">LOGIN_FIX</span>
+					<span aria-hidden="true">·</span>
+					<span class="shrink-0 text-accent-text">PRJ-20261115-0905</span>
+					<span aria-hidden="true" class="max-sm:hidden">·</span>
+					<span class="min-w-0 truncate text-ink max-sm:order-last max-sm:basis-full"
+						>Fix the sign in redirect loop</span
+					>
+					<span aria-hidden="true">·</span>
+					<span class="shrink-0 font-mono font-semibold text-ink tabular-nums">40%</span>
+					<span aria-hidden="true">·</span>
+					<span class="shrink-0 font-medium text-info">IN PROGRESS</span>
+				</div>
+				<p class="mt-2 text-xs text-muted">
+					The conversation's short name, the item (a link to it), its title, how far it is and its
+					status. It names that one item and nothing else.
 				</p>
 			</div>
 		</li>

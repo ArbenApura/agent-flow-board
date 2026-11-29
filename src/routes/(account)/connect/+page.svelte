@@ -14,12 +14,12 @@
 	// IMPORTED COMPONENTS
 	import AgentSetupCard from '#lib/board/connect/AgentSetupCard.svelte';
 	import BridgeCommandsCard from '#lib/board/connect/BridgeCommandsCard.svelte';
+	import BrowserAboutCard from '#lib/board/connect/BrowserAboutCard.svelte';
 	import ConnectedAppsCard from '#lib/board/connect/ConnectedAppsCard.svelte';
 	import ConnectTabs from '#lib/board/connect/ConnectTabs.svelte';
 	import EditorAboutCards from '#lib/board/connect/EditorAboutCards.svelte';
 	import EditorLiveCard from '#lib/board/connect/EditorLiveCard.svelte';
 	import EditorSetupCard from '#lib/board/connect/EditorSetupCard.svelte';
-	import EditorStepsCard from '#lib/board/connect/EditorStepsCard.svelte';
 	import SkillsChangelog from '#lib/board/connect/SkillsChangelog.svelte';
 	import SkillsGrid from '#lib/board/connect/SkillsGrid.svelte';
 	import SkillsInstallCard from '#lib/board/connect/SkillsInstallCard.svelte';
@@ -30,7 +30,6 @@
 	import Card from '#lib/ui/Card.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ErrorState from '#lib/ui/ErrorState.svelte';
-	import Notice from '#lib/ui/Notice.svelte';
 	import PageFrame from '#lib/ui/PageFrame.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Popover from '#lib/ui/Popover.svelte';
@@ -54,7 +53,6 @@
 		tabStatuses({
 			connections: data.connections.length,
 			skillsVersion: data.skills?.bundle.version ?? null,
-			canSetUp,
 			signIn: data.editor?.signIn ?? null
 		})
 	);
@@ -144,14 +142,24 @@
 					>{/snippet}
 			</EmptyState></Card
 		>
-	{:else if data.tab === 'editor'}
-		<!-- EDITOR STATUS: ONE PROMPT THAT SETS UP THE LINE SHOWING THE FLOW ITEM OF A CLAUDE CODE CONVERSATION -->
-		<div class="grid gap-6 lg:grid-cols-3 lg:items-start">
-			<Notice tone="info" class="lg:col-span-3" data-testid="editor-claude-only">
-				<span class="font-medium">This only supports Claude Code.</span> The editor line shows inside
-				Claude Code conversations.
-			</Notice>
-			<div class="stagger flex min-w-0 flex-col gap-6 lg:col-span-2">
+	{:else if data.tab === 'bridge'}
+		<!-- BRIDGE: THE SAME SHAPE AS TOOLS AND TOKENS. HOW TO SET IT UP ON THE LEFT, HOW IT STANDS ON THE RIGHT, THEN EVERY COMMAND -->
+		<!-- BOTH COLUMNS END ON ONE LINE: THE LAST CARD OF EACH GROWS TO MEET THE TALLER ONE, SO NO GAP OPENS ABOVE THE COMMANDS -->
+		<div class="grid gap-6 lg:grid-cols-3">
+			<div
+				class="stagger flex min-w-0 flex-col gap-6 lg:col-span-2 lg:[&>[data-card]:last-child]:flex-1"
+			>
+				<EditorSetupCard
+					brief={data.editor?.brief ?? ''}
+					{canSetUp}
+					signedIn={data.editor?.signIn?.state === 'signed-in'}
+					commandsHref="#bridge-commands"
+				/>
+			</div>
+			<aside
+				class="stagger flex min-w-0 flex-col gap-6 lg:[&>[data-card]:last-child]:flex-1"
+				aria-label="Bridge sign in and what it writes"
+			>
 				<EditorLiveCard
 					person={data.editor?.person ?? ''}
 					orgName={org.name}
@@ -161,29 +169,32 @@
 					{canSetUp}
 					signIn={data.editor?.signIn ?? null}
 				/>
-				<EditorSetupCard
-					brief={data.editor?.brief ?? ''}
-					{canSetUp}
-					signedIn={data.editor?.signIn?.state === 'signed-in'}
-					bridgeHref={connectHref(org.slug, 'bridge')}
-				/>
-				<EditorStepsCard />
+				<EditorAboutCards />
+			</aside>
+			<!-- THE AFB BROWSER ACROSS THE FULL WIDTH, BETWEEN THE SETUP AND THE COMMANDS -->
+			<div class="stagger min-w-0 lg:col-span-3">
+				<BrowserAboutCard commandsHref="#bridge-commands" />
 			</div>
-			<div class="stagger flex min-w-0 flex-col gap-6"><EditorAboutCards /></div>
-		</div>
-	{:else if data.tab === 'bridge'}
-		<!-- BRIDGE: EVERY COMMAND OF THE LOCAL BRIDGE -->
-		<div class="flex min-w-0 flex-col gap-6">
 			<!-- THE CARD GROWS WITH ITS LIST: NO HEIGHT LIMIT, THE PAGE SCROLLS -->
-			<div class="stagger">
+			<div id="bridge-commands" class="stagger min-w-0 scroll-mt-6 lg:col-span-3">
 				<BridgeCommandsCard server={data.baseUrl} orgSlug={org.slug} orgName={org.name} />
 			</div>
 		</div>
 	{:else}
-		<!-- TOOLS AND TOKENS: THE WAY IN FIRST, THEN WHAT IS CONNECTED BESIDE IT -->
-		<div class="grid gap-6 lg:grid-cols-3 lg:items-start">
-			<div class="stagger flex min-w-0 flex-col gap-6 lg:col-span-2">
+		<!-- TOOLS AND TOKENS: TWO ROWS, EACH A WAY IN WITH WHAT GOES WITH IT BESIDE IT. THE CARDS OF A ROW SHARE ITS HEIGHT, SO NO COLUMN ENDS EARLY -->
+		<div class="stagger grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
+			<div class="flex lg:col-span-2 [&>[data-card]]:flex-1">
 				<AgentSetupCard setup={data.agentSetup} slug={org.slug} />
+			</div>
+			<div class="flex [&>[data-card]]:flex-1">
+				<ConnectedAppsCard
+					connections={data.connections}
+					orgSlug={org.slug}
+					orgName={org.name}
+					ownAddress={data.ownAddress}
+				/>
+			</div>
+			<div class="flex lg:col-span-2 [&>[data-card]]:flex-1">
 				<SnippetsCard
 					snippets={data.snippets}
 					orgName={org.name}
@@ -192,13 +203,7 @@
 					prefix={data.prefix}
 				/>
 			</div>
-			<aside class="stagger flex min-w-0 flex-col gap-6" aria-label="Connected apps and tokens">
-				<ConnectedAppsCard
-					connections={data.connections}
-					orgSlug={org.slug}
-					orgName={org.name}
-					ownAddress={data.ownAddress}
-				/>
+			<div class="flex [&>[data-card]]:flex-1">
 				<TokenCard
 					orgSlug={org.slug}
 					orgName={org.name}
@@ -208,7 +213,7 @@
 					{created}
 					{message}
 				/>
-			</aside>
+			</div>
 		</div>
 	{/if}
 </PageFrame>

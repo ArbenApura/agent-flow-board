@@ -106,7 +106,7 @@ When an active session is marked `waiting` on the board (`work_waiting`), the `S
 
 ### With one prompt, no token
 
-On **Connect a tool**, the **Editor status** tab has one **Copy setup prompt** button. Paste it into Claude Code in a conversation that is connected to the organisation. The agent calls the board's `editor_status_install` tool, which returns the plan for that organisation, and follows it:
+On **Connect a tool**, the **Bridge** tab has one **Copy setup prompt** button. Paste it into Claude Code in a conversation that is connected to the organisation. The agent calls the board's `editor_status_install` tool, which returns the plan for that organisation, and follows it:
 
 1. It shows you the hook commands, the mod files with their checksums and the folder they go to, and asks once. It writes nothing before you say yes.
 2. It runs `agent-flow-board login --json --server <address> --org <slug>` itself and approves that sign in through `tool_connection_approve`. The bridge it signs in belongs to you and can read, comment and write. It cannot complete, delete or manage, and the approval needs the Manage permission and a token with no project limit. It approves only the code of the command it started itself.

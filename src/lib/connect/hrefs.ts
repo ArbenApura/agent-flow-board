@@ -2,7 +2,8 @@
 
 // -- TYPES -- //
 
-export type ConnectTabKey = 'tools' | 'skills' | 'editor' | 'bridge';
+// The editor status and the bridge are one tab: the editor line is set up through the bridge
+export type ConnectTabKey = 'tools' | 'skills' | 'bridge';
 
 // -- FUNCTIONS -- //
 

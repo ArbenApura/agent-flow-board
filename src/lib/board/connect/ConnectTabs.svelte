@@ -7,9 +7,8 @@
 	import { connectHref } from '#lib/connect/hrefs.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
-	import Activity from '@lucide/svelte/icons/activity';
 	import Plug from '@lucide/svelte/icons/plug';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import Terminal from '@lucide/svelte/icons/terminal';
 	// IMPORTED COMPONENTS
 	import Badge from '#lib/ui/Badge.svelte';
@@ -42,9 +41,8 @@
 		icon: Component<{ size?: number }>;
 	}[] = [
 		{ key: 'tools', label: 'Tools and tokens', sub: 'Apps and tokens', icon: Plug },
-		{ key: 'skills', label: 'Skills', sub: 'Install the flow skills', icon: Sparkles },
-		{ key: 'editor', label: 'Editor status', sub: 'Item in your editor', icon: Activity },
-		{ key: 'bridge', label: 'Bridge', sub: 'Install and commands', icon: Terminal }
+		{ key: 'skills', label: 'Skills', sub: 'Install the flow skills', icon: Puzzle },
+		{ key: 'bridge', label: 'Bridge', sub: 'Sign in, editor line, commands', icon: Terminal }
 	];
 
 	// -- STATES -- //
@@ -71,7 +69,7 @@
 <!-- SECTIONS OF THIS PAGE. EACH ONE IS A CARD THAT SAYS WHAT IT IS FOR AND HOW IT STANDS RIGHT NOW. A SIDEWAYS ROW OF PILLS ON A PHONE -->
 <nav
 	bind:this={row}
-	class="enter -m-1 flex [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 md:grid md:grid-cols-2 md:overflow-visible xl:grid-cols-4 [&::-webkit-scrollbar]:hidden"
+	class="enter -m-1 flex [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 md:grid md:grid-cols-3 md:overflow-visible [&::-webkit-scrollbar]:hidden"
 	aria-label="Connect sections"
 	data-testid="connect-tabs"
 >

@@ -2,7 +2,6 @@
 	// IMPORTED DEP-COMPONENTS
 	import Download from '@lucide/svelte/icons/download';
 	import Package from '@lucide/svelte/icons/package';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	// IMPORTED COMPONENTS
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -47,7 +46,8 @@
 					{bundle.version}
 				</p>
 				<p class="text-sm text-muted">
-					Released {bundle.releasedAt}. Every skill has its own version too.
+					Released {bundle.releasedAt}. To see whether yours is current, ask your agent to check it
+					against this release.
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
@@ -56,18 +56,12 @@
 			</div>
 		</div>
 		<div class="p-5 max-sm:p-3.5 lg:col-span-2">
-			<div class="flex items-start gap-3">
-				<span
-					class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text"
-					aria-hidden="true"><Sparkles size={18} /></span
-				>
-				<div class="min-w-0">
-					<h2 class="text-lg leading-6 font-semibold">Let your agent install the skills</h2>
-					<p class="text-sm text-muted">
-						Copy this, paste it into your agent. It checks what you have and asks before it changes
-						anything you edited. An agent already connected to the board offers this by itself.
-					</p>
-				</div>
+			<div class="min-w-0">
+				<h2 class="text-lg leading-6 font-semibold">Let your agent install the skills</h2>
+				<p class="text-sm text-muted">
+					Copy this, paste it into your agent. It checks what you have and asks before it changes
+					anything you edited. An agent already connected to the board offers this by itself.
+				</p>
 			</div>
 			<!-- BOTH BUTTONS ARE THE SAME SIZE AND SIT ON ONE ROW, TWO ACROSS ON A PHONE -->
 			<div class="mt-4 grid grid-cols-2 gap-2 sm:flex" data-testid="skills-actions">

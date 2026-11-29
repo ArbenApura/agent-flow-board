@@ -4,7 +4,6 @@ import { tabStatuses, type TabStatusInput } from '../../src/lib/connect/tabStatu
 const base: TabStatusInput = {
 	connections: 0,
 	skillsVersion: '1.15.0',
-	canSetUp: true,
 	signIn: { state: 'none' }
 };
 const of = (over: Partial<TabStatusInput>) => tabStatuses({ ...base, ...over });
@@ -24,29 +23,7 @@ describe('the status pills of the Connect tab cards', () => {
 		});
 	});
 
-	it('gives each bridge sign in state its own word and a fixed status tone, never the accent', () => {
-		expect(of({ signIn: { state: 'signed-in' } }).editor).toEqual({
-			text: 'Signed in',
-			tone: 'success'
-		});
-		expect(of({ signIn: { state: 'expired' } }).editor).toEqual({
-			text: 'Expired',
-			tone: 'warning'
-		});
-		expect(of({ signIn: { state: 'none' } }).editor).toEqual({
-			text: 'Not set up',
-			tone: 'neutral'
-		});
-		expect(of({ signIn: null }).editor).toEqual({ text: 'Not read', tone: 'danger' });
-		// Needs Manage comes first: a person who cannot set it up is told so, whatever the sign in says
-		expect(of({ canSetUp: false, signIn: { state: 'signed-in' } }).editor.text).toBe(
-			'Needs Manage'
-		);
-		for (const s of [{ state: 'signed-in' as const }, { state: 'expired' as const }, null])
-			expect(['neutral', 'success', 'warning', 'danger']).toContain(of({ signIn: s }).editor.tone);
-	});
-
-	it('follows the bridge sign in for the Bridge pill', () => {
+	it('follows the bridge sign in for the Bridge pill, with a fixed status tone, never the accent', () => {
 		expect(of({ signIn: null }).bridge).toEqual({ text: 'Not read', tone: 'danger' });
 		expect(of({ signIn: { state: 'none' } }).bridge).toEqual({
 			text: 'Not signed in',
@@ -60,5 +37,11 @@ describe('the status pills of the Connect tab cards', () => {
 			text: 'Expired',
 			tone: 'warning'
 		});
+		for (const s of [{ state: 'signed-in' as const }, { state: 'expired' as const }, null])
+			expect(['neutral', 'success', 'warning', 'danger']).toContain(of({ signIn: s }).bridge.tone);
+	});
+
+	it('has no Editor status pill any more: the editor line lives on the Bridge tab', () => {
+		expect(Object.keys(of({}))).toEqual(['tools', 'skills', 'bridge']);
 	});
 });

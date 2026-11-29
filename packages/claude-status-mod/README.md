@@ -9,7 +9,7 @@ A Claude Code mod that shows which Agent Flow Board item a conversation is worki
 
 ## Set it up
 
-**The easy way, no token.** On **Connect a tool**, open **Editor status** and copy the setup prompt into Claude Code. The agent signs the bridge in, writes the hooks of your repo and puts this mod in `~/.claude/skills/afb-flow-status`. The bridge's hooks then write each conversation's status to `~/.agent-flow-board/status/<conversation id>.json` and the mod reads that file. It needs no setting and no token. A missing, malformed, foreign or old (over 12 hours) file is ignored and the mod uses the way below. See "Show status in your editor" in `docs/connect-tools.md`.
+**The easy way, no token.** On **Connect a tool**, open **Bridge** and copy the setup prompt into Claude Code. The agent signs the bridge in, writes the hooks of your repo and puts this mod in `~/.claude/skills/afb-flow-status`. The bridge's hooks then write each conversation's status to `~/.agent-flow-board/status/<conversation id>.json` and the mod reads that file. It needs no setting and no token. A missing, malformed, foreign or old (over 12 hours) file is ignored and the mod uses the way below. See "Show status in your editor" in `docs/connect-tools.md`.
 
 **By hand, with a token.**
 

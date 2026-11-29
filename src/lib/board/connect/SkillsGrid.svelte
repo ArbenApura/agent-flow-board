@@ -7,16 +7,23 @@
 	import { filterSkills, skillInfo, SKILL_KINDS } from '#lib/connect/skillKinds.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
-	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+	import Bug from '@lucide/svelte/icons/bug';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import Compass from '@lucide/svelte/icons/compass';
+	import FileChartColumn from '@lucide/svelte/icons/file-chart-column';
 	import FileText from '@lucide/svelte/icons/file-text';
+	import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
+	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
 	import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Rocket from '@lucide/svelte/icons/rocket';
 	import Route from '@lucide/svelte/icons/route';
 	import ScanSearch from '@lucide/svelte/icons/scan-search';
 	import Search from '@lucide/svelte/icons/search';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Signpost from '@lucide/svelte/icons/signpost';
+	import Puzzle from '@lucide/svelte/icons/puzzle';
 	// IMPORTED COMPONENTS
 	import Badge from '#lib/ui/Badge.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -30,15 +37,23 @@
 
 	// -- CONSTANTS -- //
 
+	// One icon per skill, so no two cards share a picture
 	const ICONS: Record<SkillIcon, Component<{ size?: number }>> = {
 		route: Route,
 		'list-checks': ListChecks,
 		'messages-square': MessagesSquare,
 		'scan-search': ScanSearch,
-		'clipboard-list': ClipboardList,
 		'pencil-ruler': PencilRuler,
 		compass: Compass,
-		sparkles: Sparkles
+		'clipboard-check': ClipboardCheck,
+		signpost: Signpost,
+		rocket: Rocket,
+		'git-commit-horizontal': GitCommitHorizontal,
+		bug: Bug,
+		'monitor-smartphone': MonitorSmartphone,
+		'file-chart-column': FileChartColumn,
+		'refresh-cw': RefreshCw,
+		puzzle: Puzzle
 	};
 
 	// -- STATES -- //
@@ -56,6 +71,15 @@
 			.filter((k) => k.count > 0)
 	);
 	const shown = $derived(filterSkills(rows, kind, term));
+	// The last card takes up what is left of its row, so the grid never ends on an empty slot (two across, then three)
+	const lastSpan = $derived(
+		cn(
+			shown.length % 2 === 1 && 'sm:col-span-2',
+			shown.length % 3 === 0 && 'xl:col-span-1',
+			shown.length % 3 === 1 && 'xl:col-span-3',
+			shown.length % 3 === 2 && 'xl:col-span-2'
+		)
+	);
 </script>
 
 <!-- FIND A SKILL: A SEARCH AND A FILTER BY KIND, KEPT IN THE PAGE, NOT IN THE ADDRESS. THEN ONE CARD PER SKILL -->
@@ -115,7 +139,10 @@
 			{@const Icon = ICONS[s.icon]}
 			<li
 				style="--i:{i}"
-				class="lift flex min-h-11 flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-[var(--elev-1)] max-sm:p-3.5"
+				class={cn(
+					'lift flex min-h-11 flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-[var(--elev-1)] max-sm:p-3.5',
+					i === shown.length - 1 && lastSpan
+				)}
 			>
 				<div class="flex items-start gap-3">
 					<span

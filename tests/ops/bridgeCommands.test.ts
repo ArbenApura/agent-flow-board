@@ -43,7 +43,12 @@ describe('the bridge commands of the Connect page', () => {
 			'queue list',
 			'hooks print',
 			'hooks setup codex',
-			' mcp --server'
+			' mcp --server',
+			'browser start',
+			'screen push',
+			'report build',
+			'git-hook install',
+			'test surfaces'
 		])
 			expect(joined, expected).toContain(expected);
 	});
@@ -72,7 +77,8 @@ describe('the bridge commands of the Connect page', () => {
 		expect(mockups[0].rows.every((c) => c.kind === 'Mockups')).toBe(true);
 		const pushes = filterCommands(ALL, 'All', 'PUSH');
 		expect(pushes.flatMap((g) => g.rows).map((c) => c.command)).toEqual([
-			'agent-flow-board mockup push <file.html> --server https://board.example.com --org acme --item <ref>'
+			'agent-flow-board mockup push <file.html> --server https://board.example.com --org acme --item <ref>',
+			'agent-flow-board screen push <file.png> --server https://board.example.com --org acme --item <ref> --screen <slug> --mode light|dark --width <px>'
 		]);
 		expect(filterCommands(ALL, 'Hooks', 'push')).toEqual([]);
 		expect(filterCommands(ALL, 'All', 'no such word anywhere')).toEqual([]);
