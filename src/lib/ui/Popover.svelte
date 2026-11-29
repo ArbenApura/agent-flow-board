@@ -72,11 +72,15 @@
 		await tick();
 		const a = boxOf(anchor);
 		width = matchWidth ? a.width : undefined;
-		const p = panel.getBoundingClientRect();
+		// The layout size, not the drawn one: the panel opens at scale-95, so its drawn box is 5 percent smaller and a panel placed
+		// from it ran past the right edge on a phone (T-3). The page's own width leaves out a vertical scrollbar
 		const placed = place(
 			a,
-			{ width: matchWidth ? a.width : p.width, height: p.height },
-			{ width: innerWidth, height: innerHeight },
+			{ width: matchWidth ? a.width : panel.offsetWidth, height: panel.offsetHeight },
+			{
+				width: document.documentElement.clientWidth || innerWidth,
+				height: document.documentElement.clientHeight || innerHeight
+			},
 			placement,
 			offset
 		);
