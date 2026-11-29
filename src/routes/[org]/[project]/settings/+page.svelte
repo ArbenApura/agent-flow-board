@@ -4,8 +4,6 @@
 	// IMPORTED ENVS
 	import { invalidate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	// IMPORTED CONSTANTS
-	import { REPORT_BYLINE_MAX, REPORT_FOOTER_MAX } from '#lib/report/spec.js';
 	// IMPORTED MODULES
 	import PageFrame from '#lib/ui/PageFrame.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -25,7 +23,6 @@
 	} from '#lib/board/streams.js';
 	import Section from '#lib/settings/Section.svelte';
 	import StreamsEditor from '#lib/settings/StreamsEditor.svelte';
-	import PitfallsEditor from '#lib/settings/PitfallsEditor.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ErrorState from '#lib/ui/ErrorState.svelte';
@@ -36,11 +33,9 @@
 	// IMPORTED DEP-COMPONENTS
 	import Settings from '@lucide/svelte/icons/settings';
 	import Layers from '@lucide/svelte/icons/layers';
-	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Activity from '@lucide/svelte/icons/activity';
 	import Trash from '@lucide/svelte/icons/trash';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	// -- REQUIRED PROPS -- //
 
@@ -50,30 +45,10 @@
 
 	let name = $state('');
 	let streams = $state<StreamRow[]>([]);
-	// The two lines of this project's PDF reports (AFB-20261128-1144)
-	let reportByline = $state('');
-	let reportFooter = $state('');
 	let status = $state<Record<string, { saving: boolean; saved: boolean; error: string }>>({});
 	let retryingActivity = $state(false);
-	let retryingPitfalls = $state(false);
 
 	// -- FUNCTIONS -- //
-
-	/** Reads the pitfalls again after they failed to load. */
-	async function retryPitfalls() {
-		retryingPitfalls = true;
-		try {
-			await invalidate('afb:settings');
-		} finally {
-			retryingPitfalls = false;
-		}
-	}
-
-	/** After an add or a remove the list, and the project data agents see, are read again. */
-	async function pitfallsChanged() {
-		await invalidate('afb:settings');
-		await invalidate('afb:project');
-	}
 
 	/** Reads the activity list again after it failed to load. */
 	async function retryActivity() {
@@ -97,33 +72,12 @@
 		p
 			? {
 					general: name.trim() !== p.name,
-					streams: canon(savedStreams(streams)) !== canon(p.streams),
-					reports: reportByline.trim() !== p.reportByline || reportFooter.trim() !== p.reportFooter
+					streams: canon(savedStreams(streams)) !== canon(p.streams)
 				}
 			: {
 					general: false,
-					streams: false,
-					reports: false
+					streams: false
 				}
-	);
-	// A line over its cap says so under its own field and holds the save back
-	const bylineIssue = $derived(
-		reportByline.trim().length > REPORT_BYLINE_MAX
-			? `Use at most ${REPORT_BYLINE_MAX} characters (this has ${reportByline.trim().length}).`
-			: ''
-	);
-	const footerIssue = $derived(
-		reportFooter.trim().length > REPORT_FOOTER_MAX
-			? `Use at most ${REPORT_FOOTER_MAX} characters (this has ${reportFooter.trim().length}).`
-			: ''
-	);
-	// How the top and the bottom of a report will read with what is typed now
-	const reportExample = $derived(
-		[
-			`Header: ${reportByline.trim() || 'nothing under the title'}`,
-			`Footer: ${reportFooter.trim() || 'nothing'}`,
-			'Page 1 of 3'
-		].join(' · ')
 	);
 
 	// Why the streams cannot be saved yet, in plain words, or null
@@ -139,8 +93,6 @@
 		if (!p) return;
 		follow('name', p.name, (v) => (name = v));
 		follow('streams', p.streams, (v) => (streams = withIds(v)));
-		follow('reportByline', p.reportByline, (v) => (reportByline = v));
-		follow('reportFooter', p.reportFooter, (v) => (reportFooter = v));
 	});
 
 	async function save(id: string, path: string, body: Record<string, unknown>, method = 'PATCH') {
@@ -214,9 +166,7 @@
 		title="Project settings"
 		context={can
 			? 'Each section saves on its own.'
-			: data.canWrite
-				? 'An admin or owner changes these. Members can add known pitfalls.'
-				: 'You can look at these. An admin or owner changes them.'}
+			: 'You can look at these. An admin or owner changes them.'}
 	/>
 
 	<SettingsShell>
@@ -285,78 +235,6 @@
 					})}
 			>
 				<StreamsEditor bind:rows={streams} usage={data.usage} can={Boolean(can)} />
-			</Section>
-
-			<!-- REPORTS: THE TWO LINES A PROJECT SETS FOR ITS PDF REPORTS, WITH A LIVE EXAMPLE OF HOW THEY READ (AFB-20261128-1144) -->
-			<Section
-				id="reports"
-				icon={ScrollText}
-				title="Reports"
-				text="What a reader sees at the top and bottom of this project's PDF reports."
-				dirty={dirty.reports}
-				blocked={Boolean(bylineIssue || footerIssue)}
-				saving={st('reports').saving}
-				saved={st('reports').saved}
-				error={st('reports').error}
-				readonly={!can}
-				onsave={() =>
-					patchProject('reports', {
-						reportByline: reportByline.trim(),
-						reportFooter: reportFooter.trim()
-					})}
-			>
-				<TextField
-					label="Who prepared it?"
-					hint="Shown under the title, for example Prepared by the support team. Leave empty to show nothing."
-					error={bylineIssue}
-					bind:value={reportByline}
-					disabled={!can}
-					data-testid="report-byline-input"
-				/>
-				<TextField
-					label="What goes at the bottom of each page?"
-					hint="One short line, for example a company name. Leave empty to show nothing."
-					error={footerIssue}
-					bind:value={reportFooter}
-					disabled={!can}
-					data-testid="report-footer-input"
-				/>
-				<p
-					class="text-xs font-medium [overflow-wrap:anywhere] text-muted"
-					data-testid="report-example"
-				>
-					{reportExample}
-				</p>
-			</Section>
-
-			<!-- KNOWN PITFALLS: NO SAVE BAR, EACH ADD AND REMOVE SAVES AT ONCE (AFB-20261125-1527) -->
-			<Section
-				id="pitfalls"
-				icon={TriangleAlert}
-				title="Known pitfalls"
-				text="Facts every plan in this project should know before it starts. Agents read them at the start of work."
-			>
-				{#if tab === 'pitfalls' && retryingPitfalls}
-					<div class="rounded-xl border border-line bg-surface p-3" data-testid="pitfalls-loading">
-						<Skeleton variant="row" lines={3} />
-					</div>
-				{:else if tab === 'pitfalls' && data.pitfallsFailed}
-					<div class="rounded-xl border border-line bg-surface" data-testid="pitfalls-error">
-						<ErrorState
-							title="The pitfalls did not load"
-							message="The known pitfalls of this project could not be read. Check your connection and try again."
-							onretry={retryPitfalls}
-						/>
-					</div>
-				{:else if tab === 'pitfalls' && data.pitfalls}
-					<PitfallsEditor
-						{org}
-						projectKey={key}
-						pitfalls={data.pitfalls}
-						canWrite={Boolean(data.canWrite)}
-						onchanged={pitfallsChanged}
-					/>
-				{/if}
 			</Section>
 
 			<Section
