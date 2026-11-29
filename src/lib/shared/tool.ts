@@ -8,3 +8,27 @@ export const canonicalTool = (name: string) =>
 		.trim()
 		.toLowerCase()
 		.replace(/[\s_]+/g, '-');
+
+/** The product name of each known tool family, as its makers write it. */
+const TOOL_NAMES: Record<string, string> = {
+	'claude-code': 'Claude Code',
+	claude: 'Claude Code',
+	codex: 'Codex',
+	antigravity: 'Antigravity',
+	'google-antigravity': 'Antigravity',
+	gemini: 'Gemini CLI',
+	'gemini-cli': 'Gemini CLI'
+};
+
+/** The name a person reads: the product name of a known tool, or each word of any other tool capitalised (cursor-agent is Cursor Agent). */
+export const toolLabel = (name: string) => {
+	const key = canonicalTool(name);
+	return (
+		TOOL_NAMES[key] ??
+		key
+			.split('-')
+			.filter(Boolean)
+			.map((w) => w[0].toUpperCase() + w.slice(1))
+			.join(' ')
+	);
+};

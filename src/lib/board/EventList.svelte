@@ -2,6 +2,7 @@
 	// IMPORTED DEP-MODULES
 	import { onMount } from 'svelte';
 	// IMPORTED MODULES
+	import { toolLabel } from '#lib/shared/tool.js';
 	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { ago } from '#lib/board/status.js';
 	import { verbText } from '#lib/board/verbs.js';
@@ -375,7 +376,9 @@
 					<span class="font-medium text-ink">{capital(verbText(e.verb))}</span>
 				{:else}
 					<span class="font-medium text-ink">{e.actorLabel ?? 'Someone'}</span>
-					{#if e.tool && e.tool !== e.actorLabel}<span class="text-muted">via {e.tool}</span>{/if}
+					{#if e.tool && e.tool !== e.actorLabel}<span class="text-muted"
+							>via {toolLabel(e.tool)}</span
+						>{/if}
 					{verbText(e.verb)}
 				{/if}
 				{@render itemChip(e)}
@@ -537,7 +540,8 @@
 										<span class="min-w-0 flex-1">
 											<span class="block text-sm"
 												><span class="font-medium text-ink">{first.actorLabel ?? 'Someone'}</span
-												><span class="text-muted"> via {first.tool}</span> made {b.rows.length} changes</span
+												><span class="text-muted"> via {toolLabel(first.tool ?? 'agent')}</span>
+												made {b.rows.length} changes</span
 											>
 											<span
 												class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted"

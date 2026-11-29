@@ -2,11 +2,14 @@
 	// IMPORTED TYPES
 	import type { WaitingBlocker } from '#lib/board/rows.js';
 	// IMPORTED MODULES
+	import { toolLabel } from '#lib/shared/tool.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
 	import PencilOff from '@lucide/svelte/icons/pencil-off';
+	// IMPORTED COMPONENTS
+	import ToolLogo from '#lib/ui/ToolLogo.svelte';
 
 	// -- REQUIRED PROPS -- //
 
@@ -56,12 +59,14 @@
 
 	// -- REACTIVE STATES -- //
 
+	// The product name a person reads (Claude Code), never the raw id the session sent (claude-code)
+	const name = $derived(toolLabel(tool));
 	const text = $derived(
 		reviewIdle
-			? `${tool} · In review, idle`
+			? `${name} · In review, idle`
 			: phase
-				? `${tool} · Phase ${phase}`
-				: `${tool} · Running`
+				? `${name} · Phase ${phase}`
+				: `${name} · Running`
 	);
 	// The second segment of the capsule: the phase, or what the session is doing when the phase is already named
 	const segment = $derived(
@@ -113,12 +118,9 @@
 				block ? 'flex flex-1 py-1' : 'inline-flex py-0.5'
 			)}
 		>
-			<!-- A STILL DOT: FULL WHILE THE SESSION IS LIVE, FADED WHEN IT IS IDLE -->
-			<span
-				class={cn('size-2 shrink-0 rounded-full bg-current', reviewIdle && 'opacity-60')}
-				aria-hidden="true"
-			></span>
-			<span class="truncate">{tool}</span>
+			<!-- THE TOOL'S OWN MARK, OR A STILL DOT FOR A TOOL WITHOUT ONE: FULL WHILE THE SESSION IS LIVE, FADED AND GREY WHEN IT IS IDLE -->
+			<ToolLogo {tool} size={14} class={cn(reviewIdle && 'opacity-60 grayscale')} />
+			<span class="truncate">{name}</span>
 		</span>
 		<span
 			class={cn(
