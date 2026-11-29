@@ -82,7 +82,12 @@
 </script>
 
 <!-- CONNECTED APPS: WHAT CAN READ AND WRITE HERE RIGHT NOW, WITH HOW LONG EACH HAS LEFT -->
-<Card padded={false} data-testid="connected-apps">
+<Card
+	padded={false}
+	class="flex flex-col"
+	bodyClass="flex flex-1 flex-col"
+	data-testid="connected-apps"
+>
 	{#snippet header()}
 		<span
 			class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text"
@@ -97,8 +102,9 @@
 
 	{#if connections.length === 0}
 		<!-- A SHORT NOTE, NOT THE BIG PICTURE. THE CARD STAYS THE SAME SIZE AS THE ONES AROUND IT -->
+		<!-- The card grows to its row's height, so the note sits in the middle instead of leaving a blank band below it -->
 		<div
-			class="flex flex-wrap items-center gap-4 px-4 py-5 max-sm:px-3.5"
+			class="my-auto flex flex-wrap items-center gap-4 px-4 py-5 max-sm:px-3.5"
 			data-testid="connected-empty"
 		>
 			<span

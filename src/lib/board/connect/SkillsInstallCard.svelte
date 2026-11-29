@@ -32,13 +32,14 @@
 >
 	<div class="grid lg:grid-cols-3">
 		<div
-			class="flex flex-col justify-between gap-4 border-b border-line bg-band p-5 max-sm:p-3.5 lg:border-r lg:border-b-0"
+			class="flex flex-col gap-4 border-b border-line bg-band p-4 max-sm:p-3.5 lg:border-r lg:border-b-0"
 			data-testid="skills-release-panel"
 		>
-			<div class="flex items-center gap-2 text-sm text-muted">
-				<Package size={16} class="shrink-0" aria-hidden="true" />Latest release
-			</div>
+			<!-- THE LABEL SITS RIGHT ABOVE ITS NUMBER, AND THE BADGES TAKE THE SPACE LEFT AT THE BOTTOM -->
 			<div>
+				<div class="flex items-center gap-2 text-sm text-muted">
+					<Package size={16} class="shrink-0" aria-hidden="true" />Latest release
+				</div>
 				<p
 					class="text-xl leading-9 font-semibold tracking-tight text-ink tabular-nums sm:text-2xl"
 					data-testid="skills-release"
@@ -50,12 +51,12 @@
 					against this release.
 				</p>
 			</div>
-			<div class="flex flex-wrap items-center gap-2">
+			<div class="mt-auto flex flex-wrap items-center gap-2">
 				<Badge tone="success">Latest</Badge>
 				<Badge class="tabular-nums">{count} skills</Badge>
 			</div>
 		</div>
-		<div class="p-5 max-sm:p-3.5 lg:col-span-2">
+		<div class="p-4 max-sm:p-3.5 lg:col-span-2">
 			<div class="min-w-0">
 				<h2 class="text-lg leading-6 font-semibold">Let your agent install the skills</h2>
 				<p class="text-sm text-muted">
@@ -63,8 +64,8 @@
 					anything you edited. An agent already connected to the board offers this by itself.
 				</p>
 			</div>
-			<!-- BOTH BUTTONS ARE THE SAME SIZE AND SIT ON ONE ROW, TWO ACROSS ON A PHONE -->
-			<div class="mt-4 grid grid-cols-2 gap-2 sm:flex" data-testid="skills-actions">
+			<!-- BOTH BUTTONS ARE THE SAME SIZE AND SIT ON ONE ROW, STACKED ON A PHONE SO THE LONGER LABEL FITS -->
+			<div class="mt-4 grid grid-cols-1 gap-2 sm:flex" data-testid="skills-actions">
 				<CopyButton text={brief} label="Copy install prompt" data-testid="skills-copy" />
 				<Button href={bundleUrl} data-sveltekit-reload data-testid="skills-download">
 					<Download size={16} aria-hidden="true" />Download bundle

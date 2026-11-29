@@ -136,7 +136,7 @@
 		</div>
 	</Card>
 {:else}
-	<ul class="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="skills-list">
+	<ul class="stagger grid gap-6 sm:grid-cols-2 xl:grid-cols-3" data-testid="skills-list">
 		{#each shown as s, i (s.name)}
 			{@const Icon = ICONS[s.icon]}
 			<li

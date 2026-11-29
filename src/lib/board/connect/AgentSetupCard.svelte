@@ -58,7 +58,7 @@
 	description="Copy this, paste it into your agent, then only approve the sign in."
 >
 	<div class="grid gap-6 lg:grid-cols-2">
-		<div class="flex min-w-0 flex-col justify-between gap-5">
+		<div class="flex min-w-0 flex-col justify-between gap-6">
 			<ol class="flex flex-col" data-testid="agent-path">
 				{#each STEPS as s, i (s.title)}
 					<li class="relative flex gap-3 pb-5 last:pb-0">
