@@ -644,6 +644,7 @@
 					counts={tabsView.counts}
 					active={tabsView.active}
 					pathname={page.url.pathname}
+					lastChange={tabsView.lastChange}
 				/>
 			{/if}
 		</nav>

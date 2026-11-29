@@ -233,6 +233,7 @@
 									active={itemTabs.active}
 									pathname={page.url.pathname}
 									icons={false}
+									lastChange={itemTabs.lastChange}
 								/>
 							</div>
 						</nav>

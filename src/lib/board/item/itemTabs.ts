@@ -16,15 +16,24 @@ export const ITEM_TABS = [
 	'screens',
 	'testing',
 	'report',
-	'activity',
 	'files',
-	'discussion'
+	'discussion',
+	// The history of the plan comes last, after the tabs a person works in (owner, 2026-11-29)
+	'activity'
 ] as const;
 
 export type ItemTab = (typeof ITEM_TABS)[number];
 export type ItemTabCounts = Partial<Record<ItemTab, number>>;
-/** What the tabs need to draw: which ones, how many things each holds, and which is open. */
-export type ItemTabsView = { tabs: ItemTab[]; counts: ItemTabCounts; active: ItemTab };
+/** What the tabs need to draw: which ones, how many things each holds, which is open and when the plan last changed. */
+export type ItemTabsView = {
+	tabs: ItemTab[];
+	counts: ItemTabCounts;
+	active: ItemTab;
+	/** When the plan last changed, as an ISO time, for the Activity tab. Null when it is not known. */
+	lastChange: string | null;
+};
+/** The group of a tab: the row draws a thin divider where one group ends and the next begins. */
+export type ItemTabGroup = 'plan' | 'evidence' | 'talk' | 'history';
 
 export const ITEM_TAB_LABEL: Record<ItemTab, string> = {
 	plan: 'Plan',
@@ -39,6 +48,33 @@ export const ITEM_TAB_LABEL: Record<ItemTab, string> = {
 	files: 'Files',
 	discussion: 'Discussion'
 };
+
+// Planning, then what proves the build, then the conversation, then the history at the far end (owner, 2026-11-29)
+export const ITEM_TAB_GROUP: Record<ItemTab, ItemTabGroup> = {
+	plan: 'plan',
+	children: 'plan',
+	decisions: 'plan',
+	docs: 'plan',
+	mockups: 'evidence',
+	screens: 'evidence',
+	testing: 'evidence',
+	report: 'evidence',
+	files: 'talk',
+	discussion: 'talk',
+	activity: 'history'
+};
+
+/** The tabs whose count says whether they hold anything. A tab of these with a count of 0 is drawn quieter. */
+export const COUNTED_TABS: readonly ItemTab[] = [
+	'children',
+	'decisions',
+	'docs',
+	'mockups',
+	'screens',
+	'testing',
+	'files',
+	'discussion'
+];
 
 // -- FUNCTIONS -- //
 
@@ -95,7 +131,16 @@ export function itemTabsFrom(
 			(t !== 'report' || reportShown)
 	);
 	const asked = parseItemTab(params.get('tab'));
+	// The item's own last update: every write to the plan touches it. It arrives as a Date from the server and as text in a test
+	const updated = item.updatedAt;
+	const lastChange =
+		updated instanceof Date
+			? updated.toISOString()
+			: typeof updated === 'string' && !Number.isNaN(Date.parse(updated))
+				? updated
+				: null;
 	return {
+		lastChange,
 		tabs,
 		counts: {
 			plan: typeof item.totalSteps === 'number' ? item.totalSteps : 0,
