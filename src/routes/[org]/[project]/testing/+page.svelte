@@ -931,8 +931,7 @@
 														<tr
 															class={[
 																'cursor-pointer transition-colors hover:bg-raised/60 motion-reduce:transition-none',
-																selected[c.key] && 'bg-accent-soft/40 hover:bg-accent-soft/60',
-																c.status === 'running' && 'motion-safe:animate-pulse'
+																selected[c.key] && 'bg-accent-soft/40 hover:bg-accent-soft/60'
 															]}
 															tabindex="0"
 															role="button"

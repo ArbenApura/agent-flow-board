@@ -66,13 +66,6 @@
 			class="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-raised/40 p-4 max-sm:p-3"
 		>
 			<span class="relative inline-flex size-12 shrink-0" aria-hidden="true">
-				<!-- THE RING SETTLES ONCE AROUND THE TILE WHEN IT APPEARS -->
-				<span
-					class={cn(
-						'settle-in absolute inset-0 rounded-xl border',
-						isLog ? 'border-warning/35' : 'border-success/35'
-					)}
-				></span>
 				<span
 					class={cn(
 						'relative inline-flex size-12 items-center justify-center rounded-xl border',

@@ -388,12 +388,7 @@
 		>
 			<!-- HEADING WITH A LIVE DOT AND THE COUNT -->
 			<span class="mr-1 inline-flex items-center gap-2 text-sm font-medium text-ink">
-				<span class="relative flex size-2">
-					<span
-						class="absolute inline-flex size-full animate-ping rounded-full bg-[var(--info)] opacity-60 motion-reduce:animate-none"
-					></span>
-					<span class="relative inline-flex size-2 rounded-full bg-[var(--info)]"></span>
-				</span>
+				<span class="inline-flex size-2 rounded-full bg-[var(--info)]" aria-hidden="true"></span>
 				Running now
 				<span class="font-mono text-xs text-muted">{running.length}</span>
 			</span>

@@ -113,15 +113,11 @@
 				block ? 'flex flex-1 py-1' : 'inline-flex py-0.5'
 			)}
 		>
-			<!-- A SOFT RING PINGS AROUND THE DOT WHILE THE SESSION IS LIVE; AN IDLE SESSION IS A STILL DOT -->
-			<span class="relative flex size-2 shrink-0" aria-hidden="true">
-				{#if !reviewIdle}
-					<span class="absolute inset-0 rounded-full bg-current opacity-40 motion-safe:animate-ping"
-					></span>
-				{/if}
-				<span class={cn('relative size-2 rounded-full bg-current', reviewIdle && 'opacity-60')}
-				></span>
-			</span>
+			<!-- A STILL DOT: FULL WHILE THE SESSION IS LIVE, FADED WHEN IT IS IDLE -->
+			<span
+				class={cn('size-2 shrink-0 rounded-full bg-current', reviewIdle && 'opacity-60')}
+				aria-hidden="true"
+			></span>
 			<span class="truncate">{tool}</span>
 		</span>
 		<span

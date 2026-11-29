@@ -32,7 +32,7 @@ export const STATUS_DOT: Record<Status, string> = {
 	fail: 'bg-danger',
 	blocked: 'bg-warning',
 	not_run: 'border border-muted',
-	running: 'bg-info motion-safe:animate-pulse'
+	running: 'bg-info'
 };
 /** The word of a status: muted when nothing needs a person, the status colour and weight when something does. */
 export const STATUS_TEXT: Record<Status, string> = {
@@ -54,7 +54,7 @@ export const STATUS_FILL: Record<Status, string> = {
 	fail: 'bg-danger',
 	blocked: 'bg-warning',
 	not_run: 'bg-muted/40',
-	running: 'bg-info motion-safe:animate-pulse'
+	running: 'bg-info'
 };
 /** The order a status rises in: a failing case comes first. */
 export const STATUS_RANK: Record<Status, number> = {
