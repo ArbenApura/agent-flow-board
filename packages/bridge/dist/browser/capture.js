@@ -111,14 +111,17 @@ export async function runCapture(o) {
         const previousAttr = typeof modeAttr === 'string'
             ? await page.evaluate((a) => document.documentElement.getAttribute(a), modeAttr)
             : null;
+        // Where the person or the agent had scrolled to, put back after the picture
+        let scrolledFrom = null;
         try {
-            const metrics = (ratio) => cdp.send('Emulation.setDeviceMetricsOverride', {
+            const metrics = (ratio, tall = height) => cdp.send('Emulation.setDeviceMetricsOverride', {
                 width,
-                height,
+                height: tall,
                 deviceScaleFactor: ratio,
                 mobile: false
             });
             let ratio = 2;
+            let tallHeight = height;
             // The tab becomes the active one of the window (the window itself stays where it is): a tab behind another one is not painted
             // Asking a real window to come forward makes its taskbar button flash (measured on 2026-11-28), so it is asked only of a browser
             // with no window. With a window the tab stays where it is: the browser renders a tab that is being captured also when it is
@@ -151,7 +154,40 @@ export async function runCapture(o) {
             await limited(page.evaluate(() => document.fonts.ready.then(() => true)));
             await limited(page.waitForLoadState('networkidle', { timeout: SETTLE_TIMEOUT_MS }));
             await limited(page.evaluate(() => new Promise((r) => setTimeout(() => r(true), 250))));
-            const pageHeight = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0));
+            // WHOLE PAGE: THE WINDOW GOES TO THE TOP AND THE SCREEN IS MADE AS TALL AS THE PAGE, SO NOTHING CAN SCROLL WHILE IT IS PAINTED.
+            // A page left scrolled painted its sticky and fixed parts (the top bar, the tab row, a floating toolbar) at the scroll offset,
+            // in the middle of the picture over the content (measured on 2026-11-29). With the screen as tall as the page a sticky part
+            // sits where it belongs at the top and a fixed bottom bar at the very bottom, as on a screen that tall
+            scrolledFrom = await page.evaluate(() => {
+                const at = { x: scrollX, y: scrollY };
+                scrollTo({ left: 0, top: 0, behavior: 'instant' });
+                return at;
+            });
+            const measure = () => page.evaluate(() => Math.ceil(Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0)));
+            const pause = (ms) => limited(page.evaluate((t) => new Promise((r) => setTimeout(() => r(true), t)), ms));
+            let pageHeight = await measure();
+            // A part sized to the screen (min-h-dvh, h-screen) grows with it, so the height is measured again until it stops moving
+            for (let round = 0; round < 3; round++) {
+                if (pageHeight * ratio > MAX_PICTURE_PIXELS)
+                    ratio = 1;
+                tallHeight = Math.max(height, Math.min(pageHeight, Math.floor(MAX_PICTURE_PIXELS / ratio)));
+                await metrics(ratio, tallHeight);
+                await pause(300);
+                await page.evaluate(() => scrollTo({ left: 0, top: 0, behavior: 'instant' }));
+                const next = await measure();
+                const settled = next <= tallHeight || next === pageHeight;
+                pageHeight = next;
+                if (settled)
+                    break;
+            }
+            // A page still growing after the last round gets the screen of its last height, so the clip and the screen agree
+            if (pageHeight > tallHeight) {
+                if (pageHeight * ratio > MAX_PICTURE_PIXELS)
+                    ratio = 1;
+                tallHeight = Math.max(height, Math.min(pageHeight, Math.floor(MAX_PICTURE_PIXELS / ratio)));
+                await metrics(ratio, tallHeight);
+                await pause(300);
+            }
             // MARKERS: READ THROUGH THE SESSION'S OWN CLI, WHICH KNOWS THE ELEMENT REFERENCES OF ITS SNAPSHOT, WHILE THE SIZE IS IN FORCE
             const marks = [];
             for (const ask of asks) {
@@ -176,7 +212,7 @@ export async function runCapture(o) {
                 });
             }
             const shoot = async () => {
-                const clipHeight = Math.min(pageHeight, Math.floor(MAX_PICTURE_PIXELS / ratio));
+                const clipHeight = Math.max(height, Math.min(pageHeight, Math.floor(MAX_PICTURE_PIXELS / ratio)));
                 const shot = cdp.send('Page.captureScreenshot', {
                     format: 'png',
                     captureBeyondViewport: true,
@@ -193,7 +229,9 @@ export async function runCapture(o) {
             // A very tall or very heavy page is taken at pixel ratio 1 with the width kept, rather than cropped or compressed
             if (png.byteLength > MAX_PICTURE_BYTES || pageHeight * ratio > MAX_PICTURE_PIXELS) {
                 ratio = 1;
-                await metrics(ratio);
+                tallHeight = Math.max(height, Math.min(pageHeight, MAX_PICTURE_PIXELS));
+                await metrics(ratio, tallHeight);
+                await pause(300);
                 png = await shoot();
             }
             return { png, ratio, marks, host, pageHeight };
@@ -208,6 +246,11 @@ export async function runCapture(o) {
             await page.emulateMedia({ colorScheme: null }).catch(() => undefined);
             await cdp.send('Page.stopScreencast').catch(() => undefined);
             await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+            const back = scrolledFrom;
+            if (back)
+                await page
+                    .evaluate((at) => scrollTo({ left: at.x, top: at.y, behavior: 'instant' }), back)
+                    .catch(() => undefined);
             await cdp.detach().catch(() => undefined);
         }
     });
