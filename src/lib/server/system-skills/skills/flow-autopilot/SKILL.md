@@ -60,7 +60,8 @@ The run ends only when all of this is true:
 3. the code review (`/flow-critic code`) ran with the number of critics `/flow` step 8 sizes, and its confirmed findings are fixed, each as a step;
 4. `/flow-audit` ran;
 5. when the plan changed anything a person sees, `/flow` step 10 is done in its order: `/flow-screens`, the screens critique on those pictures, the fixes, `/flow-screens` again for what a fix changed, the scratch pictures deleted; the final message carries the `Screens:` line and the `Reviews:` line;
-6. `work_stop` was called, and nothing is committed or pushed.
+6. when the user's rule files say `report-at-end: on`, `/flow-report` ran in its caller-run way after the screens and the final message carries its `Report:` line (`report-at-end: ask` is read as off here: autopilot shows no card, and says so in one line);
+7. `work_stop` was called, and nothing is committed or pushed.
 
 A review or audit finding inside the approved scope gets its step and is built, and what it taught is added to `lessons`; new scope is one line in the final message, never a stop. When a stop leaves steps open, the finished part still gets the gates, the review and the audit, and the stop is reported.
 
@@ -72,6 +73,7 @@ Stops: <none> | <reason number: one line, what is waiting for the user>
 Decided (no questions asked): <only choices the user could have wanted a say in, each with its source>
 Left open for you: <lines marked "not built until you answer", new scope as one line the user can say yes to, the owed test lines of /flow step 10a when it wrote any>
 Screens: <the line of /flow step 5b; left out when nothing a person sees changed>
+Report: <made (n pages) | none (reason); left out when report-at-end is off or missing>
 ```
 
 A stop by a numbered reason is not a failure: reporting it is the point, and hiding one to show an empty list is the failure.

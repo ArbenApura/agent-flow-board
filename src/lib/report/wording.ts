@@ -6,7 +6,7 @@
 // IMPORTED TYPES
 import type { ReportSpec } from './spec';
 // IMPORTED MODULES
-import { specTexts } from './spec';
+import { reportLook, specTexts } from './spec';
 
 // -- TYPES -- //
 
@@ -71,15 +71,18 @@ const SAY: Record<WordingRule, string> = {
 /** The word with the punctuation around it taken off, so "(report.ts)," is read as "report.ts". */
 const bare = (token: string) => token.replace(/^[("'[{<]+/, '').replace(/[)"'\]}>.,;:!?]+$/, '');
 
-/** The first thing in one piece of text that each rule refuses. */
-function checkText(where: string, text: string): WordingRefusal[] {
+/**
+ * The first thing in one piece of text that each rule refuses. Every rule reads the shape of a word (a reference, a path,
+ * a code name) and holds in any language, except the step key, which matches English words and runs only for English.
+ */
+function checkText(where: string, text: string, english: boolean): WordingRefusal[] {
 	const out: WordingRefusal[] = [];
 	const add = (rule: WordingRule, found: string) => {
 		if (!out.some((r) => r.rule === rule)) out.push({ where, rule, found, say: SAY[rule] });
 	};
 	const ref = PLAN_REF.exec(text);
 	if (ref) add('plan-reference', ref[0]);
-	const key = STEP_KEY.exec(text);
+	const key = english ? STEP_KEY.exec(text) : null;
 	if (key) add('step-key', key[0]);
 	if (text.includes('—')) add('em-dash', '—');
 	if (text.includes('`')) add('code-name', '`');
@@ -106,7 +109,9 @@ function checkText(where: string, text: string): WordingRefusal[] {
 
 /** Every refusal of a spec, in reading order. An empty list means the wording passes. */
 export function checkWording(spec: ReportSpec): WordingRefusal[] {
-	return specTexts(spec).flatMap((t) => checkText(t.where, t.text));
+	// "en-GB" and "EN" are English too (AFB-20261129-0041)
+	const english = reportLook(spec).language === 'en';
+	return specTexts(spec).flatMap((t) => checkText(t.where, t.text, english));
 }
 
 /** One refusal as one plain line. */

@@ -64,4 +64,30 @@ describe('the wording checks of a report', () => {
 		expect(first.where).toBe('What changed, block 1');
 		expect(refusalLine(first)).toContain('"step 2.1"');
 	});
+
+	it('checks the headings and labels too, and runs the English word check only for English (AFB-20261129-0041)', () => {
+		const words = {
+			headings: {
+				summary: 'Përmbledhje',
+				changed: 'Çfarë ndryshoi',
+				looks: 'Si duket',
+				checked: 'Si u kontrollua',
+				notes: 'Plani AFB-20261129-0041'
+			},
+			labels: { before: 'Më parë', now: 'Tani', page: 'Faqja {n} nga {total}' }
+		};
+		const sq = parseReportSpec({
+			...specWith('Hapi step 2 u bë.'),
+			style: { language: 'sq', ...words }
+		});
+		const refusals = checkWording(sq);
+		expect(refusals.map((r) => r.rule)).toEqual(['plan-reference']);
+		expect(refusals[0].where).toBe('Heading of Good to know');
+		// en-GB is English, so the step key is refused there
+		const gb = parseReportSpec({
+			...specWith('This was step 2 of the work.'),
+			style: { language: 'en-GB' }
+		});
+		expect(checkWording(gb).map((r) => r.rule)).toEqual(['step-key']);
+	});
 });

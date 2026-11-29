@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // IMPORTED MODULES
+import { generatePalette } from '../theme/palette';
 import { REPORT_FONT_FACES, REPORT_FONT_FAMILIES, fontFacesOf, reportFontCss } from './fonts';
 import { reportHtml, safeKit } from './html';
 import { parseReportSpec } from './spec';
@@ -117,6 +118,62 @@ describe('the HTML of a report', () => {
 
 	it('refuses a figure whose screen has no picture', () => {
 		expect(() => reportHtml(parseReportSpec(input), kit, {}, '')).toThrow(/has no picture/);
+	});
+});
+
+describe('the style of a report (AFB-20261129-0041)', () => {
+	it('keeps English, A4 and the organisation colour when the spec has no style', () => {
+		const out = html();
+		expect(out).toContain('<html lang="en">');
+		expect(out).toContain('@page{size:210mm 297mm;margin:0}');
+		expect(out).toContain('data-page-width="210" data-page-height="297"');
+		expect(out).toContain('data-page-label="Page {n} of {total}"');
+		expect(out).toContain('<th>Before</th><th>Now</th>');
+		expect(out).toContain(`background:${kit.accent}`);
+		expect(out).toContain("font-family:'Poppins',sans-serif");
+	});
+
+	it('prints Letter paper in exact millimetres', () => {
+		const out = html({}, { ...input, style: { paper: 'letter' } });
+		expect(out).toContain('@page{size:215.9mm 279.4mm;margin:0}');
+		expect(out).toContain('data-page-width="215.9" data-page-height="279.4"');
+		expect(out).toContain('.page{position:relative;width:215.9mm;height:279.4mm');
+	});
+
+	it('prints the headings and labels of another language, escaped', () => {
+		const out = html(
+			{},
+			{
+				...input,
+				style: {
+					language: 'sq',
+					headings: {
+						summary: 'Përmbledhje <b>',
+						changed: 'Çfarë ndryshoi',
+						looks: 'Si duket',
+						checked: 'Si u kontrollua',
+						notes: 'Mirë të dihet'
+					},
+					labels: { before: 'Më parë', now: 'Tani', page: 'Faqja {n} nga {total}' }
+				}
+			}
+		);
+		expect(out).toContain('<html lang="sq">');
+		expect(out).toContain('<span>Përmbledhje &lt;b&gt;</span>');
+		expect(out).toContain('<th>Më parë</th><th>Tani</th>');
+		expect(out).toContain('data-page-label="Faqja {n} nga {total}"');
+		expect(out).not.toContain('<span>Summary</span>');
+	});
+
+	it('makes a preset or a colour of its own readable through the palette generator', () => {
+		const preset = html({}, { ...input, style: { colour: 'teal' } });
+		const own = html({}, { ...input, style: { colour: '#0D9488' } });
+		const pal = generatePalette('#0d9488').light;
+		for (const out of [preset, own]) {
+			expect(out).toContain(`background:${pal.accent};color:${pal.accentInk}`);
+			expect(out).not.toContain(`background:${kit.accent}`);
+		}
+		expect(html({}, { ...input, style: { colour: 'org' } })).toContain(`background:${kit.accent}`);
 	});
 });
 

@@ -4,7 +4,7 @@
 
 Each key sits under a note of its own: a bold plain question on the first line, an empty `>` line, then one bulleted line for each allowed value saying what it does, with (default) on the default of the `flow` table. A blank line separates the note from its `key: value` line, and a key's line holds the key, a colon, one space and the value, nothing else. A repo's formatter may add a blank line after the opening marker and before the closing one: that is the same block, and a later run leaves those lines as they are.
 
-<!-- afb:flow-preferences 3.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
+<!-- afb:flow-preferences 3.1.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 ## Flow preferences (Agent Flow Board)
 
 > One `key: value` per line. Change a value on its line, or run `/flow-preferences` to answer the questions again. The choices of each key are listed above it, and (default) marks the one used when the line is missing.
@@ -18,7 +18,7 @@ Each key sits under a note of its own: a bold plain question on the first line, 
 
 critics: auto
 
-> **Is there a screens critique at the end of a plan?** (the screens are always captured)
+> **Is there a screens critique at the end of a plan?** (the screens of a plan that changes a screen are always captured and shown on its Screens tab: that is not a preference)
 >
 > - `on` (default): critics judge the captured screens, then the fixes are retaken
 > - `off`: the screens are captured and pushed with no critique
@@ -61,6 +61,46 @@ qa-default: auto
 > - `harness`: the coding tool's own browser
 
 browser: afb
+
+### Reports
+
+> **Does a plan end with its PDF report on its own?**
+>
+> - `off` (default): a report only when you type `/flow-report` or ask for one
+> - `on`: every plan ends with its report, after the screens
+> - `ask`: one card at the end of a plan asks whether to make it
+
+report-at-end: off
+
+> **Which language is a report written in?**
+>
+> - `en` (default): English
+> - another language code written in Latin letters, such as `sq`, `de`, `fr`, `it` or `es`
+
+report-language: en
+
+> **How does the date of a report print?**
+>
+> - `long` (default): 28 November 2026
+> - `short`: 28/11/2026
+> - `iso`: 2026-11-28
+
+report-date-format: long
+
+> **Which colour does a report use?**
+>
+> - `org` (default): the organisation's colour
+> - a preset name of the board, such as `Teal`
+> - a six digit colour, such as `#0d9488`, always made readable by the board
+
+report-colour: org
+
+> **Which paper size does a report print on?**
+>
+> - `a4` (default): A4
+> - `letter`: US Letter
+
+report-paper: a4
 <!-- /afb:flow-preferences -->
 
 ## Upgrading the block (the one closed change to it)

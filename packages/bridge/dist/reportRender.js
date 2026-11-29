@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { ensureBrowser, loadPlaywright } from './inspect/browser.js';
 import { acquireBrowser } from './inspect/browserpool.js';
 // -- CONSTANTS -- //
-/** An A4 page at 96 pixels an inch. */
+/** An A4 page at 96 pixels an inch: the viewport a page starts at, and keeps when it names no other paper. */
 const A4 = { width: 794, height: 1123 };
 /** How sharp a page picture is: 1.5 gives 1191 pixels across, enough to read on a wide screen. */
 const SCALE = 1.5;
@@ -25,6 +25,17 @@ export function strayFontsOf(pdf) {
     const text = Buffer.from(pdf).toString('latin1');
     const names = (text.match(/\/FontName\s*\/[A-Za-z0-9+_-]+/g) ?? []).map((s) => s.replace(/^\/FontName\s*\//, '').replace(/^[A-Z]{6}\+/, ''));
     return [...new Set(names)].filter((n) => !OWN_FONTS.test(n));
+}
+/** A page size in millimetres from the page's data attributes, as CSS pixels; A4 when the page names none. */
+function viewportOf(size) {
+    const v = (size ?? {});
+    const mm = (k) => (typeof v[k] === 'string' ? Number(v[k]) : NaN);
+    const width = mm('width');
+    const height = mm('height');
+    // Only a sane paper size is taken; anything else keeps A4
+    if (!(width >= 100 && width <= 500 && height >= 100 && height <= 500))
+        return A4;
+    return { width: Math.round((width * 96) / 25.4), height: Math.round((height * 96) / 25.4) };
 }
 /** What the layout function answered, checked: the page is not trusted to answer in the right shape. */
 function readLayout(value) {
@@ -89,6 +100,10 @@ export const renderReport = async (o) => {
                 });
                 const page = await ctx.newPage();
                 await page.goto(`${board.origin}${home}`, { waitUntil: 'load', timeout: STEP_TIMEOUT_MS });
+                // The page says its paper size (A4 or Letter); the viewport takes it before the layout measures anything
+                const viewport = viewportOf(await page.evaluate('({ width: document.body.dataset.pageWidth, height: document.body.dataset.pageHeight })'));
+                if (viewport.width !== A4.width || viewport.height !== A4.height)
+                    await page.setViewportSize(viewport);
                 // Sent as text, so this file needs nothing of the browser's own types
                 await page.evaluate('document.fonts.ready.then(() => undefined)');
                 // The layout function travels with the HTML from the board; it runs only inside this page

@@ -839,7 +839,7 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are six named keys in flow, in the flow-preferences template, and below the safety list', () => {
+	it('the preferences are eleven named keys in flow, in the flow-preferences template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
@@ -848,7 +848,13 @@ describe('the modules and the new skills keep their own rules', () => {
 			'mockup-default',
 			'qa-default',
 			// Which browser every flow skill drives (AFB-20261128-1126)
-			'browser'
+			'browser',
+			// The report at the end of a plan and its look (AFB-20261129-0041)
+			'report-at-end',
+			'report-language',
+			'report-date-format',
+			'report-colour',
+			'report-paper'
 		];
 		// The block moved from flow-align to its own skill (AFB-20261129-0014)
 		const file = sources['flow-preferences'].find((f) => f.path === 'template.md')!.text;
@@ -867,7 +873,30 @@ describe('the modules and the new skills keep their own rules', () => {
 		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
 			expect(line).not.toMatch(/^[a-z-]+: /);
 		// The block is versioned, the default browser is the AFB Browser and the default mockup is high fidelity, with ask as a choice
-		expect(template).toContain('<!-- afb:flow-preferences 3.0.0 ');
+		expect(template).toContain('<!-- afb:flow-preferences 3.1.0 ');
+		// Every report key defaults to today's behaviour, and the report is still only on the person's request
+		for (const line of [
+			'report-at-end: off',
+			'report-language: en',
+			'report-date-format: long',
+			'report-colour: org',
+			'report-paper: a4'
+		])
+			expect(template).toMatch(new RegExp(`^${line}$`, 'm'));
+		expect(flow).toContain(
+			"A PDF report is made only on the person's own words or their `report-at-end` key, and never offered when that key is off or missing."
+		);
+		expect(flow).toContain(
+			'- Never make or offer a PDF report the person did not ask for in their own words or with their `report-at-end` key.'
+		);
+		const report = skill('flow-report');
+		expect(report).toContain("**only on the person's own request**");
+		expect(report).toContain(
+			'With that key off or missing, `/flow` never offers one, a build never ends with one'
+		);
+		expect(report).toContain('this skill never offers, asks or stops');
+		expect(report).not.toContain('Never offered or started by /flow.');
+		expect(skill('flow-autopilot')).toContain('`report-at-end: ask` is read as off here');
 		expect(template).toMatch(/^browser: afb$/m);
 		expect(template).toMatch(/^mockup-default: high$/m);
 		expect(template).toContain('> - `ask`: shows the choice every time');

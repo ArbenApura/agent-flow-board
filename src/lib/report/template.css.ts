@@ -1,12 +1,24 @@
 // THE STYLESHEET OF A REPORT AND THE FUNCTION THAT LAYS ITS PAGES OUT (AFB-20261128-1144)
-// A report is A4 and light only. The content is written as one flow of blocks; the layout function, run in the page by the
-// bridge, moves the blocks into fixed A4 boxes, so the PDF and the page pictures both come from the same boxes and a page
+// A report is light only, on A4 or Letter paper (AFB-20261129-0041). The content is written as one flow of blocks; the layout function, run in the page by the
+// bridge, moves the blocks into fixed page boxes, so the PDF and the page pictures both come from the same boxes and a page
 // number is ordinary text. The stylesheet and the function live together because the function reads the stylesheet's classes.
 
 // IMPORTED TYPES
 import type { ReportKit } from './html';
+import type { ReportPaper } from './spec';
 // IMPORTED CONSTANTS
 import { REPORT_COLOURS } from '../theme/report';
+import { REPORT_PAPERS } from './spec';
+
+// -- TYPES -- //
+
+export type ReportPageBox = {
+	width: number;
+	height: number;
+	top: number;
+	side: number;
+	bottom: number;
+};
 
 // -- CONSTANTS -- //
 
@@ -57,7 +69,8 @@ export const REPORT_LAYOUT_SOURCE = `() => {
 		const left = document.createElement('span');
 		left.textContent = d.footer || '';
 		const right = document.createElement('span');
-		right.textContent = 'Page ' + (i + 1) + ' of ' + pages.length;
+		// The page label comes in the report's language and holds {n} and {total}
+		right.textContent = (d.pageLabel || 'Page {n} of {total}').replace('{n}', String(i + 1)).replace('{total}', String(pages.length));
 		foot.append(left, right);
 		p.appendChild(foot);
 	});
@@ -75,12 +88,16 @@ export const REPORT_LAYOUT_SOURCE = `() => {
 
 // -- FUNCTIONS -- //
 
-/** The stylesheet of a report for one kit. Every colour comes from the kit or the fixed report colours. */
-export function reportCss(kit: ReportKit): string {
+/** The page box of a paper size: its width and height, with the same margins on every paper. */
+export function reportPage(paper: ReportPaper = 'a4'): ReportPageBox {
+	return { ...REPORT_PAGE, ...REPORT_PAPERS[paper] };
+}
+
+/** The stylesheet of a report for one kit and page box. Every colour comes from the kit or the fixed report colours. */
+export function reportCss(kit: ReportKit, p: ReportPageBox = REPORT_PAGE): string {
 	const c = REPORT_COLOURS;
-	const p = REPORT_PAGE;
 	return `
-@page{size:A4;margin:0}
+@page{size:${p.width}mm ${p.height}mm;margin:0}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:${c.page}}
 body{font-family:'Poppins',sans-serif;font-size:10pt;line-height:1.55;color:${c.ink};-webkit-print-color-adjust:exact;print-color-adjust:exact}

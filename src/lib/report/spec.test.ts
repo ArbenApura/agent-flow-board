@@ -3,7 +3,15 @@ import type { ReportSpecInput } from './spec';
 // IMPORTED DEP-MODULES
 import { describe, expect, it } from 'vitest';
 // IMPORTED MODULES
-import { REPORT_LIMITS, figureScreens, parseReportSpec, specTexts } from './spec';
+import {
+	REPORT_LIMITS,
+	figureScreens,
+	parseReportSpec,
+	presetHex,
+	primaryLanguage,
+	reportLook,
+	specTexts
+} from './spec';
 
 // -- CONSTANTS -- //
 
@@ -101,5 +109,68 @@ describe('the report spec', () => {
 			}
 		});
 		expect(spec.sections.looks[0]).toMatchObject({ marks: 'screens' });
+	});
+});
+
+describe('the style of a report spec (AFB-20261129-0041)', () => {
+	const sq = {
+		language: 'sq',
+		headings: {
+			summary: 'Përmbledhje',
+			changed: 'Çfarë ndryshoi',
+			looks: 'Si duket',
+			checked: 'Si u kontrollua',
+			notes: 'Mirë të dihet'
+		},
+		labels: { before: 'Më parë', now: 'Tani', page: 'Faqja {n} nga {total}' }
+	};
+	const parse = (style: unknown) => () => parseReportSpec({ ...base, style });
+
+	it('fills every default when the spec has no style', () => {
+		expect(reportLook(parseReportSpec(base))).toMatchObject({
+			lang: 'en',
+			language: 'en',
+			colour: 'org',
+			paper: 'a4',
+			labels: { before: 'Before', now: 'Now', page: 'Page {n} of {total}' }
+		});
+	});
+
+	it('takes a Latin-script language with its headings and labels, and lists them for the wording checks', () => {
+		const spec = parseReportSpec({ ...base, style: sq });
+		expect(reportLook(spec).headings.summary).toBe('Përmbledhje');
+		const where = specTexts(spec).map((t) => t.where);
+		expect(where).toContain('Heading of Summary');
+		expect(where).toContain('Label page');
+	});
+
+	it('refuses a bad code, another script, and another language without its words', () => {
+		expect(parse({ language: 'english' })).toThrow(/by its code/);
+		expect(parse({ language: 'ru' })).toThrow(/Latin letters/);
+		expect(parse({ language: 'sq' })).toThrow(/five section titles/);
+		expect(parse({ ...sq, labels: { ...sq.labels, page: 'Faqja' } })).toThrow(
+			/\{n\} and \{total\}/
+		);
+		// English in any form needs no words of its own
+		expect(parse({ language: 'EN-gb' })).not.toThrow();
+		expect(primaryLanguage('EN-gb')).toBe('en');
+	});
+
+	it('takes a preset in any case or a six digit colour, and refuses anything else', () => {
+		expect(reportLook(parseReportSpec({ ...base, style: { colour: 'teal' } })).colour).toBe(
+			'#0d9488'
+		);
+		expect(reportLook(parseReportSpec({ ...base, style: { colour: '#0D9488' } })).colour).toBe(
+			'#0d9488'
+		);
+		expect(presetHex('TEAL')).toBe('#0d9488');
+		expect(parse({ colour: '#0d9' })).toThrow(/six digit colour/);
+		expect(parse({ colour: 'red;x:y' })).toThrow(/six digit colour/);
+		expect(parse({ paper: 'a3' })).toThrow();
+		expect(parse({ shade: 'dark' })).toThrow();
+	});
+
+	it('has no font choice: a font in the style is refused', () => {
+		expect(parse({ font: 'serif' })).toThrow();
 	});
 });

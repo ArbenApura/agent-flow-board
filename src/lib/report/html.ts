@@ -4,14 +4,15 @@
 // has the exact form the board itself makes. The bridge opens this page, lays its pages out and prints it.
 
 // IMPORTED TYPES
-import type { ReportBlock, ReportMark, ReportSpec } from './spec';
+import type { ReportBlock, ReportLook, ReportMark, ReportSpec } from './spec';
 // IMPORTED CONSTANTS
 import { REPORT_DEFAULT_ACCENT } from '../theme/report';
 import { REPORT_SECTIONS } from './spec';
-import { REPORT_PAGE } from './template.css';
 // IMPORTED MODULES
+import { generatePalette } from '../theme/palette';
 import { reportFontCss } from './fonts';
-import { reportCss } from './template.css';
+import { reportLook } from './spec';
+import { reportCss, reportPage } from './template.css';
 
 // -- TYPES -- //
 
@@ -93,14 +94,18 @@ function figureHtml(
 	return `<figure class="b fig"><div class="shot"><div class="inner"><img src="pictures/${figure.id}" alt="">${boxes}</div></div>${caption}${legend}</figure>`;
 }
 
-function blockHtml(block: ReportBlock, figures: Record<string, ReportFigure>): string {
+function blockHtml(
+	block: ReportBlock,
+	figures: Record<string, ReportFigure>,
+	look: ReportLook
+): string {
 	switch (block.type) {
 		case 'p':
 			return `<p class="b">${escapeHtml(block.text)}</p>`;
 		case 'note':
 			return `<p class="b note">${escapeHtml(block.text)}</p>`;
 		case 'before-now':
-			return `<table class="b"><thead>${row(['', 'Before', 'Now'], 'th')}</thead><tbody>${block.rows.map((r) => row([r.detail, r.before, r.now], 'td', ['', '', 'now'])).join('')}</tbody></table>`;
+			return `<table class="b"><thead>${row(['', look.labels.before, look.labels.now], 'th')}</thead><tbody>${block.rows.map((r) => row([r.detail, r.before, r.now], 'td', ['', '', 'now'])).join('')}</tbody></table>`;
 		case 'table':
 			return `<table class="b"><thead>${row(block.headers, 'th')}</thead><tbody>${block.rows.map((r) => row(r, 'td')).join('')}</tbody></table>`;
 		case 'points':
@@ -120,9 +125,22 @@ export function reportHtml(
 	spec: ReportSpec,
 	rawKit: ReportKit,
 	figures: Record<string, ReportFigure>,
-	fontCss: string = reportFontCss()
+	fontCss?: string
 ): string {
-	const kit = safeKit(rawKit);
+	const look = reportLook(spec);
+	// A colour of the person's own goes through the board's palette generator, so every pair stays readable (AA)
+	const palette = look.colour === 'org' ? null : generatePalette(look.colour).light;
+	const kit = safeKit(
+		palette
+			? {
+					...rawKit,
+					accent: palette.accent,
+					accentInk: palette.accentInk,
+					accentSoft: palette.accentSoft,
+					accentText: palette.accentText
+				}
+			: rawKit
+	);
 	const meta = [spec.date, kit.byline].filter(Boolean).map(escapeHtml).join(' · ');
 	const band = `<header class="b band">${kit.logo ? `<img class="logo" src="${escapeHtml(kit.logo)}" alt="">` : ''}<h1>${escapeHtml(spec.title)}</h1><p class="lead">${escapeHtml(spec.summary)}</p><div class="meta">${meta}</div></header>`;
 	let number = 0;
@@ -130,21 +148,21 @@ export function reportHtml(
 		const blocks = spec.sections[s.key];
 		if (blocks.length === 0) return '';
 		number++;
-		return `<h2 class="b h"><span class="num">${String(number).padStart(2, '0')}</span><span>${escapeHtml(s.title)}</span></h2>${blocks.map((b) => blockHtml(b, figures)).join('')}`;
+		return `<h2 class="b h"><span class="num">${String(number).padStart(2, '0')}</span><span>${escapeHtml(look.headings[s.key])}</span></h2>${blocks.map((b) => blockHtml(b, figures, look)).join('')}`;
 	}).join('');
-	const p = REPORT_PAGE;
+	const p = reportPage(look.paper);
 	return `<!doctype html>
-<html lang="en">
+<html lang="${escapeHtml(look.lang)}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="content-security-policy" content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'">
 <title>${escapeHtml(spec.title)}</title>
 <style>
-${fontCss}
-${reportCss(kit)}
+${fontCss ?? reportFontCss()}
+${reportCss(kit, p)}
 </style>
 </head>
-<body data-footer="${escapeHtml(kit.footer)}" data-page-height="${p.height}" data-page-top="${p.top}" data-page-bottom="${p.bottom}">
+<body data-footer="${escapeHtml(kit.footer)}" data-page-label="${escapeHtml(look.labels.page)}" data-page-width="${p.width}" data-page-height="${p.height}" data-page-top="${p.top}" data-page-bottom="${p.bottom}">
 <div id="flow">${band}${sections}</div>
 </body>
 </html>`;

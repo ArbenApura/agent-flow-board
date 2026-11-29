@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.40.0",
+		"version": "1.41.0",
 		"releasedAt": "2026-11-29"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.26.0",
+			"version": "1.27.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -234,6 +234,10 @@
 				{
 					"version": "1.26.0",
 					"hash": "56ed6fbec2b3eb509b27b080bcc96613a4ea86811402862f4a2c77d659b29230"
+				},
+				{
+					"version": "1.27.0",
+					"hash": "9428dee48359fd1416860ffb5515a6bd892b1ae14a7d4c8d93aa798f2ea439d2"
 				}
 			]
 		},
@@ -752,7 +756,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.0.3",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -769,6 +773,10 @@
 				{
 					"version": "1.0.3",
 					"hash": "6fb52f6a9b6d2e0057d65bebc0ed4474cd4f04aa6612462dd70418432cf3f2c1"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "e7515e31bf184ed3008ce5a65fff49250253921d2c732004ef53c5e9fe4f1224"
 				}
 			]
 		},
@@ -794,25 +802,60 @@
 			]
 		},
 		"flow-report": {
-			"version": "1.0.0",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
 					"hash": "65bfb3598da727c7e149b39ed40dc635ddfbf9d97bbb18caacffa6f383e38da9"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "aca6b2bdfd90da1c4c9007de3995b05b291121a2ca33b8135b8676589a71513a"
 				}
 			]
 		},
 		"flow-preferences": {
-			"version": "1.0.0",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
 					"hash": "fec0a78331ee1df02e47eed7eabe31a9d891e74f9f07899444c05cb34c13af7b"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "5651a90043958b32bbdb1bc1aca9104be51737eb3a8ff069b97cb0af0c671d60"
 				}
 			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.41.0",
+			"date": "2026-11-29",
+			"notes": [
+				"flow 1.27.0: five report preferences (report-at-end, report-language, report-date-format, report-colour, report-paper). With report-at-end on, a plan ends with its PDF report after the screens, in a way that never offers, asks or stops (Report: made or none with a reason); with ask, one card after the claim is released; off or missing changes nothing (AFB-20261129-0041).",
+				"flow-report 1.1.0: made only on the person's request or their report-at-end key; a caller-run way for the end of a plan; the report's style (language with its headings and labels, colour, paper) and the date format come from the person's preferences, and the whole report is written in that language.",
+				"flow-preferences 1.1.0: block 3.1.0 with a Reports group of five keys; an older block keeps every value and is asked only the new keys. The block says that screens are always captured for a plan that changes a screen.",
+				"flow-autopilot 1.1.0: the finish line and the closing report carry the Report: line; report-at-end ask is read as off."
+			],
+			"skills": {
+				"flow": "1.27.0",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.0",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.1.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.11.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.2.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.1.0",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.1.0"
+			}
+		},
 		{
 			"version": "1.40.0",
 			"date": "2026-11-29",
