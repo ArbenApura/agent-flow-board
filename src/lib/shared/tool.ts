@@ -20,6 +20,9 @@ const TOOL_NAMES: Record<string, string> = {
 	'gemini-cli': 'Gemini CLI'
 };
 
+/** The product name of a known tool, or the text unchanged: a person's name is never rewritten. */
+export const actorDisplay = (label: string) => TOOL_NAMES[canonicalTool(label)] ?? label;
+
 /** The name a person reads: the product name of a known tool, or each word of any other tool capitalised (cursor-agent is Cursor Agent). */
 export const toolLabel = (name: string) => {
 	const key = canonicalTool(name);

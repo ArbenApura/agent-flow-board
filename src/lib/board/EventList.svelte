@@ -2,7 +2,7 @@
 	// IMPORTED DEP-MODULES
 	import { onMount } from 'svelte';
 	// IMPORTED MODULES
-	import { toolLabel } from '#lib/shared/tool.js';
+	import { canonicalTool, toolLabel } from '#lib/shared/tool.js';
 	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { ago } from '#lib/board/status.js';
 	import { verbText } from '#lib/board/verbs.js';
@@ -15,6 +15,7 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import ToolLogo from '#lib/ui/ToolLogo.svelte';
 	import { toast } from '#lib/ui/toast.svelte.js';
 	// IMPORTED DEP-COMPONENTS
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
@@ -245,6 +246,18 @@
 		new Date(value).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: false });
 	const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+	// The name a person reads: a session that sent its raw tool id (claude-code) shows the product name (Claude Code)
+	const actorName = (e: Row) =>
+		e.tool && (!e.actorLabel || canonicalTool(e.actorLabel) === canonicalTool(e.tool))
+			? toolLabel(e.tool)
+			: (e.actorLabel ?? 'Someone');
+
+	// "via Tool" only when the actor is someone else using the tool, never when the actor is the tool itself
+	const viaTool = (e: Row) =>
+		e.tool && e.actorLabel && canonicalTool(e.actorLabel) !== canonicalTool(e.tool)
+			? toolLabel(e.tool)
+			: null;
+
 	const isOpen = (key: string, index: number) => opened[key] ?? index === 0;
 	const toggleGroup = (key: string, index: number) =>
 		(opened = { ...opened, [key]: !isOpen(key, index) });
@@ -359,7 +372,16 @@
 					e.tool ? 'rounded-md' : 'rounded-full'
 				)}
 			>
-				<Avatar name={e.actorLabel ?? 'Someone'} size={32} kind={e.tool ? 'agent' : 'person'} />
+				{#if e.tool}
+					<!-- AN AGENT TOOL SHOWS ITS OWN MARK, AS THE RUNNING BADGE DOES -->
+					<span
+						class="inline-flex size-8 items-center justify-center rounded-md border border-line bg-raised"
+					>
+						<ToolLogo tool={e.tool} size={18} />
+					</span>
+				{:else}
+					<Avatar name={e.actorLabel ?? 'Someone'} size={32} kind="person" />
+				{/if}
 				<span
 					class={cn(
 						'absolute -right-1 -bottom-1 inline-flex size-4 items-center justify-center rounded-full border border-line bg-surface',
@@ -375,11 +397,9 @@
 				{#if nested}
 					<span class="font-medium text-ink">{capital(verbText(e.verb))}</span>
 				{:else}
-					<span class="font-medium text-ink">{e.actorLabel ?? 'Someone'}</span>
-					{#if e.tool && e.tool !== e.actorLabel}<span class="text-muted"
-							>via {toolLabel(e.tool)}</span
-						>{/if}
-					{verbText(e.verb)}
+					<span class="font-medium text-ink">{actorName(e)}</span>
+					{#if viaTool(e)}{' '}<span class="text-muted">via {viaTool(e)}</span>{/if}
+					{' '}{verbText(e.verb)}
 				{/if}
 				{@render itemChip(e)}
 			</p>
@@ -530,7 +550,12 @@
 											aria-hidden="true"
 										/>
 										<span class="relative shrink-0 rounded-md ring-4 ring-surface">
-											<Avatar name={first.actorLabel ?? 'Someone'} size={32} kind="agent" />
+											<!-- THE TOOL'S OWN MARK, AS THE RUNNING BADGE SHOWS IT -->
+											<span
+												class="inline-flex size-8 items-center justify-center rounded-md border border-line bg-raised"
+											>
+												<ToolLogo tool={first.tool ?? 'agent'} size={18} />
+											</span>
 											<span
 												class="absolute -right-1 -bottom-1 inline-flex size-4 items-center justify-center rounded-full border border-line bg-surface text-accent-text"
 											>
@@ -538,10 +563,12 @@
 											</span>
 										</span>
 										<span class="min-w-0 flex-1">
-											<span class="block text-sm"
-												><span class="font-medium text-ink">{first.actorLabel ?? 'Someone'}</span
-												><span class="text-muted"> via {toolLabel(first.tool ?? 'agent')}</span>
-												made {b.rows.length} changes</span
+											<span class="block text-sm">
+												<span class="font-medium text-ink">{actorName(first)}</span>
+												{#if viaTool(first)}{' '}<span class="text-muted">via {viaTool(first)}</span
+													>{/if}
+												{' '}made {b.rows.length}
+												{b.rows.length === 1 ? 'change' : 'changes'}</span
 											>
 											<span
 												class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted"

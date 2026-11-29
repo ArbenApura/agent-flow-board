@@ -5,6 +5,7 @@
 	import { ago } from '#lib/board/status.js';
 	import { verbText } from '#lib/board/verbs.js';
 	import { formatUtcDate, groupByDay } from '#lib/board/when.js';
+	import { actorDisplay } from '#lib/shared/tool.js';
 	import Section from '#lib/settings/Section.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Collapse from '#lib/ui/Collapse.svelte';
@@ -257,7 +258,7 @@
 								>
 								<div class="min-w-0 flex-1">
 									<p class="text-sm">
-										<span class="font-medium text-ink">{row.e.actorLabel ?? 'Someone'}</span>
+										<span class="font-medium text-ink">{actorDisplay(row.e.actorLabel ?? 'Someone')}</span>
 										{verbText(row.e.verb)}
 									</p>
 									<p
@@ -310,7 +311,7 @@
 										>
 										<span class="min-w-0 flex-1 basis-48">
 											<span class="block text-sm">
-												<span class="font-medium text-ink">{row.first.actorLabel ?? 'Someone'}</span
+												<span class="font-medium text-ink">{actorDisplay(row.first.actorLabel ?? 'Someone')}</span
 												>
 												{verbText(row.first.verb)}
 												<span
