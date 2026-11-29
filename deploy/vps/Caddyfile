@@ -74,3 +74,22 @@ botler.arbenger.com {
 		Strict-Transport-Security "max-age=31536000"
 	}
 }
+
+# XIANLEARN (A SEPARATE STATIC SITE ON THIS SERVER): ITS FILE SERVER JOINS THIS NETWORK ONLY SO THIS CADDY CAN REACH IT. KEEP IN SYNC WITH xianlearn/deploy/vps/xianlearn.caddy
+xianlearn.arbenger.com {
+	encode zstd gzip
+
+	reverse_proxy xianlearn-web:80 {
+		health_uri /healthz
+		health_interval 15s
+	}
+
+	header {
+		-Server
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Content-Type-Options nosniff
+		Strict-Transport-Security "max-age=31536000"
+		# The microphone is for the pronunciation practice of a later plan; nothing else is asked for
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+	}
+}
