@@ -5,7 +5,7 @@ import type { ReviewFacts, ReviewRow } from './reviews';
 // IMPORTED DEP-MODULES
 import { describe, expect, it } from 'vitest';
 // IMPORTED MODULES
-import { latestByKind, reviewChips, reviewMarks } from './reviews';
+import { latestByKind, reviewChips, reviewLogKind, reviewMarks } from './reviews';
 
 // -- CONSTANTS -- //
 
@@ -194,5 +194,73 @@ describe('screens review stale rule', () => {
 
 	it('stays clean for pictures pushed before it', () => {
 		expect(stateOf([shots], facts({ lastAfterScreenAt: T(5) }))).toEqual(['clean']);
+	});
+});
+
+// -- A REVIEW THAT WAS LOGGED (AFB-20261129-0228) -- //
+
+describe('reviewLogKind', () => {
+	it('reads the critic log lines agents really wrote', () => {
+		// AFB-20261129-0041, AFB-20261129-0009, AFB-20261128-1233 and this plan
+		expect(
+			reviewLogKind(
+				'Plan review pass 1, 2 critics: 6 HIGH confirmed (ask card vs build rules) and folded into P1.1; amendments section written.'
+			)
+		).toBe('plan');
+		expect(
+			reviewLogKind(
+				'Code review 2 critics: renderer/bridge approved (no injection). Skill text: 2 HIGH confirmed and fixed.'
+			)
+		).toBe('code');
+		expect(
+			reviewLogKind(
+				'Plan critic pass 1, 2 critics: 3 HIGH confirmed and fixed in the plan. No BLOCKER, so no pass 2.'
+			)
+		).toBe('plan');
+		expect(
+			reviewLogKind(
+				'Gates: pdf.js 6 type errors fixed. Code critic (1, approved, 0 BLOCKER/HIGH): taken a stale-load guard.'
+			)
+		).toBe('code');
+		expect(
+			reviewLogKind(
+				'/flow-critic code (second run, commit b3557c6): 4 critics, pass 1, 0 BLOCKER/HIGH, APPROVED. Advisory 9.'
+			)
+		).toBe('code');
+		expect(reviewLogKind('/flow-critic plan, pass 1, 2 critics: 1 HIGH confirmed and fixed')).toBe(
+			'plan'
+		);
+		expect(reviewLogKind('Screens critique, 4 critics, revised: two pictures retaken')).toBe(
+			'screens'
+		);
+		expect(reviewLogKind('Mockup review pass 2: approved')).toBe('mockup');
+	});
+
+	it('answers unknown for a review with no kind named', () => {
+		expect(reviewLogKind('/flow-critic, 3 critics, approved')).toBe('unknown');
+	});
+
+	it('leaves step logs alone, even on plans about reviews', () => {
+		for (const line of [
+			'1.2: record takes an optional review field (reviewFields shared with review_done); a review-only call skips recordSteps.',
+			'Applied the critic finding on the purge test.',
+			'The critic approved the rewrite of the stale rules.',
+			'Second code review of commit b3557c6 is next.',
+			'Add the MCP tool review_done and register it in the handler.',
+			'Run /flow-critic plan before the build.',
+			'Gates: prettier and eslint clean, yarn check 0 errors, full yarn test passed.',
+			// A review still running, logged again when it ends (HAPR-20261128-0336-b, HAPR-20261128-1153)
+			'Code review in progress (3 critics; 2 back). Fixed after it: the PDF hotel row.',
+			'Code review of phases 1 to 4 started: 2 critics (landing and docs; web and mobile-platform).',
+			// A review that did not run is not a review
+			'Screens critique skipped: tweak of one approved screen, no new layout.',
+			'Mockup review not run: user did not ask; mockup approved earlier.',
+			'Code review pass 2 skipped (no BLOCKER).',
+			// Quoted examples are not a review
+			'1.3: the matcher reads "Plan review pass 1, 2 critics" and "Code critic (1, approved".',
+			'',
+			null
+		])
+			expect(reviewLogKind(line)).toBeNull();
 	});
 });

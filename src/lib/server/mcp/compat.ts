@@ -18,6 +18,7 @@ import { createItem, getItem } from '../ops/items';
 import { claimMockups } from '../ops/mockups';
 import { briefPitfalls } from '../ops/pitfalls';
 import { driftWarnings, recentCompleted } from '../ops/drift';
+import { unrecordedLine, unrecordedReviews } from '../ops/reviews';
 import { screensMissing } from '../ops/screens';
 import { testingBlock } from '../ops/testing';
 import { listProjects } from '../ops/projects';
@@ -129,6 +130,17 @@ export function registerCompat({ tool }: ToolBuilder) {
 				? rows
 				: [...rows, ...(await run(ctx, (tx) => recentCompleted(tx, ctx)))];
 			out.push(...(await run(ctx, (tx) => driftWarnings(tx, finished))));
+			// A review a plan's log reports and no review row answers (AFB-20261129-0228): a warning, never a block
+			const unrecorded = await run(ctx, (tx) =>
+				unrecordedReviews(
+					tx,
+					ctx,
+					finished.map((i) => i.id)
+				)
+			);
+			for (const i of finished)
+				for (const u of unrecorded.get(i.id) ?? [])
+					out.push({ ref: i.ref, warning: unrecordedLine(u) });
 			// A plan going to review should say what it learned, so the next plan can use it (a warning, never an error)
 			const inReview = rows.filter((i) => i.status === 'IN REVIEW');
 			if (inReview.length) {

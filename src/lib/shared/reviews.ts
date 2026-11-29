@@ -193,3 +193,35 @@ export function reviewMarks(rows: readonly ReviewRow[], facts: ReviewFacts): Rev
 /** The short form of a card and a list row. */
 export const reviewChips = (marks: readonly Pick<ReviewMark, 'kind' | 'state'>[]): ReviewChip[] =>
 	marks.map((m) => ({ kind: m.kind, state: m.state }));
+
+// -- A REVIEW THAT WAS LOGGED (AFB-20261129-0228) -- //
+
+/** A kind word next to review, critic or critique ("Plan review", "Code critic", "screens critique"), or /flow-critic <kind>. */
+const KIND_WORD =
+	/\/flow-critic\s+(plan|code|mockup|screens)\b|\b(plan|code|mockup|screens?)[ -](?:review|critic|critique)s?\b/i;
+/** /flow-critic, or "critic review", with no kind named. */
+const ANY_REVIEW = /\/flow-critic\b|\bcritic review\b/i;
+/** What a finished review reports: its pass, its number of critics, or its verdict. */
+const RESULT =
+	/\bpass\s*[12]\b|\b\d+\s+critics?\b|\bcritics?\s*\(\d+|\bapproved\b|\brevised\b|\brevision required\b/i;
+/** A review still running is logged again when it ends ("Code review in progress (3 critics; 2 back)", "started", "running"). */
+const NOT_FINISHED =
+	/\b(?:in progress|started|running|is next|will run|skipped|not run|did not run|no review|will not)\b/i;
+/** Quoted text is an example or a citation, never the review itself. */
+const QUOTED = /"[^"]*"|“[^”]*”/g;
+
+/**
+ * Reads one log line: the kind of a finished critic review it reports, 'unknown' when it reports one with no kind named, or null
+ * for every other line. Only a gap is found this way: a mark always comes from a review row, never from a log line (ADR 1 of
+ * AFB-20261128-1233). A keyword alone (critic, findings, approved) never matches, so step logs of a plan about reviews stay out.
+ */
+export function reviewLogKind(raw: string | null | undefined): ReviewKind | 'unknown' | null {
+	const text = (raw ?? '').replace(QUOTED, ' ');
+	if (!RESULT.test(text) || NOT_FINISHED.test(text)) return null;
+	const m = KIND_WORD.exec(text);
+	if (m) {
+		const word = (m[1] ?? m[2]).toLowerCase();
+		return word === 'screen' ? 'screens' : (word as ReviewKind);
+	}
+	return ANY_REVIEW.test(text) ? 'unknown' : null;
+}

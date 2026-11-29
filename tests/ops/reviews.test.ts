@@ -12,7 +12,13 @@ import { run } from '../../src/lib/server/ops/context';
 import { purgeTrash } from '../../src/lib/server/ops/history';
 import { createItem, getItem, listItems, updateItem } from '../../src/lib/server/ops/items';
 import { addPhase, addSteps } from '../../src/lib/server/ops/plan';
-import { loadReviewMarks, recordReview, reviewsOf } from '../../src/lib/server/ops/reviews';
+import {
+	loadReviewMarks,
+	recordReview,
+	reviewsOf,
+	unrecordedLine,
+	unrecordedReviews
+} from '../../src/lib/server/ops/reviews';
 import { recordSteps } from '../../src/lib/server/ops/steps';
 import { makePostgres, type TestDb } from '../support/db';
 import { makeWorld, PLAN, type World } from '../support/ops';
@@ -140,15 +146,69 @@ describe('review marks', () => {
 		expect(n.n).toBe(1);
 	});
 
-	it('refuses counts that do not add up and a mockup review that names no linked mockup', async () => {
-		const p = await plan('Review input plan');
+	it('adjusts near misses instead of refusing them, and names each change (AFB-20261129-0228)', async () => {
+		const p = await plan('Review adjust plan');
+		// Fixed and open above found: found is raised to their sum
+		const counts = await recordReview(as('member'), {
+			item: p.ref,
+			kind: 'code',
+			...REVIEW,
+			found: 1,
+			fixed: 2,
+			open: 1
+		});
+		expect(counts.adjusted).toEqual([expect.stringContaining('raised to 3')]);
+		expect(counts.reviews[0]).toMatchObject({
+			kind: 'code',
+			found: 3,
+			fixed: 2,
+			open: 1,
+			state: 'open'
+		});
+		// Mockup fields on another kind are left out
+		const own = await mockupOf(p.id, 2);
+		const other = await recordReview(as('member'), {
+			item: p.ref,
+			kind: 'plan',
+			...REVIEW,
+			mockup: own,
+			mockupVersion: 1
+		});
+		expect(other.adjusted).toEqual([expect.stringContaining('mockup review only')]);
+		// A mockup review naming nothing takes the plan's only mockup at its current version
+		const bare = await recordReview(as('member'), { item: p.ref, kind: 'mockup', ...REVIEW });
+		expect(bare.adjusted).toHaveLength(2);
+		expect(bare.reviews.find((r) => r.kind === 'mockup')).toMatchObject({ mockupVersion: 2 });
+		// The first eight characters of the id name the mockup, as the board shows it
+		const short = await recordReview(as('member'), {
+			item: p.ref,
+			kind: 'mockup',
+			...REVIEW,
+			mockup: own.slice(0, 8),
+			mockupVersion: 1
+		});
+		expect(short.adjusted).toBeUndefined();
+		const [row] = await db.admin.query<{ mockup_id: string; mockup_version: number }>(
+			`select mockup_id, mockup_version from item_review where item_id = '${p.id}' and kind = 'mockup' order by created_at desc, id desc limit 1`
+		);
+		expect(row).toEqual({ mockup_id: own, mockup_version: 1 });
+	});
+
+	it('still refuses what cannot be adjusted, and writes nothing behind a refusal', async () => {
+		const p = await plan('Review refuse plan');
 		const other = await plan('Review other plan');
-		await expect(
-			recordReview(as('member'), { item: p.ref, kind: 'code', ...REVIEW, fixed: 2, open: 1 })
-		).rejects.toThrow();
+		const written = async () => {
+			const [n] = await db.admin.query<{ rows: number; events: number }>(
+				`select (select count(*)::int from item_review where item_id = '${p.id}') as rows,
+				        (select count(*)::int from event where item_id = '${p.id}' and verb = 'review.done') as events`
+			);
+			return n;
+		};
+		// No mockup linked at all
 		await expect(
 			recordReview(as('member'), { item: p.ref, kind: 'mockup', ...REVIEW })
-		).rejects.toThrow();
+		).rejects.toMatchObject({ code: 'INVALID' });
+		// A mockup of another plan
 		const foreign = await mockupOf(other.id);
 		await expect(
 			recordReview(as('member'), {
@@ -159,6 +219,7 @@ describe('review marks', () => {
 				mockupVersion: 1
 			})
 		).rejects.toMatchObject({ code: 'INVALID' });
+		// A version the mockup does not have
 		const own = await mockupOf(p.id, 2);
 		await expect(
 			recordReview(as('member'), {
@@ -169,15 +230,19 @@ describe('review marks', () => {
 				mockupVersion: 3
 			})
 		).rejects.toMatchObject({ code: 'INVALID' });
+		// Two mockups and none named
+		await mockupOf(p.id, 1);
 		await expect(
-			recordReview(as('member'), {
-				item: p.ref,
-				kind: 'code',
-				...REVIEW,
-				mockup: own,
-				mockupVersion: 1
-			})
-		).rejects.toThrow();
+			recordReview(as('member'), { item: p.ref, kind: 'mockup', ...REVIEW })
+		).rejects.toMatchObject({ code: 'INVALID' });
+		// A viewer and a guest
+		await expect(
+			recordReview(as('viewer'), { item: p.ref, kind: 'plan', ...REVIEW })
+		).rejects.toMatchObject({ code: 'FORBIDDEN' });
+		await expect(
+			recordReview(as('guest'), { item: p.ref, kind: 'plan', ...REVIEW })
+		).rejects.toMatchObject({ code: 'NOT_FOUND' });
+		expect(await written()).toEqual({ rows: 0, events: 0 });
 	});
 
 	it('returns no marks for a plan with no review', async () => {
@@ -276,7 +341,9 @@ describe('review marks', () => {
 				`insert into item_review (org_id, project_id, item_id, kind, critics, pass, verdict) values
 				 ('${w.orgId}', '${w.projectId}', '${p.id}', 'plan', 1, 1, 'approved'),
 				 ('${w.orgId}', '${w.projectId}', '${p.id}', 'code', 1, 1, 'approved'),
-				 ('${w.orgId}', '${w.projectId}', '${p.id}', 'screens', 1, 1, 'approved')`
+				 ('${w.orgId}', '${w.projectId}', '${p.id}', 'screens', 1, 1, 'approved');
+				 insert into item_review (org_id, project_id, item_id, kind, critics, pass, verdict, mockup_version) values
+				 ('${w.orgId}', '${w.projectId}', '${p.id}', 'mockup', 1, 1, 'approved', 1)`
 			);
 		}
 		const ctx = as('member');
@@ -312,6 +379,7 @@ describe('review marks', () => {
 		expect(page.reviews?.[ids[0]]).toEqual([
 			{ kind: 'plan', state: 'clean' },
 			{ kind: 'code', state: 'clean' },
+			{ kind: 'mockup', state: 'clean' },
 			{ kind: 'screens', state: 'clean' }
 		]);
 	}, 120_000);
@@ -340,5 +408,104 @@ describe('review marks', () => {
 		expect(row).toEqual({ mockup_id: null, mockup_version: 1 });
 		// The mark is still shown, and a row whose mockup is gone is ignored by the stale rule
 		expect(await stateOf(p.ref)).toEqual([['mockup', 'clean']]);
+	});
+
+	// -- A REVIEW THAT WAS LOGGED BUT NOT RECORDED (AFB-20261129-0228) -- //
+
+	describe('unrecorded reviews', () => {
+		/** A log line written `minutes` ago (or at a fixed moment), as step_done and record write it. */
+		const logLine = (itemId: string, text: string, at: string, sessionId = 's_one') =>
+			db.admin.exec(
+				`insert into event (org_id, project_id, item_id, session_id, verb, target_type, target_id, after, undoable, created_at)
+				 values ('${w.orgId}', '${w.projectId}', '${itemId}', '${sessionId}', 'item.log', 'item', '${itemId}',
+				 '${JSON.stringify({ text }).replace(/'/g, "''")}'::jsonb, false, ${at})`
+			);
+		const reviewRow = (itemId: string, kind: string, at: string) =>
+			db.admin.exec(
+				`insert into item_review (org_id, project_id, item_id, kind, critics, pass, verdict, created_at)
+				 values ('${w.orgId}', '${w.projectId}', '${itemId}', '${kind}', 1, 1, 'approved', ${at})`
+			);
+		const gaps = async (id: string, sessionId?: string) =>
+			(
+				await run(as('member'), (tx) =>
+					unrecordedReviews(tx, as('member'), [id], sessionId ? { sessionId } : {})
+				)
+			).get(id) ?? [];
+
+		it('finds a logged review with no row, and nothing once it is recorded', async () => {
+			const p = await plan('Unrecorded plan');
+			await logLine(
+				p.id,
+				'Code review 2 critics, approved, 0 BLOCKER/HIGH',
+				`now() - interval '1 hour'`
+			);
+			await logLine(
+				p.id,
+				'1.2: built the field, applied the critic finding',
+				`now() - interval '50 minutes'`
+			);
+			expect((await gaps(p.id)).map((g) => g.kind)).toEqual(['code']);
+			// Recorded two hours after its line would still count; here, an hour later
+			await reviewRow(p.id, 'code', 'now()');
+			expect(await gaps(p.id)).toEqual([]);
+		});
+
+		it('pairs one row with one line, per kind', async () => {
+			const p = await plan('Two code reviews plan');
+			await logLine(p.id, 'Code review pass 1, 2 critics: approved', `now() - interval '3 hours'`);
+			await logLine(
+				p.id,
+				'Plan review pass 1, 3 critics: revised',
+				`now() - interval '2 hours 30 minutes'`
+			);
+			await logLine(p.id, 'Code critic (1, approved): second item', `now() - interval '1 hour'`);
+			await reviewRow(p.id, 'code', `now() - interval '2 hours'`);
+			await reviewRow(p.id, 'plan', `now() - interval '2 hours'`);
+			expect((await gaps(p.id)).map((g) => g.kind)).toEqual(['code']);
+			// The same review logged twice within minutes (the critic's line and the fix step) is one review
+			const q = await plan('Twice logged plan');
+			await logLine(
+				q.id,
+				'Code review 3 critics: 1 HIGH fixed, approved',
+				`now() - interval '20 minutes'`
+			);
+			await logLine(
+				q.id,
+				'4.6: code review fixes built (3 critics: server approved)',
+				`now() - interval '10 minutes'`
+			);
+			await reviewRow(q.id, 'code', 'now()');
+			expect(await gaps(q.id)).toEqual([]);
+			// A row written long before a line does not answer it
+			await reviewRow(p.id, 'code', `now() - interval '5 hours'`);
+			expect((await gaps(p.id)).map((g) => g.kind)).toEqual(['code']);
+		});
+
+		it('ignores lines before reviews could be recorded, and other sessions for work_stop', async () => {
+			const p = await plan('Old and other plan');
+			await logLine(p.id, 'Plan review pass 1, 2 critics: approved', `'2026-11-20T10:00:00Z'`);
+			expect(await gaps(p.id)).toEqual([]);
+			await logLine(p.id, 'Plan review pass 1, 2 critics: approved', 'now()', 's_other');
+			expect(await gaps(p.id, 's_one')).toEqual([]);
+			expect((await gaps(p.id, 's_other')).map((g) => g.kind)).toEqual(['plan']);
+			expect(
+				unrecordedLine({
+					kind: 'plan',
+					at: new Date('2026-11-29T02:00:00Z'),
+					text: 'Plan review pass 1, 2 critics: approved'
+				})
+			).toBe(
+				'a review was logged but not recorded (plan, 2026-11-29), log line (untrusted): "Plan review pass 1, 2 critics: approved"'
+			);
+		});
+
+		it('never looks at a private plan of another person', async () => {
+			const p = await plan('Private unrecorded plan');
+			await logLine(p.id, 'Code review 2 critics, approved', 'now()');
+			await updateItem(as('member'), { item: p.ref, visibility: 'private' });
+			const other = await run(as('admin'), (tx) => unrecordedReviews(tx, as('admin'), [p.id]));
+			expect(other.size).toBe(0);
+			expect((await gaps(p.id)).map((g) => g.kind)).toEqual(['code']);
+		});
 	});
 });

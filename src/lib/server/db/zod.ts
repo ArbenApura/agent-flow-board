@@ -138,7 +138,11 @@ export const screenMarksBody = z.object({
 // -- REVIEWS (AFB-20261128-1233): ONE FINISHED REVIEW OF A PLAN, WRITTEN BY THE CRITIC SKILL THROUGH MCP -- //
 
 export const itemReviewSelect = createSelectSchema(itemReview);
-/** The facts of one finished review. The org, project and plan come from the plan row, never from the caller. */
+/**
+ * The facts of one finished review. The org, project and plan come from the plan row, never from the caller. Near misses (fixed
+ * and open above found, a mockup review with no mockup or version, mockup fields on another kind) are not refused here: the verb
+ * adjusts them and names each change (AFB-20261129-0228), so a review is not lost to a slip in the counts.
+ */
 export const reviewDoneInput = createInsertSchema(itemReview, {
 	critics: (s) => s.int().min(1).max(MAX_REVIEW_CRITICS),
 	pass: (s) => s.int().min(1).max(2),
@@ -161,15 +165,8 @@ export const reviewDoneInput = createInsertSchema(itemReview, {
 		summary: true,
 		mockupVersion: true
 	})
-	.extend({ item: z.string().min(1), mockup: z.string().uuid().nullish() })
-	.refine((r) => (r.fixed ?? 0) + (r.open ?? 0) <= (r.found ?? 0), {
-		message: 'fixed and open together cannot be more than found.',
-		path: ['found']
-	})
-	.refine((r) => (r.kind === 'mockup') === (r.mockup != null && r.mockupVersion != null), {
-		message: 'A mockup review names its mockup and the version it read; other reviews name none.',
-		path: ['mockup']
-	});
+	// Any text for the mockup: the verb resolves it among the plan's own mockups, so a slip is a plain refusal, not a schema error
+	.extend({ item: z.string().min(1), mockup: z.string().min(1).max(200).nullish() });
 
 // -- PROJECT PITFALLS (AFB-20261125-1527): THE ONE INPUT SCHEMA OF THE UI, /api/v1 AND MCP -- //
 

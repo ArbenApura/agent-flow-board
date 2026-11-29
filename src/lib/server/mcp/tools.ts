@@ -61,7 +61,9 @@ import {
 import { editorStatusInstall } from '../ops/editorStatus';
 import { approveToolConnection } from '../ops/deviceApproval';
 import { readItemDoc } from '../ops/itemDocs';
+import { recordReview, unrecordedLine, unrecordedReviews } from '../ops/reviews';
 import { recordSteps } from '../ops/steps';
+import { reviewFields } from './reviewTools';
 import { setStatus } from '../ops/status';
 import { trackingNotes } from '../ops/tracking';
 import { clearWaitingForPerson, setWaitingForPerson } from '../ops/waiting';
@@ -570,7 +572,18 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			// loud before the claim goes
 			let screensNotice: string | undefined;
 			let testsNotice: string | undefined;
+			let reviewNotice: string | undefined;
 			if (claimed) {
+				// A review this session logged on the plan and never recorded is said before the claim goes (AFB-20261129-0228)
+				const mySession = ctx.actor.sessionId ?? a.sessionId;
+				const missing = mySession
+					? await run(ctx, (tx) =>
+							unrecordedReviews(tx, ctx, [claimed], { sessionId: mySession })
+						).catch(() => null)
+					: null;
+				const gap = missing?.get(claimed);
+				if (gap?.length)
+					reviewNotice = `${gap.map(unrecordedLine).join('; ')}. Record it with review_done, or with the review field of record when review_done is not in your tool list.`;
 				// A failed look never keeps the claim from being released
 				const found = await run(ctx, async (tx) => {
 					const [row] = await tx
@@ -596,7 +609,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				released: true,
 				displayTitle: c.displayTitle,
 				...(screensNotice ? { screensNotice } : {}),
-				...(testsNotice ? { testsNotice } : {})
+				...(testsNotice ? { testsNotice } : {}),
+				...(reviewNotice ? { reviewNotice } : {})
 			};
 		}
 	);
@@ -1206,13 +1220,18 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'record',
-		'Mark steps done, open, waived (with a reason) or superseded, and add one log line.',
+		'Mark steps done, open, waived (with a reason) or superseded, and add one log line. review records a finished /flow-critic review when review_done is not in your tool list.',
 		{
 			item: itemName.optional(),
 			marks: marks.optional(),
 			log: z.string().optional(),
 			sections: sectionsIn,
 			decisions: decisionsIn,
+			// The fallback of review_done for a session whose tool list predates it (AFB-20261129-0228): the same facts, one verb
+			review: z
+				.object(reviewFields)
+				.optional()
+				.describe('A finished /flow-critic review, as review_done takes it'),
 			dryRun: z.boolean().optional()
 		},
 		{ session: true },
@@ -1221,17 +1240,44 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			if (!name) throw new OpError('INVALID', 'Name an item, or claim one with work_start.');
 			const docs: Record<string, unknown> = {};
 			if (!a.dryRun) await writeDocs(ctx, name, a.sections, a.decisions, docs);
-			const r = await recordSteps(
-				a.sections?.length || a.decisions?.length ? subRequest(ctx, 'steps', name, a) : ctx,
-				{
-					item: name,
-					marks: a.marks ?? [],
-					log: a.log,
-					dryRun: a.dryRun
-				},
-				{ agentGate: true }
-			);
-			return { ...r, ...(Object.keys(docs).length ? { docs } : {}) } as never;
+			// A call that only records a review writes no step record, so it needs no step and spends one write
+			const onlyReview =
+				!!a.review && !a.marks?.length && !a.log && !a.sections?.length && !a.decisions?.length;
+			const r = onlyReview
+				? {}
+				: await recordSteps(
+						a.sections?.length || a.decisions?.length || a.review
+							? subRequest(ctx, 'steps', name, a)
+							: ctx,
+						{
+							item: name,
+							marks: a.marks ?? [],
+							log: a.log,
+							dryRun: a.dryRun
+						},
+						{ agentGate: true }
+					);
+			// The review goes last in the same transaction: a refused review rolls back the whole call, marks and log included
+			const review =
+				a.review && !a.dryRun
+					? await recordReview(subRequest(ctx, 'review', name, a.review), {
+							...a.review,
+							item: name
+						})
+					: undefined;
+			return {
+				...r,
+				...(Object.keys(docs).length ? { docs } : {}),
+				...(review
+					? {
+							review: {
+								item: review.item,
+								reviews: review.reviews,
+								...(review.adjusted ? { adjusted: review.adjusted } : {})
+							}
+						}
+					: {})
+			} as never;
 		}
 	);
 
