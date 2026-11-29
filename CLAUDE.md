@@ -150,41 +150,63 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 
 <!-- /afb:flow-align rules -->
 
-<!-- afb:flow-align prefs 2.0.0 (written by /flow-align; edit only the values: a later run adds new keys and never changes a value) -->
+<!-- afb:flow-preferences 3.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 
 ## Flow preferences (Agent Flow Board)
 
-> One `key: value` on a line. The keys and what each value does are in the table "Flow preferences" of the flow skill.
+> One `key: value` per line. Change a value on its line, or run `/flow-preferences` to answer the questions again. The choices of each key are listed above it, and (default) marks the one used when the line is missing.
 
 ### Reviews
 
-> How many critics every review uses: `auto`, or a whole number of 1 or more.
+> **How many critics does every review use?**
+>
+> - `auto` (default): sized to the work, from the sizing table of the reviews
+> - a whole number of 1 or more: that many every time
 
 critics: auto
 
-> The screens critique at the end of a plan (the capture of the screens is never skipped): `on` or `off`.
+> **Is there a screens critique at the end of a plan?** (the screens are always captured)
+>
+> - `on` (default): critics judge the captured screens, then the fixes are retaken
+> - `off`: the screens are captured and pushed with no critique
 
 end-of-plan-screens-critic: on
 
-> Whether `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card, or take the recommended choice: `on` or `off`.
+> **Do `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card when your words do not settle the choice?**
+>
+> - `on` (default): a card with the recommended choice first
+> - `off`: the recommended choice is taken and named in one line
 
 pick-cards: on
 
 ### Design
 
-> The kind of mockup `/flow-mockup` makes when none is named: `wireframe`, `screenshot` or `high`.
+> **What kind of mockup does `/flow-mockup` make when you name none?**
+>
+> - `high` (default): high fidelity, looks like the real product
+> - `ask`: shows the choice every time, high fidelity first
+> - `wireframe`: grey boxes with the real text, structure and states
+> - `screenshot`: marks up a screen that exists
 
-mockup-default: wireframe
+mockup-default: high
 
 ### Testing
 
-> The run a bare `/flow-qa` takes: `auto`, `owed` or `all`.
+> **Which run does a bare `/flow-qa` take?**
+>
+> - `auto` (default): failed and owed cases, then a run sized to the plan
+> - `owed`: only the open owed lines
+> - `all`: the whole suite
 
 qa-default: auto
 
 ### Browser
 
-> Which browser every flow skill drives: `afb` (only the AFB Browser, `agent-flow-board browser`) or `harness` (the harness's own browser).
+> **Which browser do the flow skills drive?**
+>
+> - `afb` (default): only the AFB Browser (`agent-flow-board browser`)
+> - `harness`: the coding tool's own browser
 
 browser: afb
-<!-- /afb:flow-align prefs -->
+
+<!-- /afb:flow-preferences -->

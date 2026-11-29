@@ -23,6 +23,7 @@
 	import ScanSearch from '@lucide/svelte/icons/scan-search';
 	import Search from '@lucide/svelte/icons/search';
 	import Signpost from '@lucide/svelte/icons/signpost';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Puzzle from '@lucide/svelte/icons/puzzle';
 	// IMPORTED COMPONENTS
 	import Badge from '#lib/ui/Badge.svelte';
@@ -53,6 +54,7 @@
 		'monitor-smartphone': MonitorSmartphone,
 		'file-chart-column': FileChartColumn,
 		'refresh-cw': RefreshCw,
+		'sliders-horizontal': SlidersHorizontal,
 		puzzle: Puzzle
 	};
 

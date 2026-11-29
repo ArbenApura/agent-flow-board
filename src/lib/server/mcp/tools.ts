@@ -888,7 +888,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'workflow_get',
-		'Read a workflow: flow, flow-task, flow-interview, flow-critic, flow-audit, flow-mockup, flow-align, flow-decide, flow-autopilot, flow-commit, flow-update-skills, flow-qa, flow-screens, flow-report. Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, lenses. Offset: next.',
+		'Read a flow workflow by its name (flow, flow-critic, flow-align, flow-preferences and the other flow skills of the name list). Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, lenses. Offset: next.',
 		{
 			name: z.enum([
 				'flow',
@@ -904,7 +904,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				'flow-update-skills',
 				'flow-qa',
 				'flow-screens',
-				'flow-report'
+				'flow-report',
+				'flow-preferences'
 			]),
 			file: z.enum(WORKFLOW_FILE_ARGS).optional(),
 			offset: z.number().int().min(0).optional()

@@ -1,6 +1,6 @@
 # The rules block of flow-align
 
-The block below is what `/flow-align` writes into the root rulebook of a repo. Copy everything from the opening marker line to the closing marker line of the rules pair, both included and unchanged (the preferences template at the end of this file is a separate pair, written as `SKILL.md` section 8 says, and none of the prose between them is copied). A later run replaces the block in place when the version in its marker is older than the one here. The block has its own version, which changes only when a line of the block changes, never for an edit of the skill around it. Each rule line is a sentence of the `flow` skill, word for word, so the block can never say something the skill does not.
+The block below is what `/flow-align` writes into the root rulebook of a repo. Copy everything from the opening marker line to the closing marker line of the rules pair, both included and unchanged (the preferences block is a separate pair that `/flow-preferences` writes from its own `template.md`, as `SKILL.md` section 8 says, and none of the prose around the rules pair is copied). A later run replaces the block in place when the version in its marker is older than the one here. The block has its own version, which changes only when a line of the block changes, never for an edit of the skill around it. Each rule line is a sentence of the `flow` skill, word for word, so the block can never say something the skill does not.
 
 <!-- afb:flow-align rules 1.8.0 (written by /flow-align; write your own rules outside this block, a later run replaces it) -->
 ## Flow rules (Agent Flow Board)
@@ -33,44 +33,6 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 - Never `git push` without the user's explicit instruction.
 <!-- /afb:flow-align rules -->
 
-## The preferences template
+## The preferences block
 
-Below the rules block, `/flow-align` writes this second block when the rulebook has none, and brings an older one up to this structure (`SKILL.md` section 8, "Upgrading the template"). The values are the person's own: a run never changes a value, and the rules block above never contains this block. The keys are exactly the table "Flow preferences" in the `flow` skill; a person edits only the values. A line that starts with `###` is a group heading and a line that starts with `>` is a note: neither is ever read as a key. The block has its own version, which changes only when its structure or its keys change; a block whose marker carries no version is the oldest.
-
-<!-- afb:flow-align prefs 2.0.0 (written by /flow-align; edit only the values: a later run adds new keys and never changes a value) -->
-## Flow preferences (Agent Flow Board)
-
-> One `key: value` on a line. The keys and what each value does are in the table "Flow preferences" of the flow skill.
-
-### Reviews
-
-> How many critics every review uses: `auto`, or a whole number of 1 or more.
-
-critics: auto
-
-> The screens critique at the end of a plan (the capture of the screens is never skipped): `on` or `off`.
-
-end-of-plan-screens-critic: on
-
-> Whether `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card, or take the recommended choice: `on` or `off`.
-
-pick-cards: on
-
-### Design
-
-> The kind of mockup `/flow-mockup` makes when none is named: `wireframe`, `screenshot` or `high`.
-
-mockup-default: wireframe
-
-### Testing
-
-> The run a bare `/flow-qa` takes: `auto`, `owed` or `all`.
-
-qa-default: auto
-
-### Browser
-
-> Which browser every flow skill drives: `afb` (only the AFB Browser, `agent-flow-board browser`) or `harness` (the harness's own browser).
-
-browser: afb
-<!-- /afb:flow-align prefs -->
+The preferences block is no longer in this file: it lives in the `template.md` of the `flow-preferences` skill, which writes and upgrades it (`SKILL.md` section 8). A rulebook block between the older `afb:flow-align prefs` markers is upgraded by that skill, with every value the person set carried over.

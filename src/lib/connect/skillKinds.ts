@@ -19,6 +19,7 @@ export type SkillIcon =
 	| 'monitor-smartphone'
 	| 'file-chart-column'
 	| 'refresh-cw'
+	| 'sliders-horizontal'
 	| 'puzzle';
 export type SkillInfo = { kind: SkillKind; icon: SkillIcon; summary: string };
 
@@ -112,6 +113,12 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		icon: 'refresh-cw',
 		summary:
 			'Checks, installs and updates these skills straight over the old files, and removes obsolete ones.'
+	},
+	'flow-preferences': {
+		kind: 'Setup',
+		icon: 'sliders-horizontal',
+		summary:
+			'Shows your flow preferences, asks you each one and writes your answers into the repo rulebook, with a backup first.'
 	}
 };
 

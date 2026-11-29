@@ -336,6 +336,39 @@ const RETAINED: Record<string, { rule: string; pattern: RegExp }[]> = {
 		{ rule: 'a linked mockup binds the build', pattern: /what the build follows/ },
 		{ rule: 'the notes are written completely', pattern: /Write the notes, completely/ }
 	],
+	// AFB-20261129-0014: the skill that writes the preferences keeps the limits it took over from flow-align
+	'flow-preferences': [
+		{ rule: 'no claim and no step', pattern: /No `work_start`, no item, no step, no `step_done`/ },
+		{
+			rule: 'a called run never changes a set value',
+			pattern: /is never asked again and its value is never changed/
+		},
+		{
+			rule: 'no question tool in a called run writes the defaults',
+			pattern: /in the called way write the defaults and say so/
+		},
+		{
+			rule: 'an answer under Other must be an allowed value',
+			pattern: /An answer under Other is used only when it is an allowed value of that key/
+		},
+		{
+			rule: 'the window question needs the bridge command',
+			pattern: /only when the bridge has the command `agent-flow-board browser window`/
+		},
+		{
+			rule: 'a running browser is never restarted for the window choice',
+			pattern: /never stop or restart a running browser for it/
+		},
+		{
+			rule: 'no window question under harness',
+			pattern: /Skip the question when `browser` is answered `harness`/
+		},
+		{
+			rule: 'the backup comes first',
+			pattern: /A failed or unchecked backup stops the run with nothing written/
+		},
+		{ rule: 'never a user-level file', pattern: /never write it into a user-level file/ }
+	],
 	// AFB-20261110-2333: the skill that rewrites rule files and memory keeps every one of its limits
 	'flow-align': [
 		{ rule: 'no claim and no step', pattern: /No `work_start`, no item, no step, no `step_done`/ },
@@ -806,7 +839,7 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are six named keys in flow, in the flow-align template, and below the safety list', () => {
+	it('the preferences are six named keys in flow, in the flow-preferences template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
@@ -817,26 +850,49 @@ describe('the modules and the new skills keep their own rules', () => {
 			// Which browser every flow skill drives (AFB-20261128-1126)
 			'browser'
 		];
-		const block = sources['flow-align'].find((f) => f.path === 'rules-block.md')!.text;
-		const template = block.slice(block.indexOf('<!-- afb:flow-align prefs'));
+		// The block moved from flow-align to its own skill (AFB-20261129-0014)
+		const file = sources['flow-preferences'].find((f) => f.path === 'template.md')!.text;
+		const start = file.indexOf('<!-- afb:flow-preferences ');
+		const end = file.indexOf('<!-- /afb:flow-preferences -->');
+		expect(start).toBeGreaterThan(-1);
+		expect(end).toBeGreaterThan(start);
+		const template = file.slice(start, end);
 		for (const k of keys) {
 			expect(flow, k).toContain(`| \`${k}\` |`);
 			expect(template, k).toMatch(new RegExp(`^${k}: `, 'm'));
 		}
-		// The template is grouped and versioned: a group heading and a note are never read as a key, and the default browser is the AFB Browser
-		expect(template).toContain('<!-- afb:flow-align prefs 2.0.0 ');
-		expect(template).toMatch(/^browser: afb$/m);
+		// Exactly the six keys are key lines; a group heading and a note are never read as a key
+		const keyLines = template.split('\n').filter((l) => /^[a-z-]+: /.test(l));
+		expect(keyLines.map((l) => l.split(':')[0]).sort()).toEqual([...keys].sort());
 		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
 			expect(line).not.toMatch(/^[a-z-]+: /);
-		const align = sources['flow-align'].find((f) => f.path === 'SKILL.md')!.text;
-		expect(align).toContain('**with every value the person set carried over, key by key**');
-		expect(align).toContain('Never change a value');
+		// The block is versioned, the default browser is the AFB Browser and the default mockup is high fidelity, with ask as a choice
+		expect(template).toContain('<!-- afb:flow-preferences 3.0.0 ');
+		expect(template).toMatch(/^browser: afb$/m);
+		expect(template).toMatch(/^mockup-default: high$/m);
+		expect(template).toContain('> - `ask`: shows the choice every time');
+		expect(flow).toContain('| `high`, `ask`, `wireframe`, `screenshot` | `high` |');
+		expect(flow).toContain(
+			'the one exception is `mockup-default: ask`, which shows the card of `/flow-mockup` whatever this key says'
+		);
+		expect(skill('flow-mockup')).toContain('no key means `high`');
+		// The upgrade carries every value over, reads the older marker, and never changes a value outside an answer
+		expect(file).toContain('**with every value the person set carried over, key by key**');
+		expect(file).toContain('Never change a value');
+		expect(file).toContain('`afb:flow-align prefs`');
 		expect(flow).toContain('0` or `off` is reported once and read as `auto`');
 		expect(flow).toContain('They never win over the safety rules above');
-		// The template sits outside the rules block, whose lines stay sentences of flow
-		expect(block.indexOf('<!-- /afb:flow-align rules -->')).toBeLessThan(
-			block.indexOf('<!-- afb:flow-align prefs')
+		// The rules block of flow-align no longer holds a preferences block, so its lines stay sentences of flow
+		const block = sources['flow-align'].find((f) => f.path === 'rules-block.md')!.text;
+		expect(block).not.toContain('<!-- afb:flow-align prefs');
+		expect(block).not.toMatch(/^mockup-default: /m);
+		// flow-align never writes the block itself, and protects both markers
+		const align = sources['flow-align'].find((f) => f.path === 'SKILL.md')!.text;
+		expect(align).toContain('This skill never writes that block itself');
+		expect(align).toContain(
+			'between the `afb:flow-preferences` markers, or the older `afb:flow-align prefs` ones'
 		);
+		expect(skill('flow-preferences')).toContain('never write it into a user-level file');
 		// Every skill points to the one rule instead of copying it
 		for (const [name, files] of Object.entries(sources)) {
 			if (name === 'flow') continue;

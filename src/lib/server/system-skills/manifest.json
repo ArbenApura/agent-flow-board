@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.39.0",
+		"version": "1.40.0",
 		"releasedAt": "2026-11-29"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.25.3",
+			"version": "1.26.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -230,6 +230,10 @@
 				{
 					"version": "1.25.3",
 					"hash": "abdd5c33865fa8b6a9eeaf009d3619621538b7e04c71476cd9754dfc463f41b5"
+				},
+				{
+					"version": "1.26.0",
+					"hash": "56ed6fbec2b3eb509b27b080bcc96613a4ea86811402862f4a2c77d659b29230"
 				}
 			]
 		},
@@ -416,7 +420,7 @@
 			]
 		},
 		"flow-mockup": {
-			"version": "1.11.3",
+			"version": "1.12.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -517,6 +521,10 @@
 				{
 					"version": "1.11.3",
 					"hash": "922800677a536e7324ee423a3327b65578a759ec5e9530341e796e88ccc98274"
+				},
+				{
+					"version": "1.12.0",
+					"hash": "bf51eb4417fa8b5c8f31f86f8b79fa17476d1805dcea5dcff3cd9a5fa4db8fd5"
 				}
 			]
 		},
@@ -558,7 +566,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.10.0",
+			"version": "1.11.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -619,6 +627,10 @@
 				{
 					"version": "1.10.0",
 					"hash": "1cfc90e047ebc41d78cd465edb0455b53ab73d091c575f692e8b17aa0fb89936"
+				},
+				{
+					"version": "1.11.0",
+					"hash": "d54d5edb274ebc48a484071008f959161c57245607e3d40ae0ba6ab5d778c311"
 				}
 			]
 		},
@@ -789,9 +801,45 @@
 					"hash": "65bfb3598da727c7e149b39ed40dc635ddfbf9d97bbb18caacffa6f383e38da9"
 				}
 			]
+		},
+		"flow-preferences": {
+			"version": "1.0.0",
+			"history": [
+				{
+					"version": "1.0.0",
+					"hash": "fec0a78331ee1df02e47eed7eabe31a9d891e74f9f07899444c05cb34c13af7b"
+				}
+			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.40.0",
+			"date": "2026-11-29",
+			"notes": [
+				"flow-preferences 1.0.0: a new skill that shows the flow preferences, asks them with the question tool (the current value first) and writes one marked block into the repo rulebook with a backup first. /flow-preferences asks every key, /flow-preferences <key> asks one, /flow-preferences <key> <value> sets it, and /flow-align calls it to ask only the keys that are new. It owns the block template (template.md, block 3.0.0: a plain question and one line per value above each key) and the upgrade, which carries every value over; a block between the older afb:flow-align prefs markers is upgraded (AFB-20261129-0014).",
+				"flow 1.26.0: mockup-default allows high (the new default), ask, wireframe and screenshot; ask shows the card of /flow-mockup whatever pick-cards says; the questions of /flow-preferences are not pick cards. A repo whose block already says wireframe keeps it.",
+				"flow-mockup 1.12.0: with no tier in the words, a tier set in mockup-default is taken with no card, ask shows the card with High fidelity first, and no key means high.",
+				"flow-align 1.11.0: the preferences block, its questions and its upgrade moved to /flow-preferences, which flow-align calls; flow-align asks nothing itself, rules-block.md holds only the rules pair, and the protected lines name both markers."
+			],
+			"skills": {
+				"flow": "1.26.0",
+				"flow-audit": "1.3.13",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.0",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.0.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.11.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.2.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.0.3",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.0.0"
+			}
+		},
 		{
 			"version": "1.39.0",
 			"date": "2026-11-29",

@@ -95,7 +95,8 @@ describe('workflow text', () => {
 			'flow-critic',
 			'flow-qa',
 			'flow-screens',
-			'flow-report'
+			'flow-report',
+			'flow-preferences'
 		])
 			expect(workflowByName(name), name).toBeDefined();
 		expect(SERVER_INSTRUCTIONS).toContain('flow-update-skills');
@@ -208,11 +209,16 @@ describe('workflow text', () => {
 
 	it('shares the rule with every workflow through the common rules', () => {
 		for (const w of WORKFLOWS) {
-			// flow-align claims no item and has no steps, like flow-task, so it has its own short rules
+			// flow-align and flow-preferences claim no item and have no steps, like flow-task, so they have their own short rules
 			if (
-				['flow-task', 'flow-audit', 'flow-align', 'flow-commit', 'flow-update-skills'].includes(
-					w.name
-				)
+				[
+					'flow-task',
+					'flow-audit',
+					'flow-align',
+					'flow-preferences',
+					'flow-commit',
+					'flow-update-skills'
+				].includes(w.name)
 			)
 				continue;
 			expect(w.body, w.name).toContain('Progress first');
@@ -227,6 +233,17 @@ describe('workflow text', () => {
 		expect(body).toContain('Do not call work_start and do not call step_done');
 		expect(body).not.toContain('Call work_start for the item the user names before any edit');
 		expect(SERVER_INSTRUCTIONS).toContain('flow-align');
+	});
+
+	it('serves flow-preferences with its block template and never tells it to claim an item (AFB-20261129-0014)', () => {
+		const body = workflowByName('flow-preferences')!.body;
+		expect(body).toContain('<!-- afb:flow-preferences 3.0.0 ');
+		expect(body).toContain('<!-- /afb:flow-preferences -->');
+		expect(body).toContain('Do not call work_start and do not call step_done');
+		expect(body).not.toContain('Call work_start for the item the user names before any edit');
+		expect(SERVER_INSTRUCTIONS).toContain('flow-preferences');
+		// The template left flow-align, which now serves only its rules pair
+		expect(workflowByName('flow-align')!.body).not.toContain('<!-- afb:flow-align prefs');
 	});
 
 	it('has the audit report finished work that was never recorded', () => {
