@@ -57,9 +57,9 @@ The run ends only when all of this is true:
 
 1. every step is recorded with `step_done` as it was finished; `lessons` is written before the last step; `resume-here` is true;
 2. the gates ran once at the end of the whole plan as the repo rulebook names them, and `gate-results` is written;
-3. the code review (`/flow-critic code`) ran with the number of critics `/flow` step 8 sizes, and its confirmed findings are fixed, each as a step;
-4. `/flow-audit` ran;
-5. when the plan changed anything a person sees, `/flow` step 10 is done in its order: `/flow-screens`, the screens critique on those pictures, the fixes, `/flow-screens` again for what a fix changed, the scratch pictures deleted; the final message carries the `Screens:` line and the `Reviews:` line;
+3. the code review (`/flow-critic code`) ran with the number of critics `/flow` step 8 sizes, and its confirmed findings are fixed, each as a step (a person whose `auto-reviews` key leaves out `code` skipped it: the final message says `Reviews: code skipped (auto-reviews)`); every other review the key lists (`plan` after the go, `mockup` after a published mockup) also ran and was recorded;
+4. `/flow-audit` ran; the test run of `/flow` step 10a ran, or, with the person's `end-of-plan-tests: off`, every case that did not run is an open owed line;
+5. when the plan changed anything a person sees, `/flow` step 10 is done in its order: `/flow-screens`, the screens critique on those pictures (only when `auto-reviews` lists `screens`), the fixes, `/flow-screens` again for what a fix changed, the scratch pictures deleted; the final message carries the `Screens:` line and the `Reviews:` line;
 6. when the user's rule files say `report-at-end: on`, `/flow-report` ran in its caller-run way after the screens and the final message carries its `Report:` line (`report-at-end: ask` is read as off here: autopilot shows no card, and says so in one line);
 7. `work_stop` was called, and nothing is committed or pushed.
 

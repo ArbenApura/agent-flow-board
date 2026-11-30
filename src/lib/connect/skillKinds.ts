@@ -70,7 +70,7 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		kind: 'Check',
 		icon: 'scan-search',
 		summary:
-			'Sends independent reviewers over a plan, the code, a mockup or every screen; works out which one you meant and asks once when it cannot tell.'
+			'Sends independent reviewers over a plan, the code, a mockup, every screen or an idea with no plan yet; works out which one you meant and asks once when it cannot tell.'
 	},
 	'flow-decide': {
 		kind: 'Plan',
@@ -118,7 +118,7 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		kind: 'Setup',
 		icon: 'sliders-horizontal',
 		summary:
-			'Shows your flow preferences, asks you each one and writes your answers into the repo rulebook, with a backup first.'
+			'Shows your flow preferences, asks you each one, repairs a broken preferences block and writes your answers into the repo rulebook, with a backup first.'
 	}
 };
 

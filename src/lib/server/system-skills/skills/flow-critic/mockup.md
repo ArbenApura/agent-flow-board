@@ -1,6 +1,6 @@
 # Flow Critic: mockup mode
 
-> The mockup review of `/flow-critic`, read after `SKILL.md` chose it, and only on the user's word. **Shared rules first.** Before you dispatch anything, read `critic-rules.md` in this folder (in a tool with no skills: `workflow_get` name `flow-critic` file `critic-rules`): the session and project key, the repo rulebook, how a review starts and ends, the shared rules in its section 2 (subagent count, convergence, dispatch), the verify, triage and resolve rules in its section 5 and the red flags in its section 6. Sections 1, 2, 5 and 6 named below refer to that file; any other section number refers to this file.
+> The mockup review of `/flow-critic`, read after `SKILL.md` chose it, and only on the user's word or the person's standing `auto-reviews` request. **Shared rules first.** Before you dispatch anything, read `critic-rules.md` in this folder (in a tool with no skills: `workflow_get` name `flow-critic` file `critic-rules`): the session and project key, the repo rulebook, how a review starts and ends, the shared rules in its section 2 (subagent count, convergence, dispatch), the verify, triage and resolve rules in its section 5 and the red flags in its section 6. Sections 1, 2, 5 and 6 named below refer to that file; any other section number refers to this file.
 
 Files of this review (all in the `flow-critic` folder):
 

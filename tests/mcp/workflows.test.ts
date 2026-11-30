@@ -60,6 +60,7 @@ describe('workflow text', () => {
 			'code-template',
 			'critic-brief',
 			'critic-rules',
+			'idea',
 			'mockup',
 			'mockup-lenses',
 			'plan',
@@ -83,7 +84,7 @@ describe('workflow text', () => {
 		expect(() => workflowFile('flow-critic', 'design')).toThrow();
 		expect(() => workflowFile('flow', 'code')).toThrow();
 		// The flow-critic files and the flow detail files (design, mockup-read, reference, screens)
-		expect([...WORKFLOW_FILE_NAMES].length).toBe(14);
+		expect([...WORKFLOW_FILE_NAMES].length).toBe(15);
 	});
 
 	it('serves the new skills as workflows, and the install instruction points at flow-update-skills (AFB-20261123-1205)', () => {
@@ -175,7 +176,8 @@ describe('workflow text', () => {
 			'code-lenses',
 			'checklists',
 			'mockup-lenses',
-			'critic-brief'
+			'critic-brief',
+			'idea'
 		])
 			expect(body, f).toContain(f);
 		expect(body).toContain('workflow_get name flow-critic and file');
@@ -237,7 +239,7 @@ describe('workflow text', () => {
 
 	it('serves flow-preferences with its block template and never tells it to claim an item (AFB-20261129-0014)', () => {
 		const body = workflowByName('flow-preferences')!.body;
-		expect(body).toContain('<!-- afb:flow-preferences 3.1.0 ');
+		expect(body).toContain('<!-- afb:flow-preferences 4.0.0 ');
 		expect(body).toContain('<!-- /afb:flow-preferences -->');
 		expect(body).toContain('Do not call work_start and do not call step_done');
 		expect(body).not.toContain('Call work_start for the item the user names before any edit');

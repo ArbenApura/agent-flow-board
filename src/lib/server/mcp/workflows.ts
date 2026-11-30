@@ -64,7 +64,7 @@ const UPDATE_SKILLS_RULES = `## Rules for updating the skills
 
 // The prompt is only this text: the supporting files are not attached, so the model has to fetch them before it reviews anything.
 // Only the files of the chosen review are read, so a run never loads the other three (about 190 KB).
-const criticNote = `\n\n> **First action, before you dispatch any subagent: read the shared rules and the files of the chosen review, and no others.** The shared rules of every critic review (the subagent count, the convergence rules, verify and triage, and the red flags) are in the file critic-rules. The files of this workflow are NOT attached to this text, and a workflow_get call without file returns this text again. If workflow_get is a deferred tool, load its schema first (your connection's tool prefix applies). Read each file with workflow_get name flow-critic and file set to its name without .md (read critic-rules first, then the review: plan with plan-template and plan-lenses; code with code-template, code-lenses and checklists; mockup with mockup-lenses; screens with critic-brief).
+const criticNote = `\n\n> **First action, before you dispatch any subagent: read the shared rules and the files of the chosen review, and no others.** The shared rules of every critic review (the subagent count, the convergence rules, verify and triage, and the red flags) are in the file critic-rules. The files of this workflow are NOT attached to this text, and a workflow_get call without file returns this text again. If workflow_get is a deferred tool, load its schema first (your connection's tool prefix applies). Read each file with workflow_get name flow-critic and file set to its name without .md (read critic-rules first, then the review: plan with plan-template and plan-lenses; code with code-template, code-lenses and checklists; mockup with mockup-lenses; screens with critic-brief; idea with no other file).
 > - Every reply is served in parts of 12000 characters. When a reply has a next value, call again with offset set to it, and read to the end. A file you read only in part gives you a partial lens list.
 > - Do not dispatch any subagent until critic-rules and the files of the chosen review are read in full.`;
 
@@ -76,6 +76,7 @@ export const WORKFLOW_FILE_NAMES = [
 	'critic-brief',
 	'critic-rules',
 	'design',
+	'idea',
 	'mockup',
 	'mockup-lenses',
 	'mockup-read',
@@ -87,7 +88,7 @@ export const WORKFLOW_FILE_NAMES = [
 
 export type WorkflowFileName = (typeof WORKFLOW_FILE_NAMES)[number];
 
-/** The supporting files each workflow has next to its SKILL.md, read with workflow_get and file (AFB-20261116-1457). flow-critic holds the shared critic-rules once, one file per review (plan, code, mockup, screens) and their templates, lenses and brief; only the chosen review is read. */
+/** The supporting files each workflow has next to its SKILL.md, read with workflow_get and file (AFB-20261116-1457). flow-critic holds the shared critic-rules once, one file per review (plan, code, mockup, screens, idea) and their templates, lenses and brief; only the chosen review is read. */
 export const WORKFLOW_FILES: Record<string, readonly string[]> = {
 	'flow-critic': [
 		'checklists',
@@ -96,6 +97,7 @@ export const WORKFLOW_FILES: Record<string, readonly string[]> = {
 		'code-template',
 		'critic-brief',
 		'critic-rules',
+		'idea',
 		'mockup',
 		'mockup-lenses',
 		'plan',
@@ -131,9 +133,9 @@ export const WORKFLOWS: Workflow[] = [
 	},
 	{
 		name: 'flow-critic',
-		title: 'Review a plan, code, mockup or screens',
+		title: 'Review a plan, code, mockup, screens or idea',
 		summary:
-			'One entry for the four reviews: works out whether you meant plan, code, mockup or screens, and shows one pick card when it cannot tell.',
+			'One entry for the five reviews: works out whether you meant plan, code, mockup, screens or idea, and shows one pick card when it cannot tell.',
 		body: `${NOTE}${criticNote}\n\n${skillBody('flow-critic').trim()}\n\n${RULES}`
 	},
 	{
@@ -226,7 +228,7 @@ ${ALIGN_RULES}`
 		name: 'flow-preferences',
 		title: 'Ask and write the flow preferences',
 		summary:
-			'Show the flow preferences, ask them with the question tool and write the answers into one marked block of the repo rulebook, with a backup first.',
+			'Show the flow preferences, check and repair the marked block, ask what is missing or not allowed with the question tool and write the answers into the repo rulebook, with a backup first.',
 		body: `${NOTE}
 
 ${skillBody('flow-preferences').trim()}

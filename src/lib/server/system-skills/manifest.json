@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.42.0",
-		"releasedAt": "2026-11-29"
+		"version": "1.44.0",
+		"releasedAt": "2026-11-30"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.27.1",
+			"version": "1.28.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -242,6 +242,10 @@
 				{
 					"version": "1.27.1",
 					"hash": "d4dcd2abc18fc6775df4754b9da8d0b1f1aa08cab287df203a59f087aa81d696"
+				},
+				{
+					"version": "1.28.0",
+					"hash": "270c470e2057697cb10051ea2c30e62f7a854f6e76529a9f6d5cc197e284d5cb"
 				}
 			]
 		},
@@ -432,7 +436,7 @@
 			]
 		},
 		"flow-mockup": {
-			"version": "1.12.0",
+			"version": "1.12.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -537,6 +541,10 @@
 				{
 					"version": "1.12.0",
 					"hash": "bf51eb4417fa8b5c8f31f86f8b79fa17476d1805dcea5dcff3cd9a5fa4db8fd5"
+				},
+				{
+					"version": "1.12.1",
+					"hash": "a9998c7bb427347fc4c837a6cba491ade8d0d22420212fd8599d64e84ee9dd4b"
 				}
 			]
 		},
@@ -578,7 +586,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.11.0",
+			"version": "1.11.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -643,6 +651,10 @@
 				{
 					"version": "1.11.0",
 					"hash": "d54d5edb274ebc48a484071008f959161c57245607e3d40ae0ba6ab5d778c311"
+				},
+				{
+					"version": "1.11.1",
+					"hash": "7cb060fe4d6aa63d0dcd017e2e891b4c7ae41ba2cd90de63b5208edb0c16a7b6"
 				}
 			]
 		},
@@ -702,7 +714,7 @@
 			]
 		},
 		"flow-qa": {
-			"version": "2.1.0",
+			"version": "2.1.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -727,6 +739,10 @@
 				{
 					"version": "2.1.0",
 					"hash": "22964da70170d3e6bd14df56a92dfbacbf68ce8e0ce7c25460ff8faed9713555"
+				},
+				{
+					"version": "2.1.1",
+					"hash": "dc6544ede2e697bb3eeb37046621af0fae6827b9ae61c889a52d1624ac072952"
 				}
 			]
 		},
@@ -764,7 +780,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.1.0",
+			"version": "1.1.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -785,11 +801,15 @@
 				{
 					"version": "1.1.0",
 					"hash": "e7515e31bf184ed3008ce5a65fff49250253921d2c732004ef53c5e9fe4f1224"
+				},
+				{
+					"version": "1.1.1",
+					"hash": "f9bc6eb8a60b80b2cb4f9cd92588751546905c8a841769e3d97ddea198798ce6"
 				}
 			]
 		},
 		"flow-critic": {
-			"version": "2.3.0",
+			"version": "2.5.0",
 			"history": [
 				{
 					"version": "2.0.0",
@@ -810,6 +830,14 @@
 				{
 					"version": "2.3.0",
 					"hash": "5438c3264149e138eef59f23d989541a7c2d912b229174299f7baa02008d25b9"
+				},
+				{
+					"version": "2.4.0",
+					"hash": "3cb4ffa46eb57b57be93ad890948b2c323168e46ad80229a7d8c2ce84e7016f1"
+				},
+				{
+					"version": "2.5.0",
+					"hash": "ffef35da422d6289b74150ca8e737693b3c08763f7645f767777254d42e7148a"
 				}
 			]
 		},
@@ -827,7 +855,7 @@
 			]
 		},
 		"flow-preferences": {
-			"version": "1.1.0",
+			"version": "1.2.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -836,11 +864,65 @@
 				{
 					"version": "1.1.0",
 					"hash": "5651a90043958b32bbdb1bc1aca9104be51737eb3a8ff069b97cb0af0c671d60"
+				},
+				{
+					"version": "1.2.0",
+					"hash": "65be95558977d49ec1157637bf99339685135c181e4f681245233b21f3b417a7"
 				}
 			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.44.0",
+			"date": "2026-11-30",
+			"notes": [
+				"flow 1.28.0: two preference keys, auto-reviews (a comma list of plan, code, mockup, screens, or none; default code, screens) which replaces end-of-plan-screens-critic, and end-of-plan-tests (on or off; default on). A review the person lists is their standing request: the plan review runs right after the go, the mockup review after a published mockup, the code review and the screens critique as before; off for tests writes open owed lines and leaves the gates alone (AFB-20261130-0354).",
+				"flow-preferences 1.2.0: block 4.0.0, a first setup question (Lean, Standard, Thorough, Custom; a question shortcut, never stored) and a check and repair on every run: markers, headings, notes and key lines are repaired in format, a duplicate key, a missing closing marker and a stray line are never guessed, and only keys that are missing or values that are not allowed are asked. New way /flow-preferences check; a clean block is left byte for byte. The old end-of-plan-screens-critic line is kept as superseded and mapped to auto-reviews.",
+				"flow-critic 2.5.0, flow-autopilot 1.1.1, flow-align 1.11.1, flow-qa 2.1.1, flow-mockup 1.12.1: the sentences that said a review runs only on the user's word, never starts from /flow, or always runs now allow what a person lists in auto-reviews and end-of-plan-tests; the called /flow-align run also repairs the block format and asks values that are not allowed."
+			],
+			"skills": {
+				"flow": "1.28.0",
+				"flow-audit": "1.4.0",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.1",
+				"flow-qa": "2.1.1",
+				"flow-report": "1.1.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.11.1",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.5.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.1.1",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.2.0"
+			}
+		},
+		{
+			"version": "1.43.0",
+			"date": "2026-11-30",
+			"notes": [
+				"flow-critic 2.4.0: a fifth review, idea (/flow-critic idea): critics attack an unplanned idea or brainstorm from the user's words, a Note N-<n> or pasted text, with no item and no project key. It ends with a verdict (build, reshape or drop) and open questions, hands on to /flow-interview or /flow without starting either, writes no plan and records nothing (Review mark: none (no plan)). It is reached by the argument or the user's words and is never on the pick card, which keeps its four options (AFB-20261130-0342)."
+			],
+			"skills": {
+				"flow": "1.27.1",
+				"flow-audit": "1.4.0",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.0",
+				"flow-qa": "2.1.0",
+				"flow-report": "1.1.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.11.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.4.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.1.0",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.1.0"
+			}
+		},
 		{
 			"version": "1.42.0",
 			"date": "2026-11-29",

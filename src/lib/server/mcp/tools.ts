@@ -904,7 +904,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'workflow_get',
-		'Read a flow workflow by its name (flow, flow-critic, flow-align, flow-preferences and the other flow skills of the name list). Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, lenses. Offset: next.',
+		'Read a flow workflow by its name (flow, flow-critic, flow-align, flow-preferences and the other flow skills of the name list). Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, idea, lenses. Offset: next.',
 		{
 			name: z.enum([
 				'flow',
@@ -932,7 +932,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			if (a.file && !(WORKFLOW_FILES[a.name] ?? []).includes(a.file))
 				throw new OpError(
 					'INVALID',
-					'Only flow-critic (critic-rules, plan, code, mockup, screens and their lens, template and brief files) and flow (design, mockup-read, reference and screens) have supporting files.'
+					'Only flow-critic (critic-rules, plan, code, mockup, screens, idea and their lens, template and brief files) and flow (design, mockup-read, reference and screens) have supporting files.'
 				);
 			const full = a.file ? workflowFile(a.name, a.file) : w.body;
 			const off = a.offset ?? 0;

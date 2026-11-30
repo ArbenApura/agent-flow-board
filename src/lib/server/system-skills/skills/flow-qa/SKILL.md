@@ -18,7 +18,7 @@ Cases, runs, results and their proof live on Agent Flow Board and are written th
 
 | Called as | You do |
 |---|---|
-| `/flow` step 10a (end of a plan) | The plan's own test run, sized to the plan (Sizing) |
+| `/flow` step 10a (end of a plan) | The plan's own test run, sized to the plan (Sizing); with the person's `end-of-plan-tests: off` it is not called at all and `/flow` writes the owed lines |
 | `/flow-qa <item reference>` | That plan's cases: the ones it adopted, run again |
 | `/flow-qa retest failed` | Every case whose latest result is Fail or Blocked |
 | `/flow-qa retest <keys>` | The cases named (TC-AUTH-01 TC-QUEUE-03) |

@@ -769,6 +769,7 @@ describe('the modules and the new skills keep their own rules', () => {
 				'code.md',
 				'critic-brief.md',
 				'critic-rules.md',
+				'idea.md',
 				'mockup-lenses.md',
 				'mockup.md',
 				'plan-lenses.md',
@@ -780,7 +781,7 @@ describe('the modules and the new skills keep their own rules', () => {
 		// A run reads critic-rules and one review, so the entry stays small and names every review file
 		const entry = skill('flow-critic');
 		expect(entry.length).toBeLessThan(6500);
-		for (const f of ['plan.md', 'code.md', 'mockup.md', 'screens.md'])
+		for (const f of ['plan.md', 'code.md', 'mockup.md', 'screens.md', 'idea.md'])
 			expect(entry, f).toContain(`\`${f}\``);
 		expect(entry).toContain('and nothing else');
 		for (const gone of [
@@ -798,13 +799,23 @@ describe('the modules and the new skills keep their own rules', () => {
 
 	it('each review file reads critic-rules.md first and keeps its own pinned rules', () => {
 		const file = (path: string) => sources['flow-critic'].find((f) => f.path === path)!.text;
-		for (const mode of ['plan', 'code', 'mockup', 'screens']) {
+		for (const mode of ['plan', 'code', 'mockup', 'screens', 'idea']) {
 			const text = file(`${mode}.md`);
 			expect(text, mode).toContain('Shared rules first.');
 			expect(text, mode).toContain('`critic-rules.md`');
 			expect(text, mode).not.toMatch(/^---\nname:/);
-			expect(text, mode).not.toMatch(/\/flow-critic-(plan|code|mockup|screens)/);
+			expect(text, mode).not.toMatch(/\/flow-critic-(plan|code|mockup|screens|idea)/);
 		}
+		// AFB-20261130-0342: an idea review has no plan, so nothing is recorded, nothing is written and no question ends it
+		const idea = file('idea.md');
+		expect(idea).toContain('Review mark: none (no plan)');
+		expect(idea).toContain('never calls `review_done`');
+		expect(idea).toContain('No `work_start`, no claim, no board write of any kind');
+		expect(idea).toContain('start neither');
+		expect(file('critic-rules.md')).toContain('An idea review is never recorded');
+		expect(file('critic-rules.md')).toContain(
+			'Write a plan, an item, a note or a comment from an idea review'
+		);
 		// The review files name each other by file: a 'SKILL.md section N' would point at the small entry, which holds none of their sections
 		for (const f of sources['flow-critic'].filter((x) => x.path !== 'SKILL.md'))
 			expect(f.text, f.path).not.toMatch(/`SKILL\.md` (?:section|Step) \d+/);
@@ -812,20 +823,22 @@ describe('the modules and the new skills keep their own rules', () => {
 
 	it('flow-critic routes by an argument first, picks mockup and screens only from the words, and shows one card', () => {
 		const text = skill('flow-critic');
-		for (const arg of ['plan', 'code', 'mockup', 'screens'])
+		for (const arg of ['plan', 'code', 'mockup', 'screens', 'idea'])
 			expect(text, arg).toContain(`\`/flow-critic ${arg}\``);
 		expect(text).toContain('An exact argument beats the table');
 		expect(text).toContain(
-			"Mockup and screens are chosen only from the user's words, never from the item or the working tree"
+			"Mockup, screens and idea are chosen only from the user's words, never from the item or the working tree"
 		);
 		expect(text).toContain('Header "Which review?"');
+		// The question tool allows two to four options and the card already has four, so an idea review is never on it
+		expect(text).toContain('an idea review is never on it');
 		expect(text).toContain('It writes no review rules of its own');
 		// Every module is reachable from the signal table, each by its own words
 		const table = text.slice(
 			text.indexOf('| You typed or said'),
 			text.indexOf('Say the pick in one line')
 		);
-		for (const review of ['plan', 'code', 'mockup', 'screens', 'pick card'])
+		for (const review of ['plan', 'code', 'mockup', 'screens', 'idea', 'pick card'])
 			expect(table, review).toMatch(new RegExp(`\\| ${review}`));
 	});
 
@@ -839,14 +852,16 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are eleven named keys in flow, in the flow-preferences template, and below the safety list', () => {
+	it('the preferences are twelve named keys in flow, in the flow-preferences template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
-			'end-of-plan-screens-critic',
+			// Which reviews a plan starts on its own, and the end-of-plan test run (AFB-20261130-0354)
+			'auto-reviews',
 			'pick-cards',
 			'mockup-default',
 			'qa-default',
+			'end-of-plan-tests',
 			// Which browser every flow skill drives (AFB-20261128-1126)
 			'browser',
 			// The report at the end of a plan and its look (AFB-20261129-0041)
@@ -867,13 +882,56 @@ describe('the modules and the new skills keep their own rules', () => {
 			expect(flow, k).toContain(`| \`${k}\` |`);
 			expect(template, k).toMatch(new RegExp(`^${k}: `, 'm'));
 		}
-		// Exactly the six keys are key lines; a group heading and a note are never read as a key
+		// Exactly the twelve keys are key lines; a group heading and a note are never read as a key
 		const keyLines = template.split('\n').filter((l) => /^[a-z-]+: /.test(l));
 		expect(keyLines.map((l) => l.split(':')[0]).sort()).toEqual([...keys].sort());
 		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
 			expect(line).not.toMatch(/^[a-z-]+: /);
 		// The block is versioned, the default browser is the AFB Browser and the default mockup is high fidelity, with ask as a choice
-		expect(template).toContain('<!-- afb:flow-preferences 3.1.0 ');
+		expect(template).toContain('<!-- afb:flow-preferences 4.0.0 ');
+		// The two keys of 4.0.0 default to today's behaviour, and the old screens critique key is gone from the block's keys
+		expect(template).toMatch(/^auto-reviews: code, screens$/m);
+		expect(template).toMatch(/^end-of-plan-tests: on$/m);
+		expect(template).not.toMatch(/^end-of-plan-screens-critic: /m);
+		expect(file).toContain('superseded by auto-reviews and no longer read');
+		// The reviews a person lists run as their standing request, in every skill that used to say "never" or "always"
+		expect(flow).toContain(
+			'`/flow` itself never begins a plan critic unless `auto-reviews` lists `plan`'
+		);
+		expect(flow).toContain('`Reviews: code skipped (auto-reviews)`');
+		expect(flow).toContain('`- [ ] test: <key> (end-of-plan-tests off)`');
+		expect(flow).toContain(
+			"any review the user's `auto-reviews` key lists (their standing request)"
+		);
+		expect(skill('flow-autopilot')).toContain('`Reviews: code skipped (auto-reviews)`');
+		expect(sources['flow-critic'].find((f) => f.path === 'critic-rules.md')!.text).toContain(
+			"starts a plan review itself only when the person's `auto-reviews` key lists `plan`"
+		);
+		// The check and repair of the block: its order, the cases it never guesses and the clean block
+		const prefs = skill('flow-preferences');
+		expect(prefs).toContain('## 4a. Check and repair (every run starts here)');
+		expect(prefs).toContain('The order of a run is fixed: **upgrade**');
+		expect(prefs).toContain('keeps both lines and the person is asked which stands');
+		expect(prefs).toContain('A clean block is left byte for byte.');
+		expect(prefs).toContain('no preset name is ever stored');
+		expect(prefs).toContain(
+			'**Values not allowed** are asked only for a key whose values are a closed set'
+		);
+		expect(prefs).toContain('**Missing keys** (a key of the table with no line');
+		expect(prefs).toContain(
+			'A missing closing marker or two marker pairs get no structural repair'
+		);
+		// The called way, the test run and the critic entry follow the same keys
+		expect(sources['flow-align'].find((f) => f.path === 'SKILL.md')!.text).toContain(
+			'and the values that are not allowed'
+		);
+		expect(sources['flow-qa'].find((f) => f.path === 'SKILL.md')!.text).toContain(
+			"with the person's `end-of-plan-tests: off` it is not called at all"
+		);
+		expect(sources['flow-critic'].find((f) => f.path === 'SKILL.md')!.text).toContain(
+			"or when the person's `auto-reviews` key lists them"
+		);
+		expect(prefs).toContain('| `/flow-preferences check` |');
 		// Every report key defaults to today's behaviour, and the report is still only on the person's request
 		for (const line of [
 			'report-at-end: off',

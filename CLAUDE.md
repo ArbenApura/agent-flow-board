@@ -150,7 +150,7 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 
 <!-- /afb:flow-align rules -->
 
-<!-- afb:flow-preferences 3.1.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
+<!-- afb:flow-preferences 4.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 
 ## Flow preferences (Agent Flow Board)
 
@@ -165,12 +165,13 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 
 critics: auto
 
-> **Is there a screens critique at the end of a plan?** (the screens of a plan that changes a screen are always captured and shown on its Screens tab: that is not a preference)
+> **Which reviews does a plan start on its own?** (the screens of a plan that changes a screen are always captured and shown on its Screens tab: that is not a preference)
 >
-> - `on` (default): critics judge the captured screens, then the fixes are retaken
-> - `off`: the screens are captured and pushed with no critique
+> - `code, screens` (default): the code review at the end of every item, and the screens critique at the end of a plan that changed a screen
+> - a comma list of `plan` (right after your go), `code`, `mockup` (after a mockup of the plan is published) and `screens`
+> - `none`: no review starts unless you ask for it
 
-end-of-plan-screens-critic: on
+auto-reviews: code, screens
 
 > **Do `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card when your words do not settle the choice?**
 >
@@ -199,6 +200,13 @@ mockup-default: high
 > - `all`: the whole suite
 
 qa-default: auto
+
+> **Does a plan end with its test run?**
+>
+> - `on` (default): the cases of the plan run at the end, after the audit
+> - `off`: no case runs; each becomes an open owed line and the gates are unaffected. A plan with a case that is not a UI case and did not run stays in review for you to close at the board
+
+end-of-plan-tests: on
 
 ### Browser
 
@@ -248,5 +256,9 @@ report-colour: org
 > - `letter`: US Letter
 
 report-paper: a4
+
+### Other
+
+> end-of-plan-screens-critic: on, superseded by auto-reviews and no longer read
 
 <!-- /afb:flow-preferences -->
