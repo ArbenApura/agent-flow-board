@@ -1,7 +1,7 @@
 {
 	"bundle": {
-		"version": "1.44.0",
-		"releasedAt": "2026-11-30"
+		"version": "1.45.0",
+		"releasedAt": "2026-12-01"
 	},
 	"skills": {
 		"flow": {
@@ -842,7 +842,7 @@
 			]
 		},
 		"flow-report": {
-			"version": "1.1.0",
+			"version": "1.2.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -851,6 +851,10 @@
 				{
 					"version": "1.1.0",
 					"hash": "aca6b2bdfd90da1c4c9007de3995b05b291121a2ca33b8135b8676589a71513a"
+				},
+				{
+					"version": "1.2.0",
+					"hash": "deaf63a15d92015a19438fac089eba1c4969d374b07adbffd150d7202ba44af9"
 				}
 			]
 		},
@@ -873,6 +877,30 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.45.0",
+			"date": "2026-12-01",
+			"notes": [
+				"flow-report 1.2.0: a report is an ordered list of sections (a changelog or a checklist starter from report init --template), with status tables, table widths and tableStyle.firstColumn, raised limits, refusals that name their JSON path and rule, allowTerms, sharp page PNGs and layout warnings with page numbers, report attach for a PDF made elsewhere, and the project's report theme, which every report prints in (AFB-20261201-0048)."
+			],
+			"skills": {
+				"flow": "1.28.0",
+				"flow-audit": "1.4.0",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.1",
+				"flow-qa": "2.1.1",
+				"flow-report": "1.2.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.11.1",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.5.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.1.1",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.2.0"
+			}
+		},
 		{
 			"version": "1.44.0",
 			"date": "2026-11-30",
