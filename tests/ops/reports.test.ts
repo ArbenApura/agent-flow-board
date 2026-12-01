@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memoryStorage } from '../../src/lib/server/adapters/storage';
 import { createItem, updateItem } from '../../src/lib/server/ops/items';
 import {
+	attachReport,
 	draftReport,
 	getReport,
+	pdfPageCount,
 	readReportFile,
 	readReportPicture,
 	removeReport,
@@ -90,17 +92,19 @@ describe('reports', () => {
 		const p = await plan('Draft plan');
 		const draft = await draftReport(as('member'), p.ref);
 		expect(draft.spec.title).toBe('Draft plan');
-		expect(draft.sections.map((s) => s.title)).toEqual([
-			'Summary',
-			'What changed',
-			'How it looks',
-			'How it was checked',
-			'Good to know'
-		]);
-		expect(draft.spec.sections.looks).toEqual([
+		expect(draft.template).toBe('changelog');
+		expect(draft.sections.map((s) => s.title)).toEqual(['Summary', 'What changed', 'How it looks']);
+		expect(Array.isArray(draft.spec.sections) && draft.spec.sections[2].blocks).toEqual([
 			{ type: 'figure', screen: 'item-report-tab', caption: 'The Report tab', marks: [] }
 		]);
-		expect(draft.spec.summary).toBe('');
+		// The starter builds as it is (AFB-20261201-0048): its placeholder words pass every check
+		const html = await reportHtmlFor(as('member'), { item: p.ref, spec: draft.spec });
+		expect(html.ok).toBe(true);
+		const checklist = await draftReport(as('member'), p.ref, 'checklist');
+		expect(checklist.sections.map((s) => s.key)).toEqual(['summary', 'checklist', 'looks']);
+		expect((await reportHtmlFor(as('member'), { item: p.ref, spec: checklist.spec })).ok).toBe(
+			true
+		);
 		expect(draft.screens).toEqual([
 			{ screen: 'item-report-tab', id: p.screenId, width: 1440, mime: 'image/png' }
 		]);
@@ -151,7 +155,58 @@ describe('reports', () => {
 		expect(refused.ok).toBe(false);
 		if (refused.ok) return;
 		expect(refused.refusals).toHaveLength(2);
-		expect(refused.refusals[0]).toContain('Summary, block 1');
+		expect(refused.refusals[0]).toContain('sections[0].blocks[0] (section summary)');
+		expect(refused.refusals[0]).toContain('[plan-reference]');
+	});
+
+	it('attaches a PDF made elsewhere, keeps a report unless told to replace it, and draws no pages of it (AFB-20261201-0048)', async () => {
+		const p = await plan('Attach plan');
+		const outside = new Uint8Array(
+			Buffer.from('%PDF-1.4\n1 0 obj << /Type /Pages /Kids [] /Count 3 >> endobj\n%%EOF')
+		);
+		expect(pdfPageCount(outside)).toBe(3);
+		// A hostile body of many pages nodes and no count is read in linear time (code critic, HIGH 1)
+		const hostile = new Uint8Array(Buffer.from('%PDF-1.4\n' + '/Type/Pages'.repeat(200_000)));
+		const started = performance.now();
+		expect(pdfPageCount(hostile)).toBe(0);
+		expect(performance.now() - started).toBeLessThan(2000);
+		await expect(attachReport(as('viewer'), { item: p.ref }, outside)).rejects.toMatchObject({
+			code: 'FORBIDDEN'
+		});
+		await expect(
+			attachReport(as('member'), { item: p.ref }, new Uint8Array(Buffer.from('<html>')))
+		).rejects.toMatchObject({ code: 'INVALID' });
+		const made = await attachReport(
+			as('member'),
+			{ item: p.ref, caption: 'Go-live checklist' },
+			outside
+		);
+		expect(made.report).toMatchObject({
+			source: 'external',
+			pages: 3,
+			pageImages: [],
+			title: 'Go-live checklist'
+		});
+		expect(made.replaced).toBeNull();
+		// A second PDF does not replace the first unless the caller says so
+		await expect(attachReport(as('member'), { item: p.ref }, outside)).rejects.toMatchObject({
+			code: 'CONFLICT'
+		});
+		const again = await attachReport(
+			as('member', 'attach-again'),
+			{ item: p.ref, replace: true },
+			outside
+		);
+		expect(again.replaced).toBe('external');
+		// A build over it says it replaced an attached PDF
+		const built = await saveReport(as('member'), {
+			item: p.ref,
+			spec: spec(),
+			pdf: pdf(9),
+			pages: [page(9)]
+		});
+		expect(built.replaced).toBe('external');
+		expect(built.report.source).toBe('built');
 	});
 
 	it('refuses a figure of a screen the plan does not have, and one that asks for markers', async () => {
@@ -173,7 +228,7 @@ describe('reports', () => {
 			})
 		).rejects.toMatchObject({ code: 'INVALID' });
 		const withMarkers = spec();
-		(withMarkers.sections.looks[0] as { marks: unknown }).marks = 'screens';
+		(withMarkers.sections.looks[0] as unknown as { marks: unknown }).marks = 'screens';
 		await expect(
 			reportHtmlFor(as('member'), { item: p.ref, spec: withMarkers })
 		).rejects.toMatchObject({ code: 'INVALID' });

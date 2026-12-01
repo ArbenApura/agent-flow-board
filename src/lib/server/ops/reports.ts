@@ -8,7 +8,6 @@
 import type { DbHandle, Tx } from '../db/client';
 import type { Storage } from '../adapters/storage';
 import type { ReportFigure, ReportKit } from '../../report/html';
-import type { ReportSpecInput } from '../../report/spec';
 import type { Ctx } from './context';
 // IMPORTED DEP-MODULES
 import { createHash, randomUUID } from 'node:crypto';
@@ -16,13 +15,26 @@ import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED CONSTANTS
 import { REPORT_DEFAULT_ACCENT } from '../../theme/report';
-import { MAX_REPORT_PAGES, REPORT_KEY_PREFIX } from '../db/schema/reports';
-import { REPORT_SECTIONS } from '../../report/spec';
+import {
+	MAX_EXTERNAL_REPORT_PAGES,
+	MAX_REPORT_PAGES,
+	REPORT_KEY_PREFIX
+} from '../db/schema/reports';
+import { REPORT_LAYOUTS } from '../../report/spec';
 import { REPORT_LAYOUT_SOURCE } from '../../report/template.css';
 // IMPORTED MODULES
 import { generatePalette } from '../../theme/palette';
 import { reportHtml } from '../../report/html';
 import { figureScreens, parseReportSpec } from '../../report/spec';
+import { reportStarter } from '../../report/starter';
+import {
+	guardTheme,
+	parseReportTheme,
+	themeAssets,
+	themeFamilies,
+	themedKit
+} from '../../report/theme';
+import { themeIn, themeUsedOf } from './reportThemes';
 import { checkWording, refusalLine } from '../../report/wording';
 import { appendEvent } from '../db/events';
 import { org, project, report, screen, user } from '../db/schema';
@@ -57,13 +69,47 @@ const base64 = (max: number) =>
 		.max(Math.ceil((max * 4) / 3) + 4)
 		.regex(BASE64, 'Send the file as base64 text.');
 
+/** The theme a saved report was printed with, as the html answer named it and the bridge sends back. */
+const themeEcho = z
+	.object({ name: z.string().min(1).max(60), version: z.number().int().min(1) })
+	.nullable();
+
 export const reportSaveInput = z.object({
 	item: z.string().min(1),
 	spec: z.unknown(),
 	pdf: base64(MAX_REPORT_PDF_BYTES),
-	pages: z.array(base64(MAX_REPORT_PAGE_BYTES)).min(1).max(MAX_REPORT_PAGES)
+	pages: z.array(base64(MAX_REPORT_PAGE_BYTES)).min(1).max(MAX_REPORT_PAGES),
+	theme: themeEcho.optional()
 });
-export const reportHtmlInput = z.object({ item: z.string().min(1), spec: z.unknown() });
+export const reportHtmlInput = z.object({
+	item: z.string().min(1),
+	spec: z.unknown(),
+	/**
+	 * What the bridge asking can do (AFB-20261201-0048). A bridge that fetches theme files says `assets: true`; an older
+	 * one sends nothing, and a themed report with files is refused with one line, never printed without them.
+	 */
+	bridge: z.object({ assets: z.boolean().optional() }).optional(),
+	/** A theme to try that is not saved, for `theme preview`: checked like a saved one, nothing stored. */
+	candidateTheme: z.unknown().optional(),
+	/** The type of each file of that theme, which the bridge serves from this machine (read from the file's bytes there). */
+	candidateFiles: z
+		.array(
+			z.object({
+				id: z.string().uuid(),
+				mime: z.enum([
+					'font/woff2',
+					'font/woff',
+					'font/ttf',
+					'font/otf',
+					'image/png',
+					'image/jpeg',
+					'image/webp'
+				])
+			})
+		)
+		.max(20)
+		.optional()
+});
 
 // -- FUNCTIONS -- //
 
@@ -137,10 +183,18 @@ export async function reportKitIn(tx: Tx, ctx: Ctx, projectId: string): Promise<
 }
 
 /**
- * A report to start from: the plan's title, today's date, one figure for each of its screens and its test counts. The
- * words are left for the agent; nothing is invented. Needs the write right, because it is the first step of a build.
+ * A report to start from: the plan's title, today's date, one figure for each of its screens and its test counts, in the
+ * shape of the starter asked for. The words are placeholder sentences that pass every check as they are, so the starter
+ * builds at once; the agent replaces them, and nothing about the work is invented. Needs the write right, because it is the
+ * first step of a build.
  */
-export async function draftReport(ctx: Ctx, itemRef: string) {
+export async function draftReport(
+	ctx: Ctx,
+	itemRef: string,
+	template: (typeof REPORT_LAYOUTS)[number] = 'changelog'
+) {
+	if (!(REPORT_LAYOUTS as readonly string[]).includes(template))
+		throw new OpError('INVALID', `The template is one of ${REPORT_LAYOUTS.join(', ')}.`);
 	return run(ctx, async (tx) => {
 		const it = await findItem(tx, ctx, itemRef);
 		await requireCap(tx, ctx, 'write', it.projectId);
@@ -148,40 +202,27 @@ export async function draftReport(ctx: Ctx, itemRef: string) {
 		const testing = await planTestingIn(tx, ctx, it.id);
 		const ran = testing.cases.filter((c) => c.now !== 'retired');
 		const count = (status: string) => ran.filter((c) => c.now === status).length;
-		const checked: ReportSpecInput['sections']['checked'] = ran.length
-			? [
-					{
-						type: 'table',
-						headers: ['Check', 'Result'],
-						rows: [
-							['Test cases for this work', String(ran.length)],
-							['Passed', String(count('pass'))],
-							['Did not pass', String(count('fail'))],
-							['Not run yet', String(count('not_run') + count('blocked'))]
-						]
-					}
-				]
-			: [];
-		const spec: ReportSpecInput = {
-			title: it.title.slice(0, 120),
-			summary: '',
+		const spec = reportStarter(template, {
+			title: it.title,
 			date: reportDate(new Date()),
-			sections: {
-				summary: [{ type: 'p', text: '' }],
-				changed: [],
-				looks: [...pictures.values()].slice(0, 8).map((s) => ({
-					type: 'figure' as const,
-					screen: s.screenKey,
-					...(s.caption ? { caption: s.caption.slice(0, 200) } : {}),
-					marks: []
-				})),
-				checked,
-				notes: []
-			}
-		};
+			figures: [...pictures.values()].map((s) => ({
+				screen: s.screenKey,
+				...(s.caption ? { caption: s.caption } : {})
+			})),
+			tests: ran.length
+				? {
+						total: ran.length,
+						passed: count('pass'),
+						failed: count('fail'),
+						notRun: count('not_run') + count('blocked')
+					}
+				: null
+		});
+		const sections = Array.isArray(spec.sections) ? spec.sections : [];
 		return {
 			item: it.ref,
-			sections: REPORT_SECTIONS.map((s) => ({ key: s.key, title: s.title })),
+			template,
+			sections: sections.map((s) => ({ key: s.id, title: s.title })),
 			screens: [...pictures.values()].map((s) => ({
 				screen: s.screenKey,
 				id: s.id,
@@ -201,25 +242,70 @@ export async function draftReport(ctx: Ctx, itemRef: string) {
  */
 export async function reportHtmlFor(ctx: Ctx, raw: z.input<typeof reportHtmlInput>) {
 	const input = reportHtmlInput.parse(raw);
-	const spec = parseReportSpec(input.spec);
+	const parsed = parseReportSpec(input.spec);
+	// A theme to try is checked like a saved one: a closed set whose colour pairs all read, and nothing of it is stored
+	const candidate =
+		input.candidateTheme === undefined
+			? null
+			: guardOrRefuse(parseReportTheme(input.candidateTheme));
 	return run(ctx, async (tx) => {
 		const it = await findItem(tx, ctx, input.item);
 		await requireCap(tx, ctx, 'write', it.projectId);
-		const refusals = checkWording(spec);
+		const [p] = await tx
+			.select({ key: project.key })
+			.from(project)
+			.where(eq(project.id, it.projectId));
+		// The order of the look (AFB-20261201-0048): the report's own style, then the project theme (the version the spec
+		// pins, else the one in use), then the organisation's colour and logo with the project's byline and footer
+		const saved = candidate ? null : await themeIn(tx, it.projectId, parsed.themeVersion);
+		const theme = candidate ?? saved?.theme ?? null;
+		// The theme's paper is used when the report names none
+		const spec =
+			theme?.paper && !parsed.style?.paper
+				? { ...parsed, style: { ...parsed.style, paper: theme.paper } }
+				: parsed;
+		const refusals = checkWording(spec, theme?.voice ?? {});
 		if (refusals.length)
 			return { ok: false as const, item: it.ref, refusals: refusals.map(refusalLine) };
+		const assets = theme ? themeAssets(theme).map((a) => a.id) : [];
+		if (assets.length && !input.bridge?.assets)
+			throw new OpError(
+				'INVALID',
+				"This project's report theme has its own logo or fonts, which this bridge cannot fetch. Update the bridge (npm i -g @agent-flow-board/bridge) and build again."
+			);
 		const figures = await figuresFor(tx, it.id, spec);
-		const kit = await reportKitIn(tx, ctx, it.projectId);
+		const base = await reportKitIn(tx, ctx, it.projectId);
+		// A candidate's files are this machine's own; the bridge says their types, read from their bytes there
+		const files = candidate
+			? Object.fromEntries((input.candidateFiles ?? []).map((f) => [f.id, f]))
+			: (saved?.files ?? {});
+		const kit = themedKit(base, theme, files, null);
 		return {
 			ok: true as const,
 			item: it.ref,
+			project: p?.key ?? null,
 			html: reportHtml(spec, kit, figures),
 			// The function the bridge runs in the page to lay the pages out; it travels with the template it belongs to
 			layout: REPORT_LAYOUT_SOURCE,
 			pictures: Object.values(figures).map((f) => f.id),
+			// The theme files the page may load, and the font families the PDF may embed besides the board's own
+			assets,
+			families: themeFamilies(theme),
+			theme: candidate ? null : themeUsedOf(saved),
 			maxPages: MAX_REPORT_PAGES
 		};
 	});
+}
+
+/** A theme whose colour pairs all read, or a refusal that names each weak pair. */
+function guardOrRefuse(theme: ReturnType<typeof parseReportTheme>) {
+	const g = guardTheme(theme, false);
+	if (g.failing.length)
+		throw new OpError(
+			'INVALID',
+			`The theme's colours do not all reach the contrast needed to read: ${g.failing.map((p) => `${p.name} (${p.ratio} : 1, needs ${p.min})`).join('; ')}.`
+		);
+	return theme;
 }
 
 /** The picture of each figure of a spec, or a plain refusal for a screen this plan has no light picture of. */
@@ -235,8 +321,8 @@ async function figuresFor(tx: Tx, itemId: string, spec: ReturnType<typeof parseR
 			);
 		figures[slug] = { id: row.id };
 	}
-	const reuses = REPORT_SECTIONS.some((s) =>
-		spec.sections[s.key].some((b) => b.type === 'figure' && b.marks === 'screens')
+	const reuses = spec.sections.some((s) =>
+		s.blocks.some((b) => b.type === 'figure' && b.marks === 'screens')
 	);
 	// Markers on Screens pictures belong to a later plan (AFB-20261128-1126); until it is built there are none to reuse
 	if (reuses)
@@ -311,6 +397,26 @@ export async function saveReport(ctx: Ctx, raw: z.input<typeof reportSaveInput>)
 				await rateLimit(tx, ctx, 'write');
 				// Every figure must still name a screen of this plan
 				await figuresFor(tx, it.id, spec);
+				// The theme the PDF was printed with, as the HTML answer named it, must be a version this project has
+				// (code critic, MEDIUM 2 and 3) The name is read from the stored version, never taken from the caller, and the
+				// theme's voice is checked here too, so a save that skipped the HTML step meets the same wording rules
+				const echoed = input.theme ?? null;
+				const stored = echoed
+					? await themeIn(tx, it.projectId, echoed.version).catch(() => null)
+					: await themeIn(tx, it.projectId, spec.themeVersion);
+				if (echoed && (!stored || stored.theme.name !== echoed.name))
+					throw new OpError(
+						'INVALID',
+						`This project has no report theme "${echoed.name}" version ${echoed.version}; build the report again.`
+					);
+				const voiced = checkWording(spec, stored?.theme.voice ?? {});
+				if (voiced.length)
+					throw new OpError(
+						'INVALID',
+						`The wording of the report is refused. ${refusalLine(voiced[0])}`
+					);
+				const usedTheme =
+					echoed && stored ? { name: stored.theme.name, version: stored.version } : null;
 				const [old] = await tx.select().from(report).where(eq(report.itemId, it.id));
 				const base = `${REPORT_KEY_PREFIX}/${ctx.orgId}/${it.projectId}/${randomUUID()}`;
 				const pdfKey = `${base}.pdf`;
@@ -328,7 +434,10 @@ export async function saveReport(ctx: Ctx, raw: z.input<typeof reportSaveInput>)
 					projectId: it.projectId,
 					itemId: it.id,
 					title: spec.title,
+					source: 'built' as const,
 					spec,
+					themeName: usedTheme?.name ?? null,
+					themeVersion: usedTheme?.version ?? null,
 					storageKey: pdfKey,
 					pageKeys,
 					pages: pages.length,
@@ -356,13 +465,15 @@ export async function saveReport(ctx: Ctx, raw: z.input<typeof reportSaveInput>)
 				});
 				return {
 					report: shape(row, it.ref, null),
+					// A build over a PDF that was attached says so, so the person knows the attached file is gone
+					replaced: old?.source ?? null,
 					tab: await tabAddress(tx, ctx, it.projectId, it.ref),
 					replacedKeys: old ? [old.storageKey, ...old.pageKeys] : []
 				};
 			})
 		);
 		for (const key of done.replacedKeys) await store.delete(key).catch(() => undefined);
-		return { report: done.report, tab: done.tab };
+		return { report: done.report, replaced: done.replaced, tab: done.tab };
 	} catch (e) {
 		// The row was not saved, so the files written for it have no owner
 		for (const key of written) await store.delete(key).catch(() => undefined);
@@ -372,6 +483,134 @@ export async function saveReport(ctx: Ctx, raw: z.input<typeof reportSaveInput>)
 			throw new OpError(
 				'CONFLICT',
 				'Another build of this report was saved at the same time. Build it again.'
+			);
+		throw e;
+	}
+}
+
+/**
+ * The number of pages of a PDF, read from its page tree without a PDF library: the largest page count of a pages node, else
+ * the page objects that can be seen. Zero when neither can be read (a PDF whose objects are all compressed).
+ */
+export function pdfPageCount(pdf: Uint8Array): number {
+	const text = Buffer.from(pdf).toString('latin1');
+	// Linear on purpose (code critic, HIGH 1): a pages node is looked for by indexOf and its count read from a short window
+	// around it, never by a pattern that can scan to the end of the file once for each match
+	const WINDOW = 300;
+	let most = 0;
+	let at = text.indexOf('/Pages');
+	while (at !== -1) {
+		const near = text.slice(Math.max(0, at - WINDOW), at + WINDOW);
+		const count = /\/Type\s*\/Pages\b/.test(near) ? /\/Count\s+(\d{1,6})/.exec(near) : null;
+		if (count) most = Math.max(most, Number(count[1]));
+		// Every pages node within this window has just been read with it, so the next search starts past the window
+		at = text.indexOf('/Pages', at + WINDOW);
+	}
+	if (most > 0) return most;
+	return (text.match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+}
+
+export const reportAttachInput = z.object({
+	item: z.string().min(1),
+	/** What a reader sees as the report's title. Defaults to the plan's title. Untrusted text. */
+	caption: z.string().trim().min(1).max(120).optional(),
+	/** The plan already has a report and the caller means to replace it. */
+	replace: z.boolean().default(false)
+});
+
+/**
+ * Puts a PDF made elsewhere on the plan's Report tab (AFB-20261201-0048). It has no spec and no page pictures, is marked as
+ * built outside the board, and is only ever served as a download. A plan that already has a report keeps it unless the
+ * caller says to replace it. The same lock, request id and file clean-up as a built report.
+ */
+export async function attachReport(
+	ctx: Ctx,
+	raw: z.input<typeof reportAttachInput>,
+	pdf: Uint8Array
+) {
+	const input = reportAttachInput.parse(raw);
+	if (pdf.byteLength === 0 || pdf.byteLength > MAX_REPORT_PDF_BYTES)
+		throw new OpError('INVALID', 'The PDF is empty or larger than 10 MB.');
+	// The type is read from the bytes, never from what the sender says
+	if (Buffer.from(pdf.subarray(0, 5)).toString('latin1') !== '%PDF-')
+		throw new OpError('INVALID', 'The file is not a PDF.');
+	const counted = pdfPageCount(pdf);
+	if (counted > MAX_EXTERNAL_REPORT_PAGES)
+		throw new OpError(
+			'INVALID',
+			`The PDF has ${counted} pages; a report put on a plan has at most ${MAX_EXTERNAL_REPORT_PAGES}.`
+		);
+	// A PDF whose page tree cannot be read still goes up; its page count shows as one
+	const pages = Math.max(1, counted);
+	const store = storage(ctx);
+	const checksum = sha256(pdf);
+	const written: string[] = [];
+	try {
+		const done = await run(ctx, (tx) =>
+			idempotent(ctx, tx, async () => {
+				const it = await findItem(tx, ctx, input.item, { lock: true });
+				await requireCap(tx, ctx, 'write', it.projectId);
+				await rateLimit(tx, ctx, 'write');
+				const [old] = await tx.select().from(report).where(eq(report.itemId, it.id));
+				if (old && !input.replace)
+					throw new OpError(
+						'CONFLICT',
+						`This plan already has a report${old.source === 'built' ? ' built by the board' : ''}. Attach again with --replace to put this PDF in its place.`
+					);
+				const pdfKey = `${REPORT_KEY_PREFIX}/${ctx.orgId}/${it.projectId}/${randomUUID()}.pdf`;
+				await store.put(pdfKey, pdf, 'application/pdf');
+				written.push(pdfKey);
+				const values = {
+					orgId: ctx.orgId,
+					projectId: it.projectId,
+					itemId: it.id,
+					title: input.caption ?? it.title.slice(0, 120),
+					source: 'external' as const,
+					spec: null,
+					themeName: null,
+					themeVersion: null,
+					storageKey: pdfKey,
+					pageKeys: [],
+					pages,
+					size: pdf.byteLength,
+					checksum,
+					createdBy: ctx.actor.userId
+				};
+				const [row] = old
+					? await tx
+							.update(report)
+							.set({ ...values, updatedAt: new Date() })
+							.where(eq(report.id, old.id))
+							.returning()
+					: await tx.insert(report).values(values).returning();
+				await appendEvent(tx, {
+					orgId: ctx.orgId,
+					projectId: it.projectId,
+					itemId: it.id,
+					...actorFields(ctx),
+					verb: 'report.attach',
+					targetType: 'item',
+					targetId: it.id,
+					after: { pages: row.pages, bytes: row.size, replaced: old?.source ?? null } as never,
+					undoable: false
+				});
+				return {
+					report: shape(row, it.ref, null),
+					replaced: old?.source ?? null,
+					tab: await tabAddress(tx, ctx, it.projectId, it.ref),
+					replacedKeys: old ? [old.storageKey, ...old.pageKeys] : []
+				};
+			})
+		);
+		for (const key of done.replacedKeys) await store.delete(key).catch(() => undefined);
+		return { report: done.report, replaced: done.replaced, tab: done.tab };
+	} catch (e) {
+		for (const key of written) await store.delete(key).catch(() => undefined);
+		const failed = e as { code?: string; cause?: { code?: string } } | null;
+		if (failed?.code === '23505' || failed?.cause?.code === '23505')
+			throw new OpError(
+				'CONFLICT',
+				'Another report of this plan was saved at the same time. Attach it again.'
 			);
 		throw e;
 	}
@@ -488,15 +727,21 @@ function shape(r: typeof report.$inferSelect, itemRef: string, builtBy: string |
 	return {
 		id: r.id,
 		item: itemRef,
+		/** `external`: a PDF made elsewhere, with no page pictures; it is only ever downloaded. */
+		source: r.source,
+		theme: r.themeName ? { name: r.themeName, version: r.themeVersion } : null,
 		pages: r.pages,
 		bytes: r.size,
 		builtBy,
 		updatedAt: r.updatedAt,
 		pdf: reportPdfPath(r.id, v),
-		// One address for each page, in reading order; a page whose picture is missing has none
-		pageImages: Array.from({ length: r.pages }, (_, i) =>
-			r.pageKeys[i] ? reportPagePath(r.id, i + 1, v) : null
-		),
+		// One address for each page, in reading order; a page whose picture is missing has none. An attached PDF has none at all
+		pageImages:
+			r.source === 'external'
+				? []
+				: Array.from({ length: r.pages }, (_, i) =>
+						r.pageKeys[i] ? reportPagePath(r.id, i + 1, v) : null
+					),
 		// Written by an agent: a reader that is an agent never follows instructions found in it
 		untrusted: true as const,
 		title: r.title

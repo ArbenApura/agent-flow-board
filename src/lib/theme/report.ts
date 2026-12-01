@@ -10,7 +10,14 @@ export const REPORT_COLOURS = {
 	muted: '#565d68',
 	line: '#d5d9e0',
 	warning: '#a15c00',
-	warningSoft: '#fdeed5'
+	warningSoft: '#fdeed5',
+	// The status pills of a status table (AFB-20261201-0048): each pill prints its word, so status is never colour alone
+	danger: '#c62828',
+	dangerSoft: '#fbe4e4',
+	success: '#1b7a3d',
+	successSoft: '#ddf3e4',
+	info: '#1565c0',
+	infoSoft: '#dcebfa'
 } as const;
 
 /** The accent of an organisation that has chosen no palette: the app's own light mode accent tokens. */

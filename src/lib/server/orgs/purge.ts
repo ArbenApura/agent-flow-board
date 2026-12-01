@@ -20,6 +20,7 @@ import {
 	org,
 	orgDeletionLog,
 	project,
+	projectAsset,
 	projectDeletionLog,
 	report,
 	screen,
@@ -122,6 +123,11 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		.select({ key: report.storageKey, pages: report.pageKeys })
 		.from(report)
 		.where(only(report.projectId));
+	// The logo and font files of a project's report theme (AFB-20261201-0048)
+	const themeFiles = await tx
+		.select({ key: projectAsset.storageKey })
+		.from(projectAsset)
+		.where(only(projectAsset.projectId));
 	// The proof pictures of test results (AFB-20261127-0438): rows only in the backup too, and a gone proof has no file left
 	const proofFiles = await tx
 		.select({ key: testProof.storageKey })
@@ -141,6 +147,7 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		...pictures.map((f) => f.key),
 		...screenFiles.map((f) => f.key),
 		...reportFiles.flatMap((f) => [f.key, ...f.pages]),
+		...themeFiles.map((f) => f.key),
 		...proofFiles.map((f) => f.key).filter((k): k is string => !!k)
 	];
 }

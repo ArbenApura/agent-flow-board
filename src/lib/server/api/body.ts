@@ -6,12 +6,18 @@ import { MAX_MOCKUP_BYTES, MAX_SCREENSHOT_BYTES } from '../ops/mockups';
 import { MAX_SCREEN_BYTES } from '../ops/screens';
 import { MAX_REPORT_PAGES } from '../db/schema/reports';
 import { MAX_REPORT_PAGE_BYTES, MAX_REPORT_PDF_BYTES } from '../ops/reports';
+import { MAX_PROJECT_ASSET_BYTES } from '../ops/reportThemes';
 import { MAX_BODY_BYTES } from './dispatch';
 
 // -- CONSTANTS -- //
 
-/** A report spec is at most 60,000 characters of JSON; escaping and the envelope make it a little larger. */
-const REPORT_JSON_BYTES = 256 * 1024;
+/**
+ * A report spec is at most 200,000 characters of JSON (AFB-20261201-0048); a letter outside ASCII takes up to three bytes,
+ * and the envelope and a theme to preview add a little, so a valid spec always fits and its refusal names its path.
+ */
+const REPORT_JSON_BYTES = 1024 * 1024;
+/** A report theme is at most 16 KB of JSON; the envelope adds a little. */
+const THEME_JSON_BYTES = 64 * 1024;
 /** A JSON body of a mockup call (notes, a pin, settings) is text, never a file. */
 const MOCKUP_JSON_BYTES = 1024 * 1024;
 /** The body of a live editing call: base64 of a few updates of 256 KB. */
@@ -46,6 +52,15 @@ export function bodyLimit(method: string, path: string): number {
 			REPORT_JSON_BYTES +
 			SLACK
 		);
+	// A PDF made elsewhere goes up as the raw body; the cap is the PDF limit, read while it streams in (AFB-20261201-0048)
+	if (/^\/orgs\/[^/]+\/report\/attach\/?$/.test(path) && method === 'PUT')
+		return MAX_REPORT_PDF_BYTES + SLACK;
+	// A logo or a font file of a project's report theme goes up as the raw body (AFB-20261201-0048)
+	if (/^\/orgs\/[^/]+\/projects\/[^/]+\/report-assets\/?$/.test(path) && method === 'POST')
+		return MAX_PROJECT_ASSET_BYTES + SLACK;
+	// A report theme is a small closed set of JSON
+	if (/^\/orgs\/[^/]+\/projects\/[^/]+\/report-theme(\/restore|\/preview)?\/?$/.test(path))
+		return THEME_JSON_BYTES;
 	// The spec alone, when its HTML is asked for
 	if (/^\/orgs\/[^/]+\/report\/html\/?$/.test(path) && method === 'POST') return REPORT_JSON_BYTES;
 	// A bundle is JSON that holds the parts as strings, so escaping makes it a little bigger than the page it makes

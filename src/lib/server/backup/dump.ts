@@ -218,6 +218,7 @@ export async function exportOrgTo<T>(
 				 union all select "storage_key", "mime", "size", "checksum", null from "mockup_kit_asset" where "org_id" = $1
 				 union all select "storage_key", 'text/plain', "size", "checksum", null from "mockup_part" where "org_id" = $1
 				 union all select "storage_key", "mime", "size", "checksum", null from "note_file" where "org_id" = $1
+				 union all select "storage_key", "mime", "size", "sha256", null from "project_asset" where "org_id" = $1
 				 order by 1`,
 				[orgId]
 			);

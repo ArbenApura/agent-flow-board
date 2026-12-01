@@ -36,9 +36,11 @@
 				? `${Math.round(report.bytes / 1024)} KB`
 				: `${(report.bytes / 1_048_576).toFixed(1)} MB`
 	);
+	// A PDF made elsewhere and attached (AFB-20261201-0048) is only ever downloaded: no pages are drawn from it here
+	const external = $derived(report.source === 'external');
 	const facts = $derived(
 		[
-			`Built ${ago(report.updatedAt)}${report.builtBy ? ` by ${report.builtBy}` : ''}`,
+			`${external ? 'Attached' : 'Built'} ${ago(report.updatedAt)}${report.builtBy ? ` by ${report.builtBy}` : ''}`,
 			`${report.pages} ${report.pages === 1 ? 'page' : 'pages'}`,
 			size
 		].join(' · ')
@@ -122,8 +124,13 @@
 		<Notice tone="danger">{removeError}</Notice>
 	{/if}
 
-	<!-- THE PAGES. THE VIEWER DRAWS THE PDF ITSELF (ZOOM, PAN, PAGES, FIND, FULL SCREEN) AND SHOWS THE PAGE PICTURES THE BRIDGE MADE WHILE IT LOADS OR WHEN IT CANNOT READ THE FILE (AFB-20261129-0009) -->
-	{#if report.pages > 0 || report.pageImages.length > 0}
+	<!-- A PDF MADE ELSEWHERE: THE ONE MUTED NOTE UNDER THE CARD, AND NO PAGES -->
+	{#if external}
+		<p class="text-sm text-muted" data-testid="report-external">
+			Built outside the board. Download it to read it.
+		</p>
+	{:else if report.pages > 0 || report.pageImages.length > 0}
+		<!-- THE PAGES. THE VIEWER DRAWS THE PDF ITSELF (ZOOM, PAN, PAGES, FIND, FULL SCREEN) AND SHOWS THE PAGE PICTURES THE BRIDGE MADE WHILE IT LOADS OR WHEN IT CANNOT READ THE FILE (AFB-20261129-0009) -->
 		<ReportViewer pdf={report.pdf} pageImages={report.pageImages} pages={report.pages} />
 	{/if}
 </div>

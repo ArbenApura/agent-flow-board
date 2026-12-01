@@ -61,8 +61,36 @@ describe('the wording checks of a report', () => {
 				}
 			})
 		);
-		expect(first.where).toBe('What changed, block 1');
-		expect(refusalLine(first)).toContain('"step 2.1"');
+		expect(first.where).toBe('sections[1].blocks[0] (section changed)');
+		expect(refusalLine(first)).toContain('"step 2.1" [step-key]');
+	});
+
+	it('lets a term the report allows through the code name and file name rules only (AFB-20261201-0048)', () => {
+		const allowed = (text: string, allowTerms: string[]) =>
+			checkWording(parseReportSpec({ ...specWith(text), allowTerms })).map((r) => r.rule);
+		expect(rulesOf('The field created_at shows the day.')).toEqual(['code-name']);
+		expect(allowed('The field created_at shows the day.', ['created_at'])).toEqual([]);
+		expect(allowed('Open the export.csv file.', ['export.csv'])).toEqual([]);
+		// A plan reference, a local address and the long dash are never allowed by a term
+		expect(allowed('See AFB-20261128-1144.', ['AFB-20261128-1144'])).toEqual(['plan-reference']);
+		expect(allowed('Open localhost now.', ['localhost'])).toEqual(['local-address']);
+		const [line] = checkWording(parseReportSpec(specWith('The field created_at shows it.'))).map(
+			refusalLine
+		);
+		expect(line).toContain('[code-name]');
+		expect(line).toContain('allowTerms');
+	});
+
+	it("applies the voice of a project's theme: its forbidden words and no second person", () => {
+		const spec = parseReportSpec(specWith('Your team can now see the draft of each report.'));
+		expect(checkWording(spec).map((r) => r.rule)).toEqual([]);
+		expect(
+			checkWording(spec, { forbidSecondPerson: true, forbiddenWords: ['draft'] }).map((r) => r.rule)
+		).toEqual(['second-person', 'forbidden-word']);
+		// A whole word only: "drafted" is not "draft"
+		expect(
+			checkWording(parseReportSpec(specWith('It was drafted.')), { forbiddenWords: ['draft'] })
+		).toEqual([]);
 	});
 
 	it('checks the headings and labels too, and runs the English word check only for English (AFB-20261129-0041)', () => {
@@ -78,11 +106,15 @@ describe('the wording checks of a report', () => {
 		};
 		const sq = parseReportSpec({
 			...specWith('Hapi step 2 u bë.'),
+			sections: {
+				summary: [{ type: 'p', text: 'Hapi step 2 u bë.' }],
+				notes: [{ type: 'p', text: 'Mirë.' }]
+			},
 			style: { language: 'sq', ...words }
 		});
 		const refusals = checkWording(sq);
 		expect(refusals.map((r) => r.rule)).toEqual(['plan-reference']);
-		expect(refusals[0].where).toBe('Heading of Good to know');
+		expect(refusals[0].where).toBe('sections[1].title (section notes)');
 		// en-GB is English, so the step key is refused there
 		const gb = parseReportSpec({
 			...specWith('This was step 2 of the work.'),

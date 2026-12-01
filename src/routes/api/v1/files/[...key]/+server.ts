@@ -5,7 +5,7 @@ import { error } from '@sveltejs/kit';
 // IMPORTED ENVS
 import { BETTER_AUTH_SECRET } from '$app/env/private';
 // IMPORTED CONSTANTS
-import { REPORT_KEY_PREFIX } from '#lib/server/db/schema/reports.js';
+import { PROJECT_ASSET_KEY_PREFIX, REPORT_KEY_PREFIX } from '#lib/server/db/schema/reports.js';
 import { SCREEN_KEY_PREFIX } from '#lib/server/db/schema/screens.js';
 import { TEST_PROOF_KEY_PREFIX } from '#lib/server/db/schema/testing.js';
 // IMPORTED MODULES
@@ -26,7 +26,9 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		isMockupKey(params.key) ||
 		prefix === SCREEN_KEY_PREFIX ||
 		prefix === TEST_PROOF_KEY_PREFIX ||
-		prefix === REPORT_KEY_PREFIX
+		prefix === REPORT_KEY_PREFIX ||
+		// The logo and font files of a project's report theme too (AFB-20261201-0048)
+		prefix === PROJECT_ASSET_KEY_PREFIX
 	)
 		error(404, 'Not found');
 	const exp = Number(url.searchParams.get('exp'));

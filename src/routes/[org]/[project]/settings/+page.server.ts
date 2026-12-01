@@ -5,6 +5,7 @@ import { OpError } from '#lib/server/ops/context.js';
 import { refsFor } from '#lib/server/ops/board.js';
 import { getProject } from '#lib/server/ops/projects.js';
 import { listEvents, listTrash } from '#lib/server/ops/history.js';
+import { getReportTheme, listThemeVersions } from '#lib/server/ops/reportThemes.js';
 import { childContext, pageError } from '#lib/server/web/ctx.js';
 
 // -- TYPES -- //
@@ -32,6 +33,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 			activity: null,
 			activityFailed: false,
 			trash: null,
+			reportTheme: null,
+			themeVersions: [],
 			sessionId
 		};
 	const ctx = await childContext(locals, org.id);
@@ -66,6 +69,13 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 			activityFailed = true;
 		}
 	}
+	// The report theme and its versions are read only while its tab is open (AFB-20261201-0048)
+	let reportTheme: Awaited<ReturnType<typeof getReportTheme>> | null = null;
+	let themeVersions: Awaited<ReturnType<typeof listThemeVersions>>['versions'] = [];
+	if (tab === 'report-theme') {
+		reportTheme = await getReportTheme(ctx, params.project);
+		themeVersions = (await listThemeVersions(ctx, params.project)).versions;
+	}
 	if (tab === 'trash') {
 		try {
 			trash = { list: await listTrash(ctx, params.project), denied: null };
@@ -92,6 +102,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, url, depend
 		activity,
 		activityFailed,
 		trash,
+		reportTheme,
+		themeVersions,
 		sessionId
 	};
 };
