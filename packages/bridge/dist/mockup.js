@@ -26,12 +26,30 @@ const PULL_PART_CHARS = 200_000;
 /** A kit's summary travels in the address, so it is kept short here. */
 const MAX_KIT_SUMMARY = 4000;
 // -- FUNCTIONS -- //
-/** The message of a failed call: the server's own words when it sent them. */
+/** At most this many problems of one answer are printed, so a long list stays readable. */
+const MAX_DETAIL_LINES = 10;
+/**
+ * The message of a failed call: the server's own words when it sent them, with every problem it listed (each names where it
+ * is, such as a JSON path of a report spec), up to ten. A route the board does not have means the board is older than this
+ * bridge, which is said plainly (AFB-20261201-0048).
+ */
 export async function failure(res) {
     try {
         const j = (await res.json());
-        if (j.error?.message)
-            return `${j.error.message} (${res.status})`;
+        if (res.status === 404 && j.error?.message === 'No such endpoint.')
+            return 'This board does not have that command yet: it is older than this bridge. Ask for the board to be updated, or use an older bridge. (404)';
+        if (j.error?.message) {
+            const lines = (Array.isArray(j.error.details) ? j.error.details : [])
+                .map((d) => (typeof d?.message === 'string' ? d.message : ''))
+                .filter((m) => m && m !== j.error?.message);
+            if (!lines.length)
+                return `${j.error.message} (${res.status})`;
+            const shown = lines.slice(0, MAX_DETAIL_LINES - 1).map((l) => `\n- ${l}`);
+            const more = lines.length > MAX_DETAIL_LINES - 1
+                ? `\n- and ${lines.length - (MAX_DETAIL_LINES - 1)} more`
+                : '';
+            return `${j.error.message} (${res.status})${shown.join('')}${more}`;
+        }
     }
     catch {
         /* Not JSON */

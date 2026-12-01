@@ -15,16 +15,23 @@ import { acquireBrowser } from './inspect/browserpool.js';
 const A4 = { width: 794, height: 1123 };
 /** How sharp a page picture is: 1.5 gives 1191 pixels across, enough to read on a wide screen. */
 const SCALE = 1.5;
+/** The sharp page pictures kept on this machine are at least this many pixels across, on every paper (AFB-20261201-0048). */
+const SHARP_WIDTH = 1240;
 const STEP_TIMEOUT_MS = 60_000;
 /** One page picture may be this large on the board. */
 const MAX_PAGE_BYTES = 1024 * 1024;
 const OWN_FONTS = /poppins|bricolage|geist/i;
 // -- FUNCTIONS -- //
-/** The font names embedded in a PDF that are not one of the report's own families. */
-export function strayFontsOf(pdf) {
+/**
+ * The font names embedded in a PDF that are not one of the report's own families: the board's three and the theme's
+ * (AFB-20261201-0048). A PDF names a font without its spaces, so "Nunito Sans" embeds as "NunitoSans-Bold".
+ */
+export function strayFontsOf(pdf, families = []) {
     const text = Buffer.from(pdf).toString('latin1');
     const names = (text.match(/\/FontName\s*\/[A-Za-z0-9+_-]+/g) ?? []).map((s) => s.replace(/^\/FontName\s*\//, '').replace(/^[A-Z]{6}\+/, ''));
-    return [...new Set(names)].filter((n) => !OWN_FONTS.test(n));
+    const squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const theirs = families.map(squash).filter(Boolean);
+    return [...new Set(names)].filter((n) => !OWN_FONTS.test(n) && !theirs.some((f) => squash(n).startsWith(f)));
 }
 /** A page size in millimetres from the page's data attributes, as CSS pixels; A4 when the page names none. */
 function viewportOf(size) {
@@ -41,7 +48,16 @@ function viewportOf(size) {
 function readLayout(value) {
     const v = (value ?? {});
     const n = (k) => typeof v[k] === 'number' && Number.isFinite(v[k]) ? v[k] : 0;
+    // The lines are the board's own words; only strings are kept, and only so many, each of a sane length
+    const lines = (k) => Array.isArray(v[k])
+        ? v[k]
+            .filter((s) => typeof s === 'string')
+            .slice(0, 50)
+            .map((s) => s.slice(0, 500))
+        : [];
     return {
+        warnings: lines('warnings'),
+        errors: lines('errors'),
         pages: n('pages'),
         wide: n('wide'),
         overflow: n('overflow'),
@@ -93,6 +109,17 @@ export const renderReport = async (o) => {
                             return route.abort();
                         }
                     }
+                    // The files of the project's report theme (a logo, a font) are read with the person's sign in, like the
+                    // pictures, and handed to the page: the page itself never reaches the board for them (AFB-20261201-0048)
+                    if (target.pathname.startsWith(`${home}assets/`) && o.asset) {
+                        try {
+                            const file = await o.asset(target.pathname.slice(`${home}assets/`.length));
+                            return route.fulfill({ contentType: file.mime, body: Buffer.from(file.bytes) });
+                        }
+                        catch {
+                            return route.abort();
+                        }
+                    }
                     // The board's own font files are public static files: they load from the board itself
                     if (target.pathname.startsWith('/fonts/'))
                         return route.continue();
@@ -106,8 +133,9 @@ export const renderReport = async (o) => {
                     await page.setViewportSize(viewport);
                 // Sent as text, so this file needs nothing of the browser's own types
                 await page.evaluate('document.fonts.ready.then(() => undefined)');
-                // The layout function travels with the HTML from the board; it runs only inside this page
-                const layout = readLayout(await page.evaluate(`(${o.layout})()`));
+                // The layout function travels with the HTML from the board; it runs only inside this page, and a layout that
+                // never ends is stopped, so the command cannot hang (AFB-20261201-0048)
+                const layout = readLayout(await withTimeout(page.evaluate(`(${o.layout})()`), STEP_TIMEOUT_MS, 'Laying the pages out'));
                 const pdf = await page.pdf({
                     format: 'A4',
                     printBackground: true,
@@ -128,12 +156,16 @@ export const renderReport = async (o) => {
                     pages.push(new Uint8Array(shot));
                 }
                 const contactSheet = await sheetOf(ctx, pages);
+                // A sharp picture of each page for this machine only: the same laid-out page taken again at a higher scale, so
+                // it reads at full size; the uploaded pictures above keep their scale and their 1 MB cap
+                const sharp = o.sharp ? await sharpPages(ctx, page, viewport, o.log) : [];
                 return {
                     pdf: new Uint8Array(pdf),
                     pages,
+                    sharp,
                     contactSheet,
                     layout,
-                    strayFonts: strayFontsOf(pdf)
+                    strayFonts: strayFontsOf(pdf, o.families)
                 };
             }
             finally {
@@ -148,6 +180,48 @@ export const renderReport = async (o) => {
         await lease.release();
     }
 };
+/** A promise that is refused with a plain line when it takes longer than `ms`. */
+async function withTimeout(work, ms, what) {
+    let timer;
+    try {
+        return await Promise.race([
+            work,
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms / 1000} seconds, so it was stopped.`)), ms);
+            })
+        ]);
+    }
+    finally {
+        if (timer)
+            clearTimeout(timer);
+    }
+}
+/**
+ * Each laid-out page again as a PNG at least 1,240 pixels across, for reading at full size on this machine. The page is not
+ * laid out again: only the device scale changes, through the browser's own device emulation. Empty when the browser cannot
+ * do that, said in one line.
+ */
+async function sharpPages(ctx, page, viewport, log) {
+    const scale = Math.max(SCALE, SHARP_WIDTH / viewport.width);
+    try {
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+            width: viewport.width,
+            height: viewport.height,
+            deviceScaleFactor: scale,
+            mobile: false
+        });
+        const out = [];
+        for (const box of await page.locator('.page').all())
+            out.push(new Uint8Array(await box.screenshot({ type: 'png' })));
+        await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+        return out;
+    }
+    catch {
+        log('The full-size page pictures could not be made in this browser; the PDF and the contact sheet are there.');
+        return [];
+    }
+}
 /** Every page side by side in one small picture, for the one look a warning asks for. Null when it cannot be made. */
 async function sheetOf(ctx, pages) {
     if (pages.length === 0)

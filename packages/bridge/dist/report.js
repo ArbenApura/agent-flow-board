@@ -4,13 +4,16 @@
 // build, so `report init` and the hooks never load it.
 // IMPORTED DEP-MODULES
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
 // IMPORTED MODULES
 import { call, failure, insideRepo } from './mockup.js';
 // -- CONSTANTS -- //
-/** A report spec is small text; anything larger is not one. */
-const MAX_SPEC_BYTES = 256 * 1024;
+/** A report spec is text of at most 200,000 characters; anything much larger is not one. */
+const MAX_SPEC_BYTES = 1024 * 1024;
+/** A PDF put on the Report tab from this machine: the same cap as a built one (AFB-20261201-0048). */
+const MAX_ATTACH_BYTES = 10 * 1024 * 1024;
 const PICTURE_EXTENSIONS = {
     'image/png': 'png',
     'image/jpeg': 'jpg',
@@ -37,6 +40,14 @@ async function fetchPicture(o, id) {
     const body = (await res.json());
     return { bytes: new Uint8Array(Buffer.from(body.base64, 'base64')), mime: body.mime };
 }
+/** One file of a project's report theme (a logo or a font), read from the board with this sign in. */
+export async function fetchAsset(o, project, id) {
+    const res = await call(o, 'GET', `/orgs/${encodeURIComponent(o.org)}/projects/${encodeURIComponent(project)}/report-assets/${encodeURIComponent(id)}`, undefined, {}, keyOf('report-asset', project, id));
+    if (!res.ok)
+        throw new Error(await failure(res));
+    const body = (await res.json());
+    return { bytes: new Uint8Array(Buffer.from(body.base64, 'base64')), mime: body.mime };
+}
 /**
  * Writes `report.json` (a report to start from) and the plan's screen pictures into a folder outside any repository. The
  * pictures are for looking at, to place the marks of a figure; they are never part of the repo.
@@ -46,8 +57,8 @@ export async function initReport(o) {
     const dir = resolve(o.dir);
     // A draft and its pictures are scratch work: saved inside a repository they would end up committed
     if (insideRepo(dir))
-        throw new Error(`The folder ${dir} is inside a git repository. Give --dir a scratch folder outside any repository.`);
-    const res = await call(o, 'GET', `/orgs/${encodeURIComponent(o.org)}/report/draft?${itemQuery(o)}`, undefined, {}, keyOf('report-draft', o.item, String(Date.now())));
+        throw new Error(`The folder ${dir} is inside a git repository, so the draft, its pictures and the PDF would end up in a commit. Give --dir a new folder outside any repository, for example ${join(tmpdir(), 'afb-report')}.`);
+    const res = await call(o, 'GET', `/orgs/${encodeURIComponent(o.org)}/report/draft?${itemQuery(o, o.template ? { template: o.template } : {})}`, undefined, {}, keyOf('report-draft', o.item, String(Date.now())));
     if (!res.ok)
         throw new Error(await failure(res));
     const draft = (await res.json());
@@ -67,12 +78,13 @@ export async function initReport(o) {
     }
     return { file, pictures, sections: draft.sections.map((s) => s.title) };
 }
-/** What a person should know about the printed pages, as plain lines. */
+/** What a person should know about the printed pages, as plain lines: the board's own layout lines first. */
 export function renderWarnings(r) {
-    const out = [];
+    const out = [...r.layout.warnings];
     if (r.layout.wide > 0)
         out.push(`${r.layout.wide} block(s) are wider than the page, so part of them is cut off.`);
-    if (r.layout.overflow > 0)
+    // A board too old to say its own layout errors still counts the pages that hold more than fits
+    if (r.layout.overflow > 0 && !r.layout.errors.length)
         out.push(`${r.layout.overflow} page(s) hold more than fits; shorten the longest block on them.`);
     if (r.layout.cut > 0)
         out.push(`${r.layout.cut} mark(s) sit below the part of a tall picture that is shown, so they are not seen. Mark something in the upper part, or leave those marks out.`);
@@ -93,7 +105,7 @@ export async function buildReport(o) {
         throw new Error(`There is no file at ${file}.`);
     // The PDF and the contact sheet are written beside the spec, so the spec may not sit inside a repository either
     if (insideRepo(dirname(file)))
-        throw new Error(`The file ${file} is inside a git repository. Keep the report spec in a scratch folder outside any repository.`);
+        throw new Error(`The file ${file} is inside a git repository, and the PDF and page pictures are written beside it. Keep the report spec in a folder outside any repository, for example ${join(tmpdir(), 'afb-report')}.`);
     if (statSync(file).size > MAX_SPEC_BYTES)
         throw new Error('That file is too large to be a report spec.');
     let spec;
@@ -103,32 +115,69 @@ export async function buildReport(o) {
     catch {
         throw new Error(`The file ${file} is not valid JSON.`);
     }
-    const asked = await call(o, 'POST', `/orgs/${encodeURIComponent(o.org)}/report/html?${itemQuery(o)}`, JSON.stringify({ spec }), { 'content-type': 'application/json' }, keyOf('report-html', o.item, JSON.stringify(spec)));
+    if (o.allowTerms?.length && spec && typeof spec === 'object' && !Array.isArray(spec)) {
+        const own = spec.allowTerms;
+        const terms = [...(Array.isArray(own) ? own : []), ...o.allowTerms];
+        spec = { ...spec, allowTerms: [...new Set(terms)] };
+    }
+    const asked = await call(o, 'POST', `/orgs/${encodeURIComponent(o.org)}/report/html?${itemQuery(o)}`, 
+    // This bridge fetches the files of a project's report theme itself (AFB-20261201-0048)
+    JSON.stringify({ spec, bridge: { assets: true } }), { 'content-type': 'application/json' }, keyOf('report-html', o.item, JSON.stringify(spec)));
     if (!asked.ok)
         throw new Error(await failure(asked));
     const answer = (await asked.json());
     if (!answer.ok)
         return { ok: false, refusals: answer.refusals };
-    // Only the pictures the board named for this report are ever asked for
+    // Only the pictures and theme files the board named for this report are ever asked for
     const allowed = new Set(answer.pictures);
+    const themeFiles = new Set(answer.assets ?? []);
+    const failed = new Set();
     const rendered = await o.render({
         server: o.server,
         html: answer.html,
         layout: answer.layout,
         log: o.log,
+        sharp: true,
+        families: answer.families ?? [],
         picture: (id) => {
             if (!allowed.has(id))
                 throw new Error('The report asked for a picture the board did not name.');
             return fetchPicture(o, id);
+        },
+        asset: async (id) => {
+            if (!themeFiles.has(id) || !answer.project)
+                throw new Error('The report asked for a theme file the board did not name.');
+            try {
+                return await fetchAsset(o, answer.project, id);
+            }
+            catch (e) {
+                failed.add(id);
+                throw e;
+            }
         }
     });
     if (rendered.layout.broken > 0)
         throw new Error(`${rendered.layout.broken} picture(s) of the report did not load, so nothing was saved. Run the build again.`);
+    // A themed report missing its logo or a font would print off-brand: it is never saved that way. A font file the page
+    // never asked for (a range of letters the report does not use) is fine; one that was asked for and failed is not
+    const themeFonts = new Set((answer.families ?? []).map((f) => f.toLowerCase()));
+    const fontFailed = rendered.layout.fonts.some((f) => themeFonts.has(f.replace(/['"]/g, '').toLowerCase()));
+    if (failed.size || fontFailed)
+        throw new Error("A file of the project's report theme (its logo or a font) did not load, so nothing was saved. Run the build again.");
+    // Text that would be cut off (a row or a block taller than a page) is never saved as the plan's report (AFB-20261201-0048)
+    if (rendered.layout.errors.length)
+        throw new Error(`The report would print with part of it cut off, so nothing was saved:\n${rendered.layout.errors.map((e) => `- ${e}`).join('\n')}`);
     if (rendered.pages.length === 0 || rendered.pages.length > answer.maxPages)
         throw new Error(`The report came out at ${rendered.pages.length} pages; it may have 1 to ${answer.maxPages}. Shorten it and build again.`);
     const b64 = (bytes) => Buffer.from(bytes).toString('base64');
     const pdfSum = createHash('sha256').update(rendered.pdf).digest('hex');
-    const saved = await call(o, 'PUT', `/orgs/${encodeURIComponent(o.org)}/report?${itemQuery(o)}`, JSON.stringify({ spec, pdf: b64(rendered.pdf), pages: rendered.pages.map(b64) }), { 'content-type': 'application/json' }, keyOf('report', o.item, pdfSum));
+    const saved = await call(o, 'PUT', `/orgs/${encodeURIComponent(o.org)}/report?${itemQuery(o)}`, JSON.stringify({
+        spec,
+        pdf: b64(rendered.pdf),
+        pages: rendered.pages.map(b64),
+        // The theme the HTML was made with, so the report records the look it was printed in
+        ...(answer.theme ? { theme: answer.theme } : {})
+    }), { 'content-type': 'application/json' }, keyOf('report', o.item, pdfSum));
     if (!saved.ok)
         throw new Error(await failure(saved));
     const made = (await saved.json());
@@ -140,13 +189,58 @@ export async function buildReport(o) {
         contactSheet = join(dirname(file), 'contact-sheet.jpg');
         writeFileSync(contactSheet, rendered.contactSheet);
     }
+    // One sharp picture of each page, to read at full size (AFB-20261201-0048)
+    const pagePictures = (rendered.sharp ?? []).map((png, i) => {
+        const to = join(dirname(file), `page-${String(i + 1).padStart(2, '0')}.png`);
+        writeFileSync(to, png);
+        return to;
+    });
+    const warnings = renderWarnings(rendered);
+    if (made.replaced === 'external')
+        warnings.push('This build replaced a PDF that had been attached to the plan from elsewhere.');
     return {
         ok: true,
         pages: made.report.pages,
         bytes: made.report.bytes,
-        warnings: renderWarnings(rendered),
+        warnings,
         pdf,
+        pagePictures,
         contactSheet,
+        tab: made.tab
+    };
+}
+/**
+ * Puts a PDF made elsewhere on the plan's Report tab (AFB-20261201-0048). Only a plain PDF file of at most 10 MB is read,
+ * and it goes up as it is, as the request body; the board checks its bytes again. The request id comes from the file, so a
+ * retry of the same file never stores it twice.
+ */
+export async function attachReport(o) {
+    signedIn(o);
+    const file = resolve(o.file);
+    const st = lstatSync(file, { throwIfNoEntry: false });
+    if (!st)
+        throw new Error(`There is no file at ${file}.`);
+    if (!st.isFile())
+        throw new Error(`${file} is not a plain file.`);
+    if (extname(file).toLowerCase() !== '.pdf')
+        throw new Error('Name a .pdf file to attach.');
+    if (st.size === 0 || st.size > MAX_ATTACH_BYTES)
+        throw new Error(`The PDF is ${st.size === 0 ? 'empty' : 'larger than 10 MB'}; it cannot be attached.`);
+    const pdf = readFileSync(file);
+    if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-')
+        throw new Error(`${file} does not start like a PDF, so it was not sent.`);
+    const sum = createHash('sha256').update(pdf).digest('hex');
+    const res = await call(o, 'PUT', `/orgs/${encodeURIComponent(o.org)}/report/attach?${itemQuery(o, {
+        ...(o.caption ? { caption: o.caption } : {}),
+        ...(o.replace ? { replace: 'true' } : {})
+    })}`, new Uint8Array(pdf), { 'content-type': 'application/pdf' }, keyOf('report-attach', o.item, sum, o.replace ? 'replace' : ''));
+    if (!res.ok)
+        throw new Error(await failure(res));
+    const made = (await res.json());
+    return {
+        pages: made.report.pages,
+        bytes: made.report.bytes,
+        replaced: made.replaced,
         tab: made.tab
     };
 }

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // IMPORTED MODULES
-import { buildReport, initReport, renderWarnings } from './report.js';
+import { attachReport, buildReport, initReport, renderWarnings } from './report.js';
 import { strayFontsOf } from './reportRender.js';
 
 // -- TYPES -- //
@@ -31,7 +31,16 @@ const RENDER: ReportRender = {
 	pdf: new Uint8Array(Buffer.from('%PDF-1.7 sample')),
 	pages: [new Uint8Array([0xff, 0xd8, 0xff, 1]), new Uint8Array([0xff, 0xd8, 0xff, 2])],
 	contactSheet: new Uint8Array([0xff, 0xd8, 0xff, 9]),
-	layout: { pages: 2, wide: 0, overflow: 0, broken: 0, fonts: [], cut: 0 },
+	layout: {
+		pages: 2,
+		wide: 0,
+		overflow: 0,
+		broken: 0,
+		fonts: [],
+		cut: 0,
+		warnings: [],
+		errors: []
+	},
 	strayFonts: []
 };
 
@@ -243,15 +252,78 @@ describe('the report commands', () => {
 		expect(renderWarnings(RENDER)).toEqual([]);
 		const lines = renderWarnings({
 			...RENDER,
-			layout: { pages: 2, wide: 1, overflow: 2, broken: 0, fonts: ['Poppins'], cut: 1 },
+			layout: {
+				pages: 2,
+				wide: 1,
+				overflow: 2,
+				broken: 0,
+				fonts: ['Poppins'],
+				cut: 1,
+				warnings: [],
+				errors: []
+			},
 			strayFonts: ['TimesNewRomanPSMT']
 		});
 		expect(lines).toHaveLength(5);
 		expect(lines[2]).toContain('below the part of a tall picture');
 		expect(lines[4]).toContain('TimesNewRomanPSMT');
 		const pdf = Buffer.from(
-			'/FontName /ABCDEF+Poppins-Regular /FontName /GHIJKL+TimesNewRomanPSMT /FontName /Geist-Mono-SemiBold'
+			'/FontName /ABCDEF+Poppins-Regular /FontName /GHIJKL+TimesNewRomanPSMT /FontName /Geist-Mono-SemiBold /FontName /MNOPQR+NunitoSans-ExtraBold'
 		);
-		expect(strayFontsOf(pdf)).toEqual(['TimesNewRomanPSMT']);
+		expect(strayFontsOf(pdf)).toEqual(['TimesNewRomanPSMT', 'NunitoSans-ExtraBold']);
+		// A theme's own family is not a stray font (AFB-20261201-0048)
+		expect(strayFontsOf(pdf, ['Nunito Sans'])).toEqual(['TimesNewRomanPSMT']);
+	});
+
+	it('attaches a PDF from disk as the raw body, with a request id from the file, and refuses what is not a PDF (AFB-20261201-0048)', async () => {
+		const s = setup({
+			'PUT /report/attach': () =>
+				json({ report: { pages: 3, bytes: 20 }, replaced: null, tab: 'https://board.test/t' })
+		});
+		const folder = mkdtempSync(join(dir, 'attach-'));
+		const file = join(folder, 'checklist.pdf');
+		writeFileSync(file, '%PDF-1.7 made elsewhere');
+		const made = await attachReport({ ...s.options, file, caption: 'Go-live checklist' });
+		expect(made).toEqual({ pages: 3, bytes: 20, replaced: null, tab: 'https://board.test/t' });
+		const put = s.calls.find((c) => c.method === 'PUT');
+		expect(put?.path).toContain('/report/attach?');
+		expect(put?.path).toContain('caption=Go-live+checklist');
+		expect(put?.path).not.toContain('replace=');
+		expect(put?.key).toMatch(/^report-attach-[0-9a-f]{48}$/);
+		const fake = join(folder, 'fake.pdf');
+		writeFileSync(fake, '<html>not a pdf</html>');
+		await expect(attachReport({ ...s.options, file: fake })).rejects.toThrow(
+			/does not start like a PDF/
+		);
+		await expect(attachReport({ ...s.options, file: join(folder, 'x.txt') })).rejects.toThrow(
+			/no file/
+		);
+	});
+
+	it("prints the board's layout lines first, and saves nothing when a row or a page would be cut (AFB-20261201-0048)", async () => {
+		const warned = renderWarnings({
+			...RENDER,
+			layout: {
+				...RENDER.layout,
+				warnings: ['Page 2 is 48% empty because the block at x did not fit.']
+			}
+		});
+		expect(warned).toEqual(['Page 2 is 48% empty because the block at x did not fit.']);
+		const s = setup();
+		await expect(
+			buildReport({
+				...s.options,
+				file: specFile(),
+				render: async () => ({
+					...RENDER,
+					layout: {
+						...RENDER.layout,
+						overflow: 1,
+						errors: ['Row 3 of the table at y is taller than a page.']
+					}
+				})
+			})
+		).rejects.toThrow(/cut off, so nothing was saved:\n- Row 3 of the table/);
+		expect(s.calls.some((c) => c.method === 'PUT')).toBe(false);
 	});
 });

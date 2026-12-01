@@ -1,6 +1,21 @@
 // THE HOOK SETTINGS EACH TOOL NEEDS, PRINTED FOR THE PERSON TO PASTE. THE BRIDGE NEVER EDITS A TOOL'S SETTINGS BY ITSELF.
 // Hook commands carry no quotes around their paths, so they work where a shell strips them (cmd /c on Windows).
+// IMPORTED DEP-MODULES
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 // -- CONSTANTS -- //
+/** The tool settings files of a repo that can hold the bridge's hook command, relative to the repo root. */
+const HOOK_FILES = [
+    '.claude/settings.json',
+    '.claude/settings.local.json',
+    '.codex/hooks.json',
+    '.gemini/settings.json',
+    '.agent/hooks.json'
+];
+/** The board and organisation a hook command names: `agent-flow-board hook <tool> [event] --server <url> --org <slug>`. */
+const HOOK_COMMAND = /agent-flow-board hook [a-z-]+(?: [A-Za-z]+)? --server (https?:\/\/[A-Za-z0-9.\-:[\]/._~]+) --org ([a-z0-9][a-z0-9-]*)/g;
+/** A settings file larger than this is not read. */
+const MAX_SETTINGS_BYTES = 512 * 1024;
 /** Host, port and path characters only, so the address cannot carry a space, a quote or a shell operator into a hook command. */
 const SERVER_SHAPE = /^https?:\/\/[A-Za-z0-9.\-:[\]]+(\/[A-Za-z0-9._~\-/]*)?$/;
 // -- FUNCTIONS -- //
@@ -18,6 +33,41 @@ export function validServer(server) {
     catch {
         return null;
     }
+}
+/**
+ * The boards and organisations the hook commands of a repo name, each pair once (AFB-20261201-0048). The repo is the git
+ * root above `start`. A command that does not need a board of its own takes its --server and --org from here when they are
+ * not given, but only when there is exactly one pair: with several, the person says which.
+ */
+export function repoBoardTargets(start) {
+    let root = null;
+    for (let at = resolve(start);; at = dirname(at)) {
+        if (existsSync(join(at, '.git'))) {
+            root = at;
+            break;
+        }
+        if (dirname(at) === at)
+            break;
+    }
+    if (!root)
+        return [];
+    const found = new Map();
+    for (const name of HOOK_FILES) {
+        const file = join(root, name);
+        try {
+            if (!existsSync(file) || statSync(file).size > MAX_SETTINGS_BYTES)
+                continue;
+            for (const m of readFileSync(file, 'utf8').matchAll(HOOK_COMMAND)) {
+                const server = validServer(m[1]);
+                if (server)
+                    found.set(`${server} ${m[2]}`, { server, org: m[2] });
+            }
+        }
+        catch {
+            /* A settings file that cannot be read names nothing */
+        }
+    }
+    return [...found.values()];
 }
 /** The settings block for one tool, or null for a name that is not known. */
 export function hookSettings(tool, server, org) {

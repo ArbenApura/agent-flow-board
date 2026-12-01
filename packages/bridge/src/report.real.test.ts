@@ -130,4 +130,57 @@ describe('a report printed with a real Chromium', { timeout: 240_000 }, () => {
 		expect(asked.every((u) => u.startsWith('/fonts/'))).toBe(true);
 		expect(out.contactSheet?.byteLength).toBeGreaterThan(1000);
 	});
+
+	it('loads a theme font through the bridge, never from the network, and embeds it (AFB-20261201-0048)', async () => {
+		const ASSET = '99999999-2222-4333-8444-555555555555';
+		const base = reportHtml(
+			parseReportSpec({
+				title: 'A themed report',
+				summary: 'The heading font comes from the project theme.',
+				date: '1 December 2026',
+				sections: [{ id: 'one', title: 'One', blocks: [{ type: 'p', text: 'Plain words.' }] }]
+			}),
+			{
+				logo: null,
+				accent: '#1f6f5c',
+				accentInk: '#ffffff',
+				accentSoft: '#e3f2ee',
+				accentText: '#17594a',
+				byline: '',
+				footer: ''
+			},
+			{}
+		);
+		// The theme's font face points at the page's own assets path, which only the bridge answers
+		const html = base.replace(
+			'</style>',
+			`@font-face{font-family:'Proof Mono';src:url('assets/${ASSET}') format('woff2');font-display:block}h1,h2.h{font-family:'Proof Mono'}</style>`
+		);
+		const assets: string[] = [];
+		asked.length = 0;
+		const out = await renderReport({
+			server: origin,
+			html,
+			layout: REPORT_LAYOUT_SOURCE,
+			log: () => undefined,
+			picture: async () => {
+				throw new Error('No picture in this report');
+			},
+			asset: async (id) => {
+				assets.push(id);
+				return {
+					bytes: new Uint8Array(readFileSync(join(FONTS, 'geist-mono-latin-wght-normal.woff2'))),
+					mime: 'font/woff2'
+				};
+			},
+			families: ['Proof Mono']
+		});
+		expect(assets).toEqual([ASSET]);
+		// The asset never reached the network: the page asked the board for its own font files only
+		expect(asked.every((u) => u.startsWith('/fonts/'))).toBe(true);
+		expect(out.layout.fonts).toEqual([]);
+		expect(out.strayFonts).toEqual([]);
+		// The face the page loaded through the bridge is in the PDF
+		expect(Buffer.from(out.pdf).toString('latin1')).toMatch(/\/FontName\s*\/[A-Z]{6}\+Geist/);
+	});
 });
