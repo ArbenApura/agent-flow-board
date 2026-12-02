@@ -916,6 +916,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				'flow-align',
 				'flow-decide',
 				'flow-autopilot',
+				'flow-orchestrate',
 				'flow-commit',
 				'flow-update-skills',
 				'flow-qa',

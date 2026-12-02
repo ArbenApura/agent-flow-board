@@ -9,6 +9,8 @@ description: Use when the user types /flow-autopilot, or says "don't stop", "do 
 
 This is `/flow` Execution mode run in its strictest form. It adds enforcement, never permission: **every rule and safety rule of `/flow` still applies, and where this skill and `/flow` differ, `/flow` wins.** The decisions are made with `/flow-decide` (read it; its text is not copied here). The repo rulebook wins on project facts.
 
+`/flow-orchestrate` runs this same build, with this stop budget, pre-stop check, finish line and closing report, as a lead that spreads the code over parallel workers; read it when the user asks for that.
+
 ## 0. Start
 
 1. **A go comes first.** Autopilot runs an approved plan only: the user has seen the hand-over and sent a later message that says to build. Typing `/flow-autopilot`, or "don't stop" or "do it all yourself" in the request that asked for the plan, is never that go. With no plan on the board, or a plan written in this session and not yet approved, plan with `/flow`, end at the hand-over (reason 6) and wait. An item already past PLANNED (a step is done or it was claimed before) is approved and is resumed. After a go, typing `/flow-autopilot` only changes how the build runs.

@@ -758,6 +758,32 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(text).not.toContain('Score the two or three serious options');
 	});
 
+	it('flow-orchestrate needs a go, keeps the claim and documents with the lead, and holds workers to their files (AFB-20261202-0244)', () => {
+		const text = skill('flow-orchestrate');
+		expect(text).toContain('where this skill differs from either, `/flow` wins');
+		expect(text).toContain('A go comes first.');
+		expect(text).toContain('is never the go');
+		expect(text).toContain('**The lead owns the claim.**');
+		expect(text).toContain(
+			'Workers never claim, never release and never start a session of their own.'
+		);
+		expect(text).toContain('Write ONLY these files');
+		expect(text).toContain('Never pass expectVersion.');
+		expect(text).toContain("The plan's last open counted step is never given to a worker");
+		expect(text).toContain('Two lanes of one wave never share a file');
+		expect(text).toMatch(/no commit, push, branch, checkout, restore, stash or clean\), no gate/);
+		expect(text).toContain(
+			'**Never undo with `git checkout`, `git restore`, `git stash` or `git clean`**'
+		);
+		expect(text).toContain('build the plan as plain `/flow`');
+		expect(text).toContain('Never leave a worker running when the turn ends.');
+		// The autopilot finish line is read, not copied: its pre-stop line is not repeated here
+		expect(text).not.toMatch(/Open: <n>\. Stop reason:/);
+		// The pointers from the skills it composes with
+		expect(skill('flow')).toContain('`/flow-orchestrate`');
+		expect(skill('flow-autopilot')).toContain('`/flow-orchestrate` runs this same build');
+	});
+
 	it('flow-critic is one small entry plus one file per review, critic-rules.md once, and the four old skills are retired', () => {
 		const files = sources['flow-critic'].map((f) => f.path).sort();
 		expect(files).toEqual(

@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.45.0",
-		"releasedAt": "2026-12-01"
+		"version": "1.46.0",
+		"releasedAt": "2026-12-02"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.28.0",
+			"version": "1.29.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -246,6 +246,10 @@
 				{
 					"version": "1.28.0",
 					"hash": "270c470e2057697cb10051ea2c30e62f7a854f6e76529a9f6d5cc197e284d5cb"
+				},
+				{
+					"version": "1.29.0",
+					"hash": "453c419279a32adcf3e92ae94d62270421c430c4ffac7345557ac391d4235fc9"
 				}
 			]
 		},
@@ -586,7 +590,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.11.1",
+			"version": "1.12.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -655,6 +659,10 @@
 				{
 					"version": "1.11.1",
 					"hash": "7cb060fe4d6aa63d0dcd017e2e891b4c7ae41ba2cd90de63b5208edb0c16a7b6"
+				},
+				{
+					"version": "1.12.0",
+					"hash": "762052ee20e031f742a472716b4a507da50d24413cbdb76110b76f33d8f26830"
 				}
 			]
 		},
@@ -780,7 +788,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.1.1",
+			"version": "1.2.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -805,6 +813,10 @@
 				{
 					"version": "1.1.1",
 					"hash": "f9bc6eb8a60b80b2cb4f9cd92588751546905c8a841769e3d97ddea198798ce6"
+				},
+				{
+					"version": "1.2.0",
+					"hash": "8b649eb60af7b0772a77e82adf86240359a52a3a698db5c50232aeb45a5ea8ce"
 				}
 			]
 		},
@@ -874,9 +886,44 @@
 					"hash": "65be95558977d49ec1157637bf99339685135c181e4f681245233b21f3b417a7"
 				}
 			]
+		},
+		"flow-orchestrate": {
+			"version": "1.0.0",
+			"history": [
+				{
+					"version": "1.0.0",
+					"hash": "93e99266a1e99f8c75b790c41066c17ceb41aeebbb26772ef6e7b9ce81066a4e"
+				}
+			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.46.0",
+			"date": "2026-12-02",
+			"notes": [
+				"New skill flow-orchestrate 1.0.0: after a go, the agent builds an approved plan as a lead that maps the open steps into a shared foundation it builds itself and waves of lanes whose files never overlap, sends one worker subagent per lane in parallel with a self-contained brief, checks every wave before the next and keeps the claim, the documents, the lessons and the end of the plan; plain /flow when the plan is small or the harness has no subagent tool (AFB-20261202-0244).",
+				"flow 1.29.0 and flow-autopilot 1.2.0 point to it; flow-align 1.12.0 names it in the list of bundle skills its repair may touch."
+			],
+			"skills": {
+				"flow": "1.29.0",
+				"flow-audit": "1.4.0",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.1",
+				"flow-qa": "2.1.1",
+				"flow-report": "1.2.0",
+				"flow-screens": "1.1.0",
+				"flow-task": "1.1.5",
+				"flow-align": "1.12.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.5.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.2.0",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.2.0",
+				"flow-orchestrate": "1.0.0"
+			}
+		},
 		{
 			"version": "1.45.0",
 			"date": "2026-12-01",

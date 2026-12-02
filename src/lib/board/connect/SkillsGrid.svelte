@@ -16,6 +16,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
+	import Network from '@lucide/svelte/icons/network';
 	import PencilRuler from '@lucide/svelte/icons/pencil-ruler';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Rocket from '@lucide/svelte/icons/rocket';
@@ -49,6 +50,7 @@
 		'clipboard-check': ClipboardCheck,
 		signpost: Signpost,
 		rocket: Rocket,
+		network: Network,
 		'git-commit-horizontal': GitCommitHorizontal,
 		bug: Bug,
 		'monitor-smartphone': MonitorSmartphone,

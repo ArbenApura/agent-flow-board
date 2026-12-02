@@ -91,6 +91,7 @@ describe('workflow text', () => {
 		for (const name of [
 			'flow-decide',
 			'flow-autopilot',
+			'flow-orchestrate',
 			'flow-commit',
 			'flow-update-skills',
 			'flow-critic',

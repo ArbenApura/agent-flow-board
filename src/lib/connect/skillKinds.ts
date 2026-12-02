@@ -14,6 +14,7 @@ export type SkillIcon =
 	| 'clipboard-check'
 	| 'signpost'
 	| 'rocket'
+	| 'network'
 	| 'git-commit-horizontal'
 	| 'bug'
 	| 'monitor-smartphone'
@@ -83,6 +84,12 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		icon: 'rocket',
 		summary:
 			'Runs an approved plan to the end on its own, decides with flow-decide and stops only for the six real reasons.'
+	},
+	'flow-orchestrate': {
+		kind: 'Plan',
+		icon: 'network',
+		summary:
+			'Builds an approved plan as a lead with parallel helper agents, each on its own files, and keeps the plan, the checks and the records in one place.'
 	},
 	'flow-commit': {
 		kind: 'Plan',

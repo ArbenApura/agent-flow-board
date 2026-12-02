@@ -234,6 +234,7 @@ describe('MCP server', () => {
 			'flow-align',
 			'flow-decide',
 			'flow-autopilot',
+			'flow-orchestrate',
 			'flow-critic',
 			'flow-commit',
 			'flow-update-skills',
