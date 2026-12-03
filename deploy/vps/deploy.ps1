@@ -143,6 +143,27 @@ validate_caddyfile() {
     -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$PWD/live:/etc/caddy/live:ro" caddy:2 \
     caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1
 }
+# WHAT THE MIGRATION STEP CAN CHANGE: THE APPLIED MIGRATIONS AND THE HASH OF THE SECURITY STATEMENTS
+schema_state() { sql "SELECT (SELECT count(*) FROM \"__afb_migrations\")::text || ' ' || coalesce((SELECT hash FROM \"__afb_security\" WHERE id = 1), '')"; }
+# UNDER -StopStart THE OLD APP IS ALREADY STOPPED WHEN A LATER STEP FAILS. IT IS STARTED AGAIN ONLY WHEN THE DATABASE DID NOT CHANGE
+recover_stopped() {
+  local code=$? now
+  trap - EXIT
+  set +e
+  [ "$code" = 0 ] && exit 0
+  now=$(schema_state 2>/dev/null) || now=unreadable
+  if [ "$now" = "$before_state" ] && docker inspect "$old" >/dev/null 2>&1; then
+    echo 'The deploy failed and the database did not change, so the old app is started again.'
+    rm -f Caddyfile.next
+    if docker start "$old" >/dev/null && wait_healthy "$old" && point_caddy "$(cname "$old")"; then
+      echo 'The old app is serving again.'
+      exit "$code"
+    fi
+  fi
+  echo 'THE BOARD IS DOWN OR NOT HEALTHY. The old app was not brought back: the database changed or could not be read, or the old container is gone or would not start.'
+  echo 'Read the error above, then fix it and run yarn deploy:vps -StopStart again. To go back instead: yarn deploy:vps -Rollback when the database did not change; when it did, restore the dump in ~/afb-predeploy into an empty database first (see Rollback in docs/self-hosting.md).'
+  exit "$code"
+}
 # THE OLD WAY: STOP, START (A SHORT OUTAGE)
 stop_start() {
   echo "$1"
@@ -275,9 +296,12 @@ if [ "$ROLLBACK" != 1 ]; then
   # A MIGRATION THAT IS FLAGGED AS BREAKING MUST NOT RUN WHILE THE OLD APP STILL SERVES: UNDER -StopStart THE APP STOPS FIRST
   if [ "$STOP_START" = 1 ] && [ -n "$old" ]; then
     echo 'Stopping the app before the migration (-StopStart).'
+    before_state=$(schema_state) || { echo 'Cannot read the database. Nothing was migrated; the old app keeps serving.'; exit 1; }
+    trap recover_stopped EXIT
     docker stop -t 50 "$old" >/dev/null
   fi
-  # THE MIGRATION RUNS ALONE. If it fails the old app keeps serving and no new container exists
+  # THE MIGRATION RUNS ALONE, AND NO NEW CONTAINER EXISTS IF IT FAILS. In a rolling deploy the old app keeps serving. Under -StopStart it
+  # is stopped, and recover_stopped starts it again only when the database did not change
   docker compose run --rm -T migrate
 else
   docker image inspect agent-flow-board:previous >/dev/null 2>&1 || { echo 'There is no agent-flow-board:previous image to go back to.'; exit 1; }
@@ -327,6 +351,8 @@ else
   sleep 3
   drain_and_remove "$old"
 fi
+# The new app serves, so a failure after this line must not bring the old one back
+trap - EXIT
 docker image prune -f >/dev/null
 docker ps --filter label=com.docker.compose.project=agent-flow-board --format '{{.Names}} {{.Status}}'
 
@@ -353,7 +379,7 @@ $code = $LASTEXITCODE
 $out | ForEach-Object { Write-Host $_ }
 Remove-Item $tmp -Recurse -Force
 if ($code -ne 0 -or -not ($out -match 'AFB_DEPLOY_OK')) {
-	throw "The server did not finish the deploy (exit code $code). The old app container keeps serving unless the output above says otherwise. The database dump is in ~/afb-predeploy on the server, and the previous image is tagged agent-flow-board:previous (see Rollback in VPS.md). On the server: docker compose logs app"
+	throw "The server did not finish the deploy (exit code $code). In a rolling deploy the old app keeps serving unless the output above says otherwise. Under -StopStart the app may be down: the output above says whether it was started again. The database dump is in ~/afb-predeploy on the server, and the previous image is tagged agent-flow-board:previous (see Rollback in VPS.md). On the server: docker compose logs app"
 }
 
 # -- WAIT FOR HEALTH FROM OUTSIDE -- #
