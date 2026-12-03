@@ -9,12 +9,11 @@ import type { REPORT_LAYOUTS, ReportBlockInput, ReportSpecInput } from './spec';
 
 export type ReportTemplate = (typeof REPORT_LAYOUTS)[number];
 type Section = { id: string; title: string; blocks: ReportBlockInput[] };
-/** What the plan gives a starter: its title, today's date, its screens and its test counts. */
+/** What the plan gives a starter: its title, today's date and its screens. */
 export type StarterFacts = {
 	title: string;
 	date: string;
 	figures: { screen: string; caption?: string }[];
-	tests: { total: number; passed: number; failed: number; notRun: number } | null;
 };
 
 // -- FUNCTIONS -- //
@@ -114,27 +113,6 @@ export function reportStarter(template: ReportTemplate, facts: StarterFacts): Re
 				}
 			]
 		: [];
-	const t = facts.tests;
-	const checked: Section[] = t
-		? [
-				{
-					id: 'checked',
-					title: 'How it was checked',
-					blocks: [
-						{
-							type: 'table',
-							headers: ['Check', 'Result'],
-							rows: [
-								['Test cases for this work', String(t.total)],
-								['Passed', String(t.passed)],
-								['Did not pass', String(t.failed)],
-								['Not run yet', String(t.notRun)]
-							]
-						}
-					]
-				}
-			]
-		: [];
 	const sections: Section[] =
 		template === 'checklist'
 			? [
@@ -190,7 +168,16 @@ export function reportStarter(template: ReportTemplate, facts: StarterFacts): Re
 						]
 					},
 					...looks,
-					...checked
+					{
+						id: 'checked',
+						title: 'How it was checked',
+						blocks: [
+							{
+								type: 'p',
+								text: 'Replace this with how the work was checked and what was seen.'
+							}
+						]
+					}
 				];
 	return {
 		title: facts.title.slice(0, 120),

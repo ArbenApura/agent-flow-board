@@ -119,7 +119,7 @@ describe('the Children tab', () => {
 		expect(master?.counts.children).toBe(1);
 		const plain = itemTabsFrom('/[org]/[project]/[item]', data([]), params);
 		expect(plain?.tabs).not.toContain('children');
-		// Neither Children nor Testing nor Report: this plan has no child plans, touches no QA feature and has no report
-		expect(plain?.tabs).toHaveLength(ITEM_TABS.length - 3);
+		// Neither Children nor Report: this plan has no child plans and has no report
+		expect(plain?.tabs).toHaveLength(ITEM_TABS.length - 2);
 	});
 });

@@ -50,7 +50,7 @@ export const reportRoutes: Route[] = [
 		method: 'GET',
 		path: '/orgs/{org}/report/draft',
 		summary:
-			'A report to start from, in the changelog or checklist starter: the plan title, the date, one figure for each of its screens and its test counts, with placeholder sentences that build as they are.',
+			'A report to start from, in the changelog or checklist starter: the plan title, the date and one figure for each of its screens, with placeholder sentences that build as they are.',
 		tag: 'Reports',
 		query: itemQuery.extend({ template: z.enum(REPORT_LAYOUTS).optional() }),
 		// The route table checked the query against the schema above, so the template is one of the two starters

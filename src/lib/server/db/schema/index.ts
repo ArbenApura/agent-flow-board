@@ -11,5 +11,4 @@ export * from './notes';
 export * from './screens';
 export * from './reports';
 export * from './reviews';
-export * from './testing';
 export * from './knowledge';

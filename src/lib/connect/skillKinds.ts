@@ -16,7 +16,6 @@ export type SkillIcon =
 	| 'rocket'
 	| 'network'
 	| 'git-commit-horizontal'
-	| 'bug'
 	| 'monitor-smartphone'
 	| 'file-chart-column'
 	| 'refresh-cw'
@@ -96,12 +95,6 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		icon: 'git-commit-horizontal',
 		summary:
 			'Commits this session’s work with a conventional message that explains the problem, with or without a plan.'
-	},
-	'flow-qa': {
-		kind: 'Check',
-		icon: 'bug',
-		summary:
-			'Tests the app like a person in your own browser, maps its features and files one bug per cause on the Testing page.'
 	},
 	'flow-screens': {
 		kind: 'Check',

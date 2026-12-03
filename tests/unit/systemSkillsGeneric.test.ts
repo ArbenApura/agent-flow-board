@@ -878,16 +878,14 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are twelve named keys in flow, in the flow-preferences template, and below the safety list', () => {
+	it('the preferences are ten named keys in flow, in the flow-preferences template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
-			// Which reviews a plan starts on its own, and the end-of-plan test run (AFB-20261130-0354)
+			// Which reviews a plan starts on its own (AFB-20261130-0354)
 			'auto-reviews',
 			'pick-cards',
 			'mockup-default',
-			'qa-default',
-			'end-of-plan-tests',
 			// Which browser every flow skill drives (AFB-20261128-1126)
 			'browser',
 			// The report at the end of a plan and its look (AFB-20261129-0041)
@@ -908,16 +906,28 @@ describe('the modules and the new skills keep their own rules', () => {
 			expect(flow, k).toContain(`| \`${k}\` |`);
 			expect(template, k).toMatch(new RegExp(`^${k}: `, 'm'));
 		}
-		// Exactly the twelve keys are key lines; a group heading and a note are never read as a key
+		// Exactly the ten keys are key lines; a group heading and a note are never read as a key
 		const keyLines = template.split('\n').filter((l) => /^[a-z-]+: /.test(l));
 		expect(keyLines.map((l) => l.split(':')[0]).sort()).toEqual([...keys].sort());
 		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
 			expect(line).not.toMatch(/^[a-z-]+: /);
 		// The block is versioned, the default browser is the AFB Browser and the default mockup is high fidelity, with ask as a choice
-		expect(template).toContain('<!-- afb:flow-preferences 4.0.0 ');
-		// The two keys of 4.0.0 default to today's behaviour, and the old screens critique key is gone from the block's keys
+		expect(template).toContain('<!-- afb:flow-preferences 5.0.0 ');
+		// The review key defaults to today's behaviour, and the old screens critique key is gone from the block's keys
 		expect(template).toMatch(/^auto-reviews: code, screens$/m);
-		expect(template).toMatch(/^end-of-plan-tests: on$/m);
+		// The two testing keys of 4.0.0 are deleted on upgrade (AFB-20261203-0242)
+		expect(file).toContain(
+			'**The keys `qa-default` and `end-of-plan-tests` (before 5.0.0) no longer exist'
+		);
+		expect(flow).toContain(
+			'the old keys `qa-default` and `end-of-plan-tests` are ignored without a word'
+		);
+		// No served skill text sends an agent to a tool or a skill of the removed feature (flow-align keeps retired names)
+		for (const [name, files] of Object.entries(sources))
+			for (const f of files.filter((f) => name !== 'flow-align' || f.path !== 'SKILL.md'))
+				expect(f.text, `${name}/${f.path}`).not.toMatch(
+					/flow-qa(?!-default)|testcase_|test_plan_cases|test_run_|test_surfaces/
+				);
 		expect(template).not.toMatch(/^end-of-plan-screens-critic: /m);
 		expect(file).toContain('superseded by auto-reviews and no longer read');
 		// The reviews a person lists run as their standing request, in every skill that used to say "never" or "always"
@@ -925,7 +935,6 @@ describe('the modules and the new skills keep their own rules', () => {
 			'`/flow` itself never begins a plan critic unless `auto-reviews` lists `plan`'
 		);
 		expect(flow).toContain('`Reviews: code skipped (auto-reviews)`');
-		expect(flow).toContain('`- [ ] test: <key> (end-of-plan-tests off)`');
 		expect(flow).toContain(
 			"any review the user's `auto-reviews` key lists (their standing request)"
 		);
@@ -947,12 +956,9 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(prefs).toContain(
 			'A missing closing marker or two marker pairs get no structural repair'
 		);
-		// The called way, the test run and the critic entry follow the same keys
+		// The called way and the critic entry follow the same keys
 		expect(sources['flow-align'].find((f) => f.path === 'SKILL.md')!.text).toContain(
 			'and the values that are not allowed'
-		);
-		expect(sources['flow-qa'].find((f) => f.path === 'SKILL.md')!.text).toContain(
-			"with the person's `end-of-plan-tests: off` it is not called at all"
 		);
 		expect(sources['flow-critic'].find((f) => f.path === 'SKILL.md')!.text).toContain(
 			"or when the person's `auto-reviews` key lists them"
@@ -1027,12 +1033,11 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(flow).toContain(
 			'Never end a plan hand-over, a critic or interview result, or a pick in plain text'
 		);
-		for (const name of ['flow-interview', 'flow-critic', 'flow-mockup', 'flow-qa'])
+		for (const name of ['flow-interview', 'flow-critic', 'flow-mockup'])
 			expect(skill(name), name).toContain('Asking with the question tool');
 		// A pick card appears only on a skill the user typed, and not inside a build
 		expect(flow).toContain('pick card of a skill the user typed');
 		expect(skill('flow-mockup')).toContain('**one pick card**');
-		expect(skill('flow-qa')).toContain('show one pick card');
 	});
 
 	it('the end of a plan sizes its reviews and ends a UI plan with capture, critique on the same pictures and a retake', () => {

@@ -47,8 +47,7 @@ describe('the bridge commands of the Connect page', () => {
 			'browser start',
 			'screen push',
 			'report build',
-			'git-hook install',
-			'test surfaces'
+			'git-hook install'
 		])
 			expect(joined, expected).toContain(expected);
 	});

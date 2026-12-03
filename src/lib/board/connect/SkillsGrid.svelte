@@ -7,7 +7,6 @@
 	import { filterSkills, skillInfo, SKILL_KINDS } from '#lib/connect/skillKinds.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
-	import Bug from '@lucide/svelte/icons/bug';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import Compass from '@lucide/svelte/icons/compass';
 	import FileChartColumn from '@lucide/svelte/icons/file-chart-column';
@@ -52,7 +51,6 @@
 		rocket: Rocket,
 		network: Network,
 		'git-commit-horizontal': GitCommitHorizontal,
-		bug: Bug,
 		'monitor-smartphone': MonitorSmartphone,
 		'file-chart-column': FileChartColumn,
 		'refresh-cw': RefreshCw,

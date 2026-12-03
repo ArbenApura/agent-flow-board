@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.46.0",
-		"releasedAt": "2026-12-02"
+		"version": "1.47.0",
+		"releasedAt": "2026-12-03"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.29.0",
+			"version": "1.30.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -250,11 +250,15 @@
 				{
 					"version": "1.29.0",
 					"hash": "453c419279a32adcf3e92ae94d62270421c430c4ffac7345557ac391d4235fc9"
+				},
+				{
+					"version": "1.30.0",
+					"hash": "e4c74a09955289494bc15ef9f154828e672b110788d16082b693ca1994604c97"
 				}
 			]
 		},
 		"flow-audit": {
-			"version": "1.4.0",
+			"version": "1.5.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -351,6 +355,10 @@
 				{
 					"version": "1.4.0",
 					"hash": "2e648b6ecd3485b933584bc9b3c13ef0dcca7b50e4a9b67d56f3ed38116d5d22"
+				},
+				{
+					"version": "1.5.0",
+					"hash": "9efc40962e9761f9a0d34da438cf30f231eb12d33a36c6a1878563e18b99627d"
 				}
 			]
 		},
@@ -721,41 +729,8 @@
 				}
 			]
 		},
-		"flow-qa": {
-			"version": "2.1.1",
-			"history": [
-				{
-					"version": "1.0.0",
-					"hash": "a524b784d80807fb12585979794e67ff9f5a254995783c758919a87a2694e34e"
-				},
-				{
-					"version": "1.0.1",
-					"hash": "2807dd6bdf2f4cd8dc5e05a8bc4c9278c92ace5392f0385c6fa5ef71b8c12d94"
-				},
-				{
-					"version": "1.0.2",
-					"hash": "53b663e0a50dcc50dc947f68fca6db10676d4afc5930e176b06573f70d628a52"
-				},
-				{
-					"version": "1.1.0",
-					"hash": "2640981727e555d39e4dd59358a2d68c023dfb7b56bcb88f116f6a789e2ad0a3"
-				},
-				{
-					"version": "2.0.0",
-					"hash": "51a3645777fad72a62a8b9ac8b1f1c158cb1634054326374c798f9d3bdc9817f"
-				},
-				{
-					"version": "2.1.0",
-					"hash": "22964da70170d3e6bd14df56a92dfbacbf68ce8e0ce7c25460ff8faed9713555"
-				},
-				{
-					"version": "2.1.1",
-					"hash": "dc6544ede2e697bb3eeb37046621af0fae6827b9ae61c889a52d1624ac072952"
-				}
-			]
-		},
 		"flow-screens": {
-			"version": "1.1.0",
+			"version": "1.1.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -784,11 +759,15 @@
 				{
 					"version": "1.1.0",
 					"hash": "fa659a17a38ef59e958754d2039892316f7da24245739d8d50887a1d6b5a6c44"
+				},
+				{
+					"version": "1.1.1",
+					"hash": "32efd30e0385a3d00cfccf34d75cd95b9b9b66fddc0fc712f2cdd3117e262ffe"
 				}
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.2.0",
+			"version": "1.3.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -817,6 +796,10 @@
 				{
 					"version": "1.2.0",
 					"hash": "8b649eb60af7b0772a77e82adf86240359a52a3a698db5c50232aeb45a5ea8ce"
+				},
+				{
+					"version": "1.3.0",
+					"hash": "7f690d645c8c02b3421d94e64c8bc9370f124b1e71cd4ec15723c219c1bd6603"
 				}
 			]
 		},
@@ -854,7 +837,7 @@
 			]
 		},
 		"flow-report": {
-			"version": "1.2.0",
+			"version": "1.2.1",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -867,11 +850,15 @@
 				{
 					"version": "1.2.0",
 					"hash": "deaf63a15d92015a19438fac089eba1c4969d374b07adbffd150d7202ba44af9"
+				},
+				{
+					"version": "1.2.1",
+					"hash": "67fd3015b995406a8405e75a4e4fa4a14c4856f63895683c7631c8420b1c75eb"
 				}
 			]
 		},
 		"flow-preferences": {
-			"version": "1.2.0",
+			"version": "1.3.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -884,20 +871,54 @@
 				{
 					"version": "1.2.0",
 					"hash": "65be95558977d49ec1157637bf99339685135c181e4f681245233b21f3b417a7"
+				},
+				{
+					"version": "1.3.0",
+					"hash": "45190f709048e224d1d2aee1f21b0aa39dde61683e6d91406ebf41aec9899fa9"
 				}
 			]
 		},
 		"flow-orchestrate": {
-			"version": "1.0.0",
+			"version": "1.0.1",
 			"history": [
 				{
 					"version": "1.0.0",
 					"hash": "93e99266a1e99f8c75b790c41066c17ceb41aeebbb26772ef6e7b9ce81066a4e"
+				},
+				{
+					"version": "1.0.1",
+					"hash": "1310dd4f050d5046846f5889ab31319b784241d6594add1af3549915894cc2ac"
 				}
 			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.47.0",
+			"date": "2026-12-03",
+			"notes": [
+				"QA testing is removed from the board and the skills (AFB-20261203-0242): the flow-qa skill is retired, and the test cases of a plan, the test run of step 10a, the tests-waiver and test owed lines and the preference keys qa-default and end-of-plan-tests are gone. Run /flow-update-skills, then /reload-plugins or start a new session. The command agent-flow-board test is gone from bridge 0.17.0.",
+				"flow 1.30.0, flow-autopilot 1.3.0, flow-audit 1.5.0, flow-orchestrate 1.0.1, flow-screens 1.1.1, flow-report 1.2.1: the end order is gates, code review, audit, screens, critique, fixes, retake, report, work_stop; an old open test: owed line is obsolete and the audit ticks it.",
+				"flow-preferences 1.3.0: block 5.0.0, which deletes the qa-default and end-of-plan-tests lines, their notes and the Testing heading on upgrade; a setup preset now writes auto-reviews only."
+			],
+			"skills": {
+				"flow": "1.30.0",
+				"flow-audit": "1.5.0",
+				"flow-interview": "1.2.9",
+				"flow-mockup": "1.12.1",
+				"flow-report": "1.2.1",
+				"flow-screens": "1.1.1",
+				"flow-task": "1.1.5",
+				"flow-align": "1.12.0",
+				"flow-commit": "1.0.3",
+				"flow-critic": "2.5.0",
+				"flow-decide": "1.0.2",
+				"flow-autopilot": "1.3.0",
+				"flow-update-skills": "1.0.2",
+				"flow-preferences": "1.3.0",
+				"flow-orchestrate": "1.0.1"
+			}
+		},
 		{
 			"version": "1.46.0",
 			"date": "2026-12-02",
@@ -2475,6 +2496,7 @@
 		"flow-critic-plan",
 		"flow-critic-code",
 		"flow-critic-mockup",
-		"flow-critic-screens"
+		"flow-critic-screens",
+		"flow-qa"
 	]
 }

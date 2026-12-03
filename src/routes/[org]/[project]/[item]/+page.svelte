@@ -153,11 +153,10 @@
 		};
 	});
 	const org = $derived(page.params.org ?? '');
-	// A Testing tab link on a plan with no test cases and no waiver opens the plan, as the tab itself is hidden there
 	const tab = $derived.by(() => {
 		const t = parseItemTab(page.url.searchParams.get('tab'));
-		// The same for a Report tab link on a plan with no report, or whose report was just removed (AFB-20261128-1144)
-		return hiddenItemTab(t, data.testing?.shown === true, data.report?.shown === true) ? 'plan' : t;
+		// A Report tab link on a plan with no report, or whose report was just removed, opens the plan (AFB-20261128-1144)
+		return hiddenItemTab(t, data.report?.shown === true) ? 'plan' : t;
 	});
 	const env = $derived<TabEnv>({
 		org,
@@ -679,10 +678,6 @@
 					detail={d}
 					{env}
 					screens={data.screens}
-				/>{/await}
-		{:else if tab === 'testing' && data.testing}
-			{#await import('#lib/board/item/TestingTab.svelte') then m}<m.default
-					testing={data.testing}
 				/>{/await}
 		{:else if tab === 'report' && data.report?.view}
 			{#await import('#lib/board/item/ReportTab.svelte') then m}<m.default

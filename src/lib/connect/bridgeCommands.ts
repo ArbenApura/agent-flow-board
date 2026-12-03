@@ -8,14 +8,7 @@ import { BRIDGE_PROGRAM } from './bridgeInstall';
 // -- TYPES -- //
 
 export type CommandKind =
-	| 'Sign in'
-	| 'Hooks'
-	| 'Browser'
-	| 'Mockups'
-	| 'Screens and reports'
-	| 'Testing'
-	| 'Held writes'
-	| 'Stdio';
+	'Sign in' | 'Hooks' | 'Browser' | 'Mockups' | 'Screens and reports' | 'Held writes' | 'Stdio';
 export type BridgeCommand = { kind: CommandKind; command: string; text: string };
 
 // -- CONSTANTS -- //
@@ -26,7 +19,6 @@ export const COMMAND_KINDS: readonly CommandKind[] = [
 	'Browser',
 	'Mockups',
 	'Screens and reports',
-	'Testing',
 	'Held writes',
 	'Stdio'
 ];
@@ -186,11 +178,6 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 		kind: 'Screens and reports',
 		args: 'report build <report.json> --item <ref> --server {server} --org {org}',
 		text: 'Print the report to an A4 PDF on this computer and keep it on the plan’s Report tab.'
-	},
-	{
-		kind: 'Testing',
-		args: 'test surfaces --server {server} --org {org} --project <key>',
-		text: 'Read the pages of this SvelteKit repository and send them to the Testing page.'
 	}
 ];
 

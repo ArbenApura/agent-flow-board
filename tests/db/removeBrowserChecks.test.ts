@@ -102,18 +102,7 @@ describe('migration 0053_remove_browser_checks', () => {
 		// stood in for while the old database is built, and removed again before the real run creates it
 		await owner.query(`CREATE TABLE IF NOT EXISTS auth_method_setting (id text PRIMARY KEY)`);
 		// The same for the screenshot tables of 0056 (AFB-20261124-0926): tenant tables, so they carry the org and project columns
-		// The QA Map tables of 0057 (AFB-20261125-0442) left the registry with 0061 (AFB-20261127-0438), so they need no stand-in;
-		// the Testing tables of 0062 took their place
-		const testingTables = [
-			'test_case',
-			'test_case_version',
-			'test_counter',
-			'test_run',
-			'test_result',
-			'test_proof',
-			'test_plan_case',
-			'test_surface'
-		];
+		// The QA Map tables of 0057 (AFB-20261125-0442) left the registry with 0061 (AFB-20261127-0438), so they need no stand-in
 		// And for the pitfall and session file tables of 0059 (AFB-20261125-1527)
 		const lessonTables = ['project_pitfall', 'session_file'];
 		// And for the report table of 0063 (AFB-20261128-1144)
@@ -128,12 +117,12 @@ describe('migration 0053_remove_browser_checks', () => {
 		markTables.push('project_deletion_log');
 		// And for the report theme tables of 0068 (AFB-20261201-0048)
 		markTables.push('report_theme', 'project_asset');
-		for (const t of ['screen', ...testingTables, ...lessonTables, ...reportTables, ...markTables])
+		for (const t of ['screen', ...lessonTables, ...reportTables, ...markTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
 			);
 		await run(oldDir);
-		for (const t of [...testingTables, ...lessonTables, ...reportTables, ...markTables].reverse())
+		for (const t of [...lessonTables, ...reportTables, ...markTables].reverse())
 			await owner.query(`DROP TABLE ${t}`);
 		await owner.query(`DROP TABLE auth_method_setting`);
 		await owner.query(`DROP TABLE screen`);
@@ -176,7 +165,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0065_item_review',
 			'0066_comment_reactions',
 			'0067_confused_spirit',
-			'0068_report_themes'
+			'0068_report_themes',
+			'0069_remove_testing'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

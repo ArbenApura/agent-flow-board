@@ -93,7 +93,12 @@ describe('reports', () => {
 		const draft = await draftReport(as('member'), p.ref);
 		expect(draft.spec.title).toBe('Draft plan');
 		expect(draft.template).toBe('changelog');
-		expect(draft.sections.map((s) => s.title)).toEqual(['Summary', 'What changed', 'How it looks']);
+		expect(draft.sections.map((s) => s.title)).toEqual([
+			'Summary',
+			'What changed',
+			'How it looks',
+			'How it was checked'
+		]);
 		expect(Array.isArray(draft.spec.sections) && draft.spec.sections[2].blocks).toEqual([
 			{ type: 'figure', screen: 'item-report-tab', caption: 'The Report tab', marks: [] }
 		]);

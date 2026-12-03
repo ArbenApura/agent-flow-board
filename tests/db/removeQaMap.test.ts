@@ -15,16 +15,8 @@ import { MIGRATIONS_DIR, migrate } from '../../src/lib/server/db/migrate';
 // -- CONSTANTS -- //
 
 const LAST_OLD = '0060_screen_mime';
-/** Tables the security statements of the current code name that 0062 creates later, stood in for while the old database is built. */
+/** Tables the security statements of the current code name that a later migration creates, stood in for while the old database is built. */
 const LATER_TABLES = [
-	'test_case',
-	'test_case_version',
-	'test_counter',
-	'test_run',
-	'test_result',
-	'test_proof',
-	'test_plan_case',
-	'test_surface',
 	// The report table of 0063 (AFB-20261128-1144)
 	'report',
 	// The marker table of 0064 (AFB-20261128-1126)
@@ -109,7 +101,7 @@ describe('migration 0061_remove_qa_map', () => {
 		}
 	});
 
-	it('trashes the QA run items, keeps the plans, drops the QA tables and starts the testing cut-off', async () => {
+	it('trashes the QA run items, keeps the plans and drops the QA tables', async () => {
 		for (const t of LATER_TABLES)
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
@@ -146,7 +138,8 @@ describe('migration 0061_remove_qa_map', () => {
 			'0065_item_review',
 			'0066_comment_reactions',
 			'0067_confused_spirit',
-			'0068_report_themes'
+			'0068_report_themes',
+			'0069_remove_testing'
 		]);
 
 		const items = await admin.query<{
@@ -174,9 +167,7 @@ describe('migration 0061_remove_qa_map', () => {
 		])
 			expect(have.has(t), t).toBe(false);
 		for (const t of LATER_TABLES) expect(have.has(t), t).toBe(true);
-		const since = await admin.query<{ testing_since: Date }>(`select testing_since from project`);
-		expect(since.rows[0].testing_since).toBeInstanceOf(Date);
-		// Forced row level security is back on the item table, and on every testing table
+		// Forced row level security is back on the item table, and on every later table
 		const forced = await admin.query<{ relname: string; relforcerowsecurity: boolean }>(
 			`select relname, relforcerowsecurity from pg_class where relname = any($1)`,
 			[['item', ...LATER_TABLES]]

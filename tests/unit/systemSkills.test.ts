@@ -44,7 +44,6 @@ const NAMES = [
 	'flow-mockup',
 	'flow-orchestrate',
 	'flow-preferences',
-	'flow-qa',
 	'flow-report',
 	'flow-screens',
 	'flow-task',
@@ -85,6 +84,7 @@ describe('the system skills manifest', () => {
 			'flow-critic-plan',
 			'flow-critic-screen',
 			'flow-critic-screens',
+			'flow-qa',
 			'flow-verify'
 		]);
 		// The files of the old monolith ship again inside flow-critic, so nothing is listed as removed

@@ -8,16 +8,7 @@ import type { Ctx } from './context';
 // IMPORTED DEP-MODULES
 import { and, eq, inArray, sql } from 'drizzle-orm';
 // IMPORTED MODULES
-import {
-	decision,
-	event,
-	item,
-	project,
-	section,
-	step,
-	testCase,
-	testPlanCase
-} from '../db/schema';
+import { decision, event, item, project, section, step } from '../db/schema';
 import { relatedTokens, searchRelated } from '../db/search';
 import { OpError, requireCap, run } from './context';
 import { readNotesLinkedTo } from './noteLinks';
@@ -83,8 +74,6 @@ export type RelatedPlan = {
 	waived: number;
 	superseded: number;
 	reopened: number;
-	/** The test cases the plan adopted (AFB-20261127-0438), so a new plan in the same area can re-run or update them. */
-	cases: { key: string; title: string; area: string; role: string; retired: boolean }[];
 };
 
 // -- FUNCTIONS -- //
@@ -253,7 +242,7 @@ export async function relatedPlans(
 		);
 
 		// One query each over the items that survived the visibility filter
-		const [items, sections, decisions, stepCounts, reopens, planCases] = await Promise.all([
+		const [items, sections, decisions, stepCounts, reopens] = await Promise.all([
 			tx
 				.select({
 					id: item.id,
@@ -316,28 +305,8 @@ export async function relatedPlans(
 						sql`${event.before}->>'state' = 'done' and ${event.after}->>'state' = 'open'`
 					)
 				)
-				.groupBy(event.itemId),
-			// The cases of plans that survived the visibility filter (a guest's role reads none of them: Testing is not shared with guests)
-			tx
-				.select({
-					itemId: testPlanCase.planItemId,
-					key: testCase.key,
-					title: testCase.title,
-					area: testCase.area,
-					role: testPlanCase.role,
-					retiredAt: testCase.retiredAt
-				})
-				.from(testPlanCase)
-				.innerJoin(testCase, eq(testCase.id, testPlanCase.caseId))
-				.where(inArray(testPlanCase.planItemId, ids))
-				.orderBy(testCase.key)
+				.groupBy(event.itemId)
 		]);
-		// Testing is not shared with guests, so a guest's precedents carry no cases
-		const guestOn = new Set<string>();
-		for (const pid of new Set(items.map((i) => i.projectId))) {
-			const { role } = await requireCap(tx, ctx, 'read', pid);
-			if (role === 'guest') guestOn.add(pid);
-		}
 		const projectKeys = new Map(
 			(
 				await tx
@@ -435,19 +404,7 @@ export async function relatedPlans(
 				learnedFrom: note('learned-from'),
 				waived: counts('waived'),
 				superseded: counts('superseded'),
-				reopened: reopens.find((r) => r.itemId === it.id)?.n ?? 0,
-				cases: guestOn.has(it.projectId)
-					? []
-					: planCases
-							.filter((c) => c.itemId === it.id)
-							.slice(0, 20)
-							.map((c) => ({
-								key: c.key,
-								title: plainSnippet(c.title, 120),
-								area: c.area,
-								role: c.role,
-								retired: !!c.retiredAt
-							}))
+				reopened: reopens.find((r) => r.itemId === it.id)?.n ?? 0
 			});
 		}
 		plans.sort((a, b) => b.score - a.score);

@@ -44,7 +44,6 @@ import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields } from './items';
 import { decodePicture } from './pictures';
 import { findItem } from './resolve';
-import { planTestingIn } from './testing';
 
 // -- CONSTANTS -- //
 
@@ -183,8 +182,8 @@ export async function reportKitIn(tx: Tx, ctx: Ctx, projectId: string): Promise<
 }
 
 /**
- * A report to start from: the plan's title, today's date, one figure for each of its screens and its test counts, in the
- * shape of the starter asked for. The words are placeholder sentences that pass every check as they are, so the starter
+ * A report to start from: the plan's title, today's date and one figure for each of its screens, in the shape of the
+ * starter asked for. The words are placeholder sentences that pass every check as they are, so the starter
  * builds at once; the agent replaces them, and nothing about the work is invented. Needs the write right, because it is the
  * first step of a build.
  */
@@ -199,24 +198,13 @@ export async function draftReport(
 		const it = await findItem(tx, ctx, itemRef);
 		await requireCap(tx, ctx, 'write', it.projectId);
 		const pictures = await figurePictures(tx, it.id);
-		const testing = await planTestingIn(tx, ctx, it.id);
-		const ran = testing.cases.filter((c) => c.now !== 'retired');
-		const count = (status: string) => ran.filter((c) => c.now === status).length;
 		const spec = reportStarter(template, {
 			title: it.title,
 			date: reportDate(new Date()),
 			figures: [...pictures.values()].map((s) => ({
 				screen: s.screenKey,
 				...(s.caption ? { caption: s.caption } : {})
-			})),
-			tests: ran.length
-				? {
-						total: ran.length,
-						passed: count('pass'),
-						failed: count('fail'),
-						notRun: count('not_run') + count('blocked')
-					}
-				: null
+			}))
 		});
 		const sections = Array.isArray(spec.sections) ? spec.sections : [];
 		return {

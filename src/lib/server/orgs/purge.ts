@@ -23,8 +23,7 @@ import {
 	projectAsset,
 	projectDeletionLog,
 	report,
-	screen,
-	testProof
+	screen
 } from '../db/schema';
 import { withTenant } from '../db/tenant';
 import { ORG_DELETE_GRACE_DAYS, purgeAt } from './deletion';
@@ -128,11 +127,6 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		.select({ key: projectAsset.storageKey })
 		.from(projectAsset)
 		.where(only(projectAsset.projectId));
-	// The proof pictures of test results (AFB-20261127-0438): rows only in the backup too, and a gone proof has no file left
-	const proofFiles = await tx
-		.select({ key: testProof.storageKey })
-		.from(testProof)
-		.where(and(isNotNull(testProof.storageKey), only(testProof.projectId)));
 	return [
 		...files.map((f) => f.key),
 		...mockupFiles.flatMap((f) => (f.shot ? [f.key, f.shot] : [f.key])),
@@ -147,8 +141,7 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		...pictures.map((f) => f.key),
 		...screenFiles.map((f) => f.key),
 		...reportFiles.flatMap((f) => [f.key, ...f.pages]),
-		...themeFiles.map((f) => f.key),
-		...proofFiles.map((f) => f.key).filter((k): k is string => !!k)
+		...themeFiles.map((f) => f.key)
 	];
 }
 

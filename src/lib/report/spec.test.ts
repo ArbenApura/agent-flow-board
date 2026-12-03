@@ -125,15 +125,14 @@ describe('the report spec', () => {
 		).toThrow(/widths has 3 numbers; the table has 2 columns/);
 	});
 
-	it('builds both starters as they are, with and without screens and tests', () => {
+	it('builds both starters as they are, with and without screens', () => {
 		for (const template of ['changelog', 'checklist'] as const)
 			for (const facts of [
-				{ title: 'A plan', date: '1 December 2026', figures: [], tests: null },
+				{ title: 'A plan', date: '1 December 2026', figures: [] },
 				{
 					title: 'A plan',
 					date: '1 December 2026',
-					figures: [{ screen: 'home', caption: 'The home page' }],
-					tests: { total: 3, passed: 2, failed: 1, notRun: 0 }
+					figures: [{ screen: 'home', caption: 'The home page' }]
 				}
 			]) {
 				const spec = parseReportSpec(reportStarter(template, facts));

@@ -14,7 +14,6 @@ import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, checkVersion, type ItemRow } from './items';
 import { findItem, visibleItemSql } from './resolve';
 import { screensMissing } from './screens';
-import { testingBlock } from './testing';
 import { releaseClaimsOn, requireCloseConfirmation } from './tracking';
 
 // -- TYPES -- //
@@ -23,11 +22,7 @@ export type Status = 'PLANNED' | 'IN PROGRESS' | 'IN REVIEW' | 'ON HOLD' | 'COMP
 export type StatusChange = { from: Status; to: Status; note: string };
 /** A child plan that followed its master, and one that stayed where it was with the reason. */
 export type FollowedChild = { ref: string; from: Status; to: Status };
-export type SkippedChild = {
-	ref: string;
-	reason:
-		'screens-missing' | 'tests-missing' | 'tests-not-run' | 'tests-failed' | 'tests-regression';
-};
+export type SkippedChild = { ref: string; reason: 'screens-missing' };
 export type CascadeResult = { followed: FollowedChild[]; skipped: SkippedChild[] };
 
 // -- CONSTANTS -- //
@@ -165,7 +160,7 @@ async function statusBeforeFollowedHold(
 /**
  * A master plan's manual status change carries to its suitable child plans in the same transaction (AFB-20261125-0906).
  * The children are locked in id order and read under the lock. A person's cascade skips the per-plan refusals; an agent's runs
- * the Screens and Testing checks per child, skips the ones that fail and must confirm a COMPLETED cascade, because closing a child
+ * the Screens check per child, skips the ones that fail and must confirm a COMPLETED cascade, because closing a child
  * releases the claims on it. A child's own change never moves its master, and a master's automatic moves do not cascade.
  */
 export async function followMaster(
@@ -211,17 +206,10 @@ export async function followMaster(
 		}
 		if (!target) continue;
 		if (target === 'COMPLETED') {
-			// The Screens and Testing rules are for agents, and they run per child as on a plan of its own (AFB-20261125-0906)
-			if (ctx.actor.kind !== 'person') {
-				if (await screensMissing(tx, kid.id)) {
-					result.skipped.push({ ref: kid.ref, reason: 'screens-missing' });
-					continue;
-				}
-				const tests = await testingBlock(tx, ctx, kid.id);
-				if (tests) {
-					result.skipped.push({ ref: kid.ref, reason: tests.reason });
-					continue;
-				}
+			// The Screens rule is for agents, and it runs per child as on a plan of its own (AFB-20261125-0906)
+			if (ctx.actor.kind !== 'person' && (await screensMissing(tx, kid.id))) {
+				result.skipped.push({ ref: kid.ref, reason: 'screens-missing' });
+				continue;
 			}
 		}
 		movers.push({ kid, target });
@@ -297,16 +285,6 @@ export async function setStatus(ctx: Ctx, raw: z.input<typeof setStatusInput>) {
 						"This plan changes what a person sees but its Screens tab is empty. Capture the finished screens first, or record a screens waiver that names why they can't be captured.",
 						{ reason: 'screens-missing' }
 					);
-				// A plan made since its project's Testing started has its test cases run and passing before an agent closes it
-				// (the owner's rule, 2026-11-27, AFB-20261127-0438). A person closing by hand is never refused for it
-				if (ctx.actor.kind !== 'person') {
-					const tests = await testingBlock(tx, ctx, it.id);
-					if (tests)
-						throw new OpError('COMPLETED_REFUSED', tests.message, {
-							reason: tests.reason,
-							cases: tests.cases
-						});
-				}
 			}
 			// An agent closing an item its session is not bound to is asked first, never refused (ADR-029). The refusals above come
 			// first, so nobody is asked to confirm something that would be refused anyway.

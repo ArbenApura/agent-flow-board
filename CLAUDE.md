@@ -150,7 +150,7 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 
 <!-- /afb:flow-align rules -->
 
-<!-- afb:flow-preferences 4.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
+<!-- afb:flow-preferences 5.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 
 ## Flow preferences (Agent Flow Board)
 
@@ -173,7 +173,7 @@ critics: auto
 
 auto-reviews: code, screens
 
-> **Do `/flow-critic`, `/flow-mockup` and `/flow-qa` show a pick card when your words do not settle the choice?**
+> **Do `/flow-critic` and `/flow-mockup` show a pick card when your words do not settle the choice?**
 >
 > - `on` (default): a card with the recommended choice first
 > - `off`: the recommended choice is taken and named in one line
@@ -190,23 +190,6 @@ pick-cards: on
 > - `screenshot`: marks up a screen that exists
 
 mockup-default: high
-
-### Testing
-
-> **Which run does a bare `/flow-qa` take?**
->
-> - `auto` (default): failed and owed cases, then a run sized to the plan
-> - `owed`: only the open owed lines
-> - `all`: the whole suite
-
-qa-default: auto
-
-> **Does a plan end with its test run?**
->
-> - `on` (default): the cases of the plan run at the end, after the audit
-> - `off`: no case runs; each becomes an open owed line and the gates are unaffected. A plan with a case that is not a UI case and did not run stays in review for you to close at the board
-
-end-of-plan-tests: on
 
 ### Browser
 

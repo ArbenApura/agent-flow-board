@@ -29,11 +29,8 @@ const data = (over: Record<string, unknown> = {}) => ({
 describe('itemTabsFrom', () => {
 	it('gives the tabs, their counts and the open tab for a loaded item', () => {
 		const got = itemTabsFrom(ITEM_ROUTE, data(), params('tab=docs'));
-		// The Children tab belongs to a master, the Testing tab to a plan with test cases or a tests waiver, and the Report tab
-		// to a plan with a report: this item has none of them
-		expect(got?.tabs).toEqual(
-			ITEM_TABS.filter((t) => t !== 'children' && t !== 'testing' && t !== 'report')
-		);
+		// The Children tab belongs to a master and the Report tab to a plan with a report: this item has neither
+		expect(got?.tabs).toEqual(ITEM_TABS.filter((t) => t !== 'children' && t !== 'report'));
 		expect(got?.counts).toEqual({
 			plan: 12,
 			children: 0,
@@ -41,7 +38,6 @@ describe('itemTabsFrom', () => {
 			docs: 2,
 			mockups: 1,
 			screens: 0,
-			testing: 0,
 			files: 0,
 			discussion: 0
 		});
@@ -87,35 +83,22 @@ describe('itemTabsFrom', () => {
 			docs: 0,
 			mockups: 0,
 			screens: 0,
-			testing: 0,
 			files: 0,
 			discussion: 0
 		});
 	});
-	it('shows the Testing tab with its count on a plan with test cases (AFB-20261127-0438), and hides it otherwise', () => {
-		const got = itemTabsFrom(
-			ITEM_ROUTE,
-			{ ...data(), testing: { shown: true, count: 2, view: null } },
-			params('tab=testing')
-		);
-		expect(got?.tabs).toContain('testing');
-		expect(got?.counts.testing).toBe(2);
-		expect(got?.active).toBe('testing');
-		const hidden = itemTabsFrom(
-			ITEM_ROUTE,
-			{ ...data(), testing: { shown: false, count: 0, view: null } },
-			params('tab=testing')
-		);
-		expect(hidden?.tabs).not.toContain('testing');
-		expect(hidden?.active).toBe('plan');
+	it('has no Testing tab (the feature was removed), and an old ?tab=testing link opens the plan', () => {
+		const got = itemTabsFrom(ITEM_ROUTE, data(), params('tab=testing'));
+		expect(got?.tabs).not.toContain('testing');
+		expect(got?.active).toBe('plan');
 	});
-	it('shows the Report tab after Testing on a plan with a report (AFB-20261128-1144), and opens the plan for a report that is gone', () => {
+	it('shows the Report tab after Screens on a plan with a report (AFB-20261128-1144), and opens the plan for a report that is gone', () => {
 		const got = itemTabsFrom(
 			ITEM_ROUTE,
-			{ ...data(), testing: { shown: true, count: 1, view: null }, report: { shown: true } },
+			{ ...data(), report: { shown: true } },
 			params('tab=report')
 		);
-		expect(got?.tabs.indexOf('report')).toBe((got?.tabs.indexOf('testing') ?? 0) + 1);
+		expect(got?.tabs.indexOf('report')).toBe((got?.tabs.indexOf('screens') ?? 0) + 1);
 		expect(got?.counts.report).toBeUndefined();
 		expect(got?.active).toBe('report');
 		const gone = itemTabsFrom(

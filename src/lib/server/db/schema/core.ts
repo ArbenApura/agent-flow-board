@@ -137,8 +137,6 @@ export const project = tenantTable(
 			.notNull()
 			.default(sql`'[]'::jsonb`),
 		staleDays: integer('stale_days').notNull().default(3),
-		/** When the Testing rules started for the project (AFB-20261127-0438): only plans created from then on are refused Completed for tests. Existing projects get the migration time. */
-		testingSince: timestamp('testing_since', { withTimezone: true }).notNull().defaultNow(),
 		/** The line under the title of this project's PDF reports (AFB-20261128-1144). Empty prints nothing. */
 		reportByline: text('report_byline').notNull().default(''),
 		/** The line at the bottom of each page of this project's PDF reports. Empty prints nothing. */

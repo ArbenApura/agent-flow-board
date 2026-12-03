@@ -93,6 +93,8 @@ docker compose up -d --build
 
 The `migrate` step runs first and the app starts only when it succeeded. Migrations only go forward. To go back to an older version, restore a backup taken before the update.
 
+**Upgrading past the removal of QA testing (migration 0069).** The test tables and their data are dropped. Delete the `testproofs` folder of the file storage once after the upgrade: the proof pictures in it are no longer listed anywhere, so no purge removes them. A computer whose bridge queued a test write while the board was away holds it in `agent-flow-board queue list`; drop it with `agent-flow-board queue drop <id>` so later writes are sent.
+
 ### A small server (4 GB or less)
 
 A build runs the server out of memory. Build somewhere else and let the server only run the image: `deploy/vps/deploy.ps1` builds on a developer's PC (`yarn run build` and `yarn run build:cli`), sends `build/` and `cli/`, and the server builds a small image from them (`Dockerfile.prebuilt`, with `compose.prebuilt.yaml` added on top of `compose.yaml`). Before it changes anything it takes a database dump into `~/afb-predeploy` (the newest 3 are kept) and keeps the running image as `agent-flow-board:previous`. It says Live only when the new container is healthy and the board answers. `compose.yaml` also caps each container's memory (database 1 GB, app 1.5 GB with a 1 GB JavaScript heap, proxy 192 MB) and makes the kernel stop the app before the database if memory ever runs out. On a server of 8 GB or more the caps are plenty of room and nothing here is needed: build from the source as above.

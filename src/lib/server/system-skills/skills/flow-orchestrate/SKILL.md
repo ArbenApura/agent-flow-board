@@ -98,7 +98,7 @@ Report, and nothing else:
 
 ## 7. The end, in `/flow` order, by the lead
 
-After the last wave the lead writes the `lessons` (add what the orchestration taught: a lane that was too wide, a contract that changed under a worker), records the held-back last step, then runs the finish line of `/flow-autopilot` section 6 in `/flow` order: the gates once over every file the plan changed (start the long ones in the background, the short scoped ones in parallel), the code review, the audit, the test run, the screens, then `work_stop`. Looking at a changed screen is the lead's (`/flow` step 5a); no worker drives a browser. Nothing is committed or pushed.
+After the last wave the lead writes the `lessons` (add what the orchestration taught: a lane that was too wide, a contract that changed under a worker), records the held-back last step, then runs the finish line of `/flow-autopilot` section 6 in `/flow` order: the gates once over every file the plan changed (start the long ones in the background, the short scoped ones in parallel), the code review, the audit, the screens, then `work_stop`. Looking at a changed screen is the lead's (`/flow` step 5a); no worker drives a browser. Nothing is committed or pushed.
 
 ## 8. The closing report
 

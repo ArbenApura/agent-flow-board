@@ -9,7 +9,6 @@ import { OpError } from '#lib/server/ops/context.js';
 import { childContext, pageError } from '#lib/server/web/ctx.js';
 import { itemMockups } from '#lib/server/web/itemMockups.js';
 import { itemScreens } from '#lib/server/web/itemScreens.js';
-import { itemTesting } from '#lib/server/web/itemTesting.js';
 import { itemReport } from '#lib/server/web/itemReport.js';
 
 // -- FUNCTIONS -- //
@@ -25,7 +24,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			denied: null,
 			mockups: null,
 			screens: null,
-			testing: null,
 			report: null
 		};
 	const ctx = await childContext(locals, org.id);
@@ -47,8 +45,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 		);
 		// The screenshots of this plan: a count always, the list when their tab is open
 		const screens = await itemScreens(ctx, d.item.ref, url.searchParams.get('tab') === 'screens');
-		// The test cases this plan adopted: a count always, the cases when the Testing tab is open (AFB-20261127-0438)
-		const testing = await itemTesting(ctx, d.item.ref, url.searchParams.get('tab') === 'testing');
 		// The PDF report of this plan, when it has one: its tab shows only then (AFB-20261128-1144)
 		const report = await itemReport(ctx, d.item.ref);
 		// The counts of the Files and Discussion tabs come with the first paint; the lists stream in below
@@ -67,7 +63,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			denied: null,
 			mockups,
 			screens,
-			testing,
 			report,
 			talk,
 			extras,
@@ -94,7 +89,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 				extras: null,
 				mockups: null,
 				screens: null,
-				testing: null,
 				report: null,
 				...pageError(e)
 			};

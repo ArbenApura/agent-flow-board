@@ -7,7 +7,6 @@ import { BETTER_AUTH_SECRET } from '$app/env/private';
 // IMPORTED CONSTANTS
 import { PROJECT_ASSET_KEY_PREFIX, REPORT_KEY_PREFIX } from '#lib/server/db/schema/reports.js';
 import { SCREEN_KEY_PREFIX } from '#lib/server/db/schema/screens.js';
-import { TEST_PROOF_KEY_PREFIX } from '#lib/server/db/schema/testing.js';
 // IMPORTED MODULES
 import { getStorage } from '#lib/server/adapters/index.js';
 import { verifySignedFile } from '#lib/server/adapters/storage.js';
@@ -18,14 +17,15 @@ import { isMockupKey } from '#lib/server/mockups/keys.js';
 /** Serves one stored file for a valid signed link and nothing else. Wrong, changed or expired links answer 404. */
 export const GET: RequestHandler = async ({ params, url }) => {
 	const store = getStorage();
-	// Mockup files are served only by the mockup routes, which send the isolating headers. Screenshots and test proofs only by
-	// the pictures route, which checks the plan's visibility
+	// Mockup files are served only by the mockup routes, which send the isolating headers. Screenshots only by the pictures
+	// route, which checks the plan's visibility. The testproofs folder of the removed Testing feature is never served, so
+	// pictures left in a storage that was not cleaned stay closed (AFB-20261203-0242)
 	const prefix = params.key.split('/')[0];
 	// A plan's report is served only by the pictures route too, for the same reason (AFB-20261128-1144)
 	if (
 		isMockupKey(params.key) ||
 		prefix === SCREEN_KEY_PREFIX ||
-		prefix === TEST_PROOF_KEY_PREFIX ||
+		prefix === 'testproofs' ||
 		prefix === REPORT_KEY_PREFIX ||
 		// The logo and font files of a project's report theme too (AFB-20261201-0048)
 		prefix === PROJECT_ASSET_KEY_PREFIX
