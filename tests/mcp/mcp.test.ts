@@ -239,7 +239,6 @@ describe('MCP server', () => {
 			'flow-commit',
 			'flow-update-skills',
 			'flow-screens',
-			'flow-report',
 			'flow-preferences'
 		]) {
 			const each = await call(client, 'workflow_get', { name });

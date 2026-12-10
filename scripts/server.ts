@@ -7,12 +7,17 @@
 //   yarn server restore full <dir> --confirm <database> --yes
 //   yarn server owner reset-password --org <slug> --email <address> [--password <new>] --confirm <database> --yes
 //   yarn server attachments purge-check-evidence --confirm <database> --yes   (one time: files of removed browser checks)
+//   yarn server attachments purge-report-files --confirm <database> --yes     (one time: files of removed PDF reports)
 //
 // A restore prints what it would do and stops unless --yes is given with --confirm naming the database it will change.
 // Settings come from the environment, the same names the app uses: DATABASE_URL (and DATABASE_OWNER_URL), DATABASE_BACKUP_URL
 // (a role that bypasses row level security, required on PostgreSQL), BACKUP_KEY, BACKUP_DIR, AFB_STORAGE_DIR.
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import {
+	PROJECT_ASSET_KEY_PREFIX,
+	REPORT_KEY_PREFIX
+} from '../src/lib/server/adapters/retiredKeys';
 import { diskStorage, s3Storage } from '../src/lib/server/adapters/storage';
 import { pgAdmin, sameDatabase, type Admin } from '../src/lib/server/backup/admin';
 import {
@@ -260,9 +265,38 @@ try {
 			removed++;
 		}
 		console.log(`Removed ${removed} file${removed === 1 ? '' : 's'}.`);
+	} else if (group === 'attachments' && command === 'purge-report-files') {
+		// One time, after the PDF reports were removed (AFB-20261210-1213): their tables are gone, so the files are found by folder.
+		// Reports lie in reports/<org>/<project>, theme logos and fonts in project-assets/<org>. The storage lists one folder at a
+		// time, so the folders come from every org and project the database still knows, the deletion log included.
+		await open();
+		const orgs = await admin!.query<{ id: string }>(
+			`select "id" from "org" union select "org_id" from "project_deletion_log" order by 1`
+		);
+		const projects = await admin!.query<{ org_id: string; id: string }>(
+			`select "org_id", "id" from "project"
+			 union select "org_id", "project_id" from "project_deletion_log" order by 1, 2`
+		);
+		const folders = [
+			...projects.map((p) => `${REPORT_KEY_PREFIX}/${p.org_id}/${p.id}`),
+			...orgs.map((o) => `${PROJECT_ASSET_KEY_PREFIX}/${o.id}`)
+		];
+		const keys = (await Promise.all(folders.map((f) => files.list(f)))).flat();
+		let bytes = 0;
+		for (const k of keys) bytes += (await files.size(k)) ?? 0;
+		confirmed([
+			`Delete ${keys.length} stored file${keys.length === 1 ? '' : 's'} (${bytes} bytes) of the removed PDF reports and report themes.`,
+			'Nothing else is touched. Run it again if it stops; it finishes what is left.'
+		]);
+		let removed = 0;
+		for (const k of keys) {
+			await files.delete(k);
+			removed++;
+		}
+		console.log(`Removed ${removed} file${removed === 1 ? '' : 's'}.`);
 	} else {
 		console.error(
-			'Usage:\n  yarn server backup run | list | verify <file>\n  yarn server restore org <file> [--replace] [--scratch-url <url>] --confirm <database> --yes\n  yarn server restore full <dir> --confirm <database> --yes\n  yarn server owner reset-password --org <slug> --email <address> [--password <new>] --confirm <database> --yes\n  yarn server attachments purge-check-evidence --confirm <database> --yes'
+			'Usage:\n  yarn server backup run | list | verify <file>\n  yarn server restore org <file> [--replace] [--scratch-url <url>] --confirm <database> --yes\n  yarn server restore full <dir> --confirm <database> --yes\n  yarn server owner reset-password --org <slug> --email <address> [--password <new>] --confirm <database> --yes\n  yarn server attachments purge-check-evidence --confirm <database> --yes\n  yarn server attachments purge-report-files --confirm <database> --yes'
 		);
 		process.exitCode = 1;
 	}

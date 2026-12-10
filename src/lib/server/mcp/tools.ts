@@ -910,7 +910,6 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				'flow-commit',
 				'flow-update-skills',
 				'flow-screens',
-				'flow-report',
 				'flow-preferences'
 			]),
 			file: z.enum(WORKFLOW_FILE_ARGS).optional(),

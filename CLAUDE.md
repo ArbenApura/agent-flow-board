@@ -63,7 +63,7 @@ The scale, the colour tokens and the layout rules are in `DESIGN.md` at the root
 8. Phones. Same type scale. Every tap target is at least 44 by 44 px, and nothing scrolls sideways.
 9. Look at the screen in both modes, at 1440 and 390 wide. A screen that only passed the type check has not been checked.
 
-A plan with a new or changed screen carries a sourced `design-brief` section (`/flow` section 2, step 4a), and no "UI changes" table, no mockup step (a mockup is made only when the person asks for one and is never a counted step) and no screenshot step (the end-of-plan capture to the Screens tab is the last act of a plan, not a step; only the report of a `report-at-end` key may follow it): see "Flow overrides for this repo" below. After a screen change the agent looks at it in the AFB Browser, and the person looks at the screen on localhost 7173.
+A plan with a new or changed screen carries a sourced `design-brief` section (`/flow` section 2, step 4a), and no "UI changes" table, no mockup step (a mockup is made only when the person asks for one and is never a counted step) and no screenshot step (the end-of-plan capture to the Screens tab is the last act of a plan, not a step): see "Flow overrides for this repo" below. After a screen change the agent looks at it in the AFB Browser, and the person looks at the screen on localhost 7173.
 
 ## Svelte and TypeScript style
 
@@ -103,14 +103,14 @@ The Notes area (`N-<n>`): `src/lib/server/ops/notes.ts` and `noteFolders.ts`, `s
 
 The Reviews area (AFB-20261128-1233, which of a plan's four reviews ran and whether each is still current): `src/lib/shared/reviews.ts` (the pure rules: only reviews that ran, the states clean, open and stale), `src/lib/server/db/schema/reviews.ts` (the table `item_review`, one row per finished review, append-only), `src/lib/server/ops/reviews.ts` (`recordReview`, `loadReviewMarks` in a fixed number of queries per page), `src/lib/server/mcp/reviewTools.ts` (tool `review_done`, the last act of every `/flow-critic` review of a plan), `item_get` and `/api/v1` answer `reviews`, `src/lib/board/item/ReviewMarks.svelte` (the plan page band) and the review icons of `src/lib/board/ItemLine.svelte`. A review summary is agent-written, untrusted and shown as plain text; the marks never block a status or a gate. A session keeps the tool list it started with, so `record` takes the same facts in its `review` field for a session that has no `review_done` (`reviewFields` in `reviewTools.ts`), `recordReview` adjusts near misses and names each in `adjusted`, and a review the log reports with no row (`reviewLogKind`, `unrecordedReviews`) gives `work_stop` a `reviewNotice` and `board_validate` a warning (AFB-20261129-0228); in Claude Code `/reload-plugins` refreshes a stale tool list.
 
-The Reports area (AFB-20261128-1144, one general-audience PDF for each plan, shown on the plan's Report tab): `src/lib/report/` (the spec, the wording checks, the HTML template, its fonts and the layout function, all pure code), `src/lib/theme/report.ts` (the PDF's fixed colours), `src/lib/server/ops/reports.ts`, `src/lib/server/api/reportRoutes.ts`, `src/lib/server/mcp/reportTools.ts` (tools `report_draft`, `report_get`), `src/lib/board/item/ReportTab.svelte`, the kinds `report` and `report-pdf` of `src/routes/pictures/`, and the bridge commands `agent-flow-board report init` and `report build` (`packages/bridge/src/report.ts`, `reportRender.ts`). The server owns the template and the bridge only prints it, so a template change needs no bridge release. A report is made only when the person types `/flow-report` or asks for one, or at the end of a plan when the preferences block below says `report-at-end: on` (or `ask`, after a yes on its card), and is never offered by `/flow` otherwise; the `report-` keys of that block (language, date format, colour, paper) reach the renderer through the `style` of the report spec (AFB-20261129-0041); its draft, pictures and PDF stay in the agent's scratch folder, never in the repo; and everything in a report is agent-written, so it is escaped in the HTML and shown as plain text. Report builder v2 and report themes (AFB-20261201-0048): `src/lib/report/layout.ts` (the page planner, one plain JavaScript source string spliced into the layout function and tested through `new Function`), `starter.ts` (the changelog and checklist starters and the theme sample), `theme.ts` (the closed theme schema, the contrast guard and the resolution order: the report's style, the project theme, the organisation kit, the board default), `src/lib/server/ops/reportThemes.ts` (theme get, set, versions, restore, preview, and the project's theme files), the tables `report_theme` (append-only versions) and `project_asset` (logo and font files under the `project-assets` prefix, in purge and backup), tools `report_theme_get` and `report_theme_set`, `src/lib/board/settings/ReportThemeEditor.svelte`, and the bridge commands `report attach` and `theme pull|push|import|preview` (`packages/bridge/src/theme.ts`). A themed report needs bridge 0.16.0, which fetches the theme files itself; a running session keeps its tool list, so the theme tools need `/reload-plugins` there, and `theme pull` and `theme push` are the path without them.
+PDF reports and report themes were removed (AFB-20261210-1213): no Report tab, no report tools, no `report` or `theme` bridge commands, no `/flow-report`. Migration 0070 dropped their tables; the files they left under the `reports` and `project-assets` folders of the file storage stay closed to the file route (`src/lib/server/adapters/retiredKeys.ts`) until `yarn server attachments purge-report-files` deletes them.
 
 ## Flow overrides for this repo
 
 The `/flow` skills shipped by the board are generic. These are the owner's rules for this repo only, and they win over the Design fit and Gates lines above and over any workflow text served by the board. `AGENTS.md` is a link to this file, so Codex, Gemini CLI and Antigravity read the same section.
 
 1. **No UI changes table, no screenshot steps and no mockup file** (no `design/*.html`, never a mockup, kit or screenshot saved in the repo) in any plan. The agent finds the changed screens itself, so no page list is ever typed. A plan with a visible change writes the `design-brief` section from the person's preferences, `DESIGN.md` and the similar components in the repo. **A mockup lives on the board**, not in the repo: on a plan with a visible change the plan's hand-over (no question in the text; where the harness has a GUI question tool it ends with the one choice card of `/flow` step 7, otherwise plain text; the agent waits for a go) never offers or recommends a mockup (owner, 2026-11-24, AFB-20261124-0926: mockups cost too many tokens and versions), and `/flow-mockup` makes one only when the person types it or asks for one in their own words (no Claude artifact any more). It is planning work and never a counted step. Instead the `design-brief` carries a Screen spec (layout, responsive widths, states, copy, motion, interaction, sample data and Acceptance looks; a tweak is one line), and at the end of a plan the finished screens are shown on the plan's Screens tab (rule 2). A build follows the mockup of its plan strictly (owner, 2026-11-11, AFB-20261110-2331): it reads the whole mockup HTML, lists what it shows in a `Mockup inventory` in the `design-brief`, and builds its structure, order, text, states and interactions with the project's real components. `DESIGN.md`, the tokens and the saved preferences win on colours, spacing, sizes and type, and the mockup's Free notes say what else may differ. Any other difference is shown to the person as one list at the end of the phase, and a mockup that adds a feature the plan does not contain is a stop. The person looks at the result on localhost 7173.
-2. **There are no browser checks on the board** (removed 2026-11-23, AFB-20261123-0936: no Checks tab, no check tools, no runner). An agent looks at a changed screen itself in the AFB Browser (`agent-flow-board browser`, the one shared browser of every flow plan since AFB-20261128-1126; a harness browser only under `browser: harness` or on the owner's word; `/flow` section 3 step 5a); looking is never a plan step and never a record. The one exception, and it is required (owner, 2026-11-25, AFB-20261125-0625: a plan that changed anything a person sees always ends with its screens on the Screens tab, or with a `screens-waiver` section that names a fixed reason; `board_validate` and `/flow-audit` report a visible plan with neither, and the board refuses COMPLETED for it; the final message carries a `Screens:` line) (owner, 2026-11-24, AFB-20261124-0926): as the last act of a plan that changed a screen (only the report of a `report-at-end` key may follow it), after the gates and the review, the agent captures the changed screens (1440 and 390, light and dark) and pushes them to the plan's Screens tab with `agent-flow-board screen push`, noting each Acceptance look in the picture's caption and note and pointing at it with numbered markers (data the board draws over the picture with a switch, written by the agent only, never drawn into the picture; owner, 2026-11-28, AFB-20261128-1126). It may ask the person once per site to sign in in the plain window of `agent-flow-board browser signin` (`work_waiting` kind `sign-in`), never types a password, token or code, never submits a form on the live board (7173 runs on the throwaway local database, where it may), and saves the pictures only in its scratch folder, never in the repo. `yarn test:checks` is the repo's own script and runs only when asked. The agent never starts, stops or restarts the person's 7173 or 7174.
+2. **There are no browser checks on the board** (removed 2026-11-23, AFB-20261123-0936: no Checks tab, no check tools, no runner). An agent looks at a changed screen itself in the AFB Browser (`agent-flow-board browser`, the one shared browser of every flow plan since AFB-20261128-1126; a harness browser only under `browser: harness` or on the owner's word; `/flow` section 3 step 5a); looking is never a plan step and never a record. The one exception, and it is required (owner, 2026-11-25, AFB-20261125-0625: a plan that changed anything a person sees always ends with its screens on the Screens tab, or with a `screens-waiver` section that names a fixed reason; `board_validate` and `/flow-audit` report a visible plan with neither, and the board refuses COMPLETED for it; the final message carries a `Screens:` line) (owner, 2026-11-24, AFB-20261124-0926): as the last act of a plan that changed a screen, after the gates and the review, the agent captures the changed screens (1440 and 390, light and dark) and pushes them to the plan's Screens tab with `agent-flow-board screen push`, noting each Acceptance look in the picture's caption and note and pointing at it with numbered markers (data the board draws over the picture with a switch, written by the agent only, never drawn into the picture; owner, 2026-11-28, AFB-20261128-1126). It may ask the person once per site to sign in in the plain window of `agent-flow-board browser signin` (`work_waiting` kind `sign-in`), never types a password, token or code, never submits a form on the live board (7173 runs on the throwaway local database, where it may), and saves the pictures only in its scratch folder, never in the repo. `yarn test:checks` is the repo's own script and runs only when asked. The agent never starts, stops or restarts the person's 7173 or 7174.
 3. **Visibility is the person's choice per item.** Create items with the board default and never make one public or private on your own.
 4. **The branch is `main`** and the base commit comes from this repo. No `feat/demo`, no `app.thehapr.com` or `demo.thehapr.com`, no step that waits on a push or runs on a demo host.
 5. **Be fast and accurate.** Decide with a recommended default, record it, move on; ask only what blocks and is the person's. Load `/coding-guidelines` before any Svelte, TypeScript or CSS change.
@@ -151,7 +151,7 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 
 <!-- /afb:flow-align rules -->
 
-<!-- afb:flow-preferences 5.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
+<!-- afb:flow-preferences 6.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 
 ## Flow preferences (Agent Flow Board)
 
@@ -200,46 +200,6 @@ mockup-default: high
 > - `harness`: the coding tool's own browser
 
 browser: afb
-
-### Reports
-
-> **Does a plan end with its PDF report on its own?**
->
-> - `off` (default): a report only when you type `/flow-report` or ask for one
-> - `on`: every plan ends with its report, after the screens
-> - `ask`: one card at the end of a plan asks whether to make it
-
-report-at-end: off
-
-> **Which language is a report written in?**
->
-> - `en` (default): English
-> - another language code written in Latin letters, such as `sq`, `de`, `fr`, `it` or `es`
-
-report-language: en
-
-> **How does the date of a report print?**
->
-> - `long` (default): 28 November 2026
-> - `short`: 28/11/2026
-> - `iso`: 2026-11-28
-
-report-date-format: long
-
-> **Which colour does a report use?**
->
-> - `org` (default): the organisation's colour
-> - a preset name of the board, such as `Teal`
-> - a six digit colour, such as `#0d9488`, always made readable by the board
-
-report-colour: org
-
-> **Which paper size does a report print on?**
->
-> - `a4` (default): A4
-> - `letter`: US Letter
-
-report-paper: a4
 
 ### Other
 

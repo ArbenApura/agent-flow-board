@@ -204,4 +204,31 @@ describe('the server command', () => {
 		expect(again.status, again.stderr).toBe(0);
 		expect(again.stdout).toContain('Removed 0 files.');
 	});
+
+	it('purges the files of the removed PDF reports by folder only when confirmed, and keeps every other file', async () => {
+		const files = join(dir, 'files');
+		const reports = join(files, 'reports', SEED.acme, SEED.checkout);
+		const assets = join(files, 'project-assets', SEED.acme);
+		mkdirSync(reports, { recursive: true });
+		mkdirSync(assets, { recursive: true });
+		writeFileSync(join(reports, 'r1.pdf'), 'an old report');
+		writeFileSync(join(reports, 'r1-p1.png'), 'its page');
+		writeFileSync(join(assets, 'logo.png'), 'a theme logo');
+		writeFileSync(join(files, 'keep-2.png'), 'a real attachment');
+		const plan = run(['attachments', 'purge-report-files']);
+		expect(plan.status, plan.stderr).toBe(2);
+		expect(plan.stdout).toContain('Delete 3 stored files');
+		expect(plan.stdout).toContain('Nothing was changed');
+		expect(existsSync(join(reports, 'r1.pdf'))).toBe(true);
+		const done = run(['attachments', 'purge-report-files', '--confirm', db.name, '--yes']);
+		expect(done.status, done.stderr).toBe(0);
+		expect(done.stdout).toContain('Removed 3 files.');
+		expect(readdirSync(reports)).toEqual([]);
+		expect(readdirSync(assets)).toEqual([]);
+		expect(existsSync(join(files, 'keep-2.png'))).toBe(true);
+		// A second run has nothing to do
+		const again = run(['attachments', 'purge-report-files', '--confirm', db.name, '--yes']);
+		expect(again.status, again.stderr).toBe(0);
+		expect(again.stdout).toContain('Removed 0 files.');
+	});
 });

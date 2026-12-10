@@ -9,7 +9,6 @@
 	// IMPORTED DEP-COMPONENTS
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import Compass from '@lucide/svelte/icons/compass';
-	import FileChartColumn from '@lucide/svelte/icons/file-chart-column';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
@@ -52,7 +51,6 @@
 		network: Network,
 		'git-commit-horizontal': GitCommitHorizontal,
 		'monitor-smartphone': MonitorSmartphone,
-		'file-chart-column': FileChartColumn,
 		'refresh-cw': RefreshCw,
 		'sliders-horizontal': SlidersHorizontal,
 		puzzle: Puzzle

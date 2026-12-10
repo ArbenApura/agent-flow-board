@@ -96,7 +96,6 @@ describe('workflow text', () => {
 			'flow-update-skills',
 			'flow-critic',
 			'flow-screens',
-			'flow-report',
 			'flow-preferences'
 		])
 			expect(workflowByName(name), name).toBeDefined();
@@ -239,7 +238,7 @@ describe('workflow text', () => {
 
 	it('serves flow-preferences with its block template and never tells it to claim an item (AFB-20261129-0014)', () => {
 		const body = workflowByName('flow-preferences')!.body;
-		expect(body).toContain('<!-- afb:flow-preferences 5.0.0 ');
+		expect(body).toContain('<!-- afb:flow-preferences 6.0.0 ');
 		expect(body).toContain('<!-- /afb:flow-preferences -->');
 		expect(body).toContain('Do not call work_start and do not call step_done');
 		expect(body).not.toContain('Call work_start for the item the user names before any edit');

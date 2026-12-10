@@ -20,9 +20,7 @@ import {
 	org,
 	orgDeletionLog,
 	project,
-	projectAsset,
 	projectDeletionLog,
-	report,
 	screen
 } from '../db/schema';
 import { withTenant } from '../db/tenant';
@@ -117,16 +115,6 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		.select({ key: screen.storageKey })
 		.from(screen)
 		.where(only(screen.projectId));
-	// The reports of plans (AFB-20261128-1144): each is a PDF and one picture for each page
-	const reportFiles = await tx
-		.select({ key: report.storageKey, pages: report.pageKeys })
-		.from(report)
-		.where(only(report.projectId));
-	// The logo and font files of a project's report theme (AFB-20261201-0048)
-	const themeFiles = await tx
-		.select({ key: projectAsset.storageKey })
-		.from(projectAsset)
-		.where(only(projectAsset.projectId));
 	return [
 		...files.map((f) => f.key),
 		...mockupFiles.flatMap((f) => (f.shot ? [f.key, f.shot] : [f.key])),
@@ -139,9 +127,7 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 				.filter((k): k is string => typeof k === 'string')
 		),
 		...pictures.map((f) => f.key),
-		...screenFiles.map((f) => f.key),
-		...reportFiles.flatMap((f) => [f.key, ...f.pages]),
-		...themeFiles.map((f) => f.key)
+		...screenFiles.map((f) => f.key)
 	];
 }
 

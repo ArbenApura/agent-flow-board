@@ -137,10 +137,6 @@ export const project = tenantTable(
 			.notNull()
 			.default(sql`'[]'::jsonb`),
 		staleDays: integer('stale_days').notNull().default(3),
-		/** The line under the title of this project's PDF reports (AFB-20261128-1144). Empty prints nothing. */
-		reportByline: text('report_byline').notNull().default(''),
-		/** The line at the bottom of each page of this project's PDF reports. Empty prints nothing. */
-		reportFooter: text('report_footer').notNull().default(''),
 		/** Set when an org Owner deletes the project (AFB-20261129-1151). It is hidden for everyone until it is restored or erased once the grace period ends. The key stays reserved meanwhile. */
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		/** Set when the purge claims the project. From then on it can no longer be restored. */

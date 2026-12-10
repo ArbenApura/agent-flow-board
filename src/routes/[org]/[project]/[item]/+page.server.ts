@@ -9,7 +9,6 @@ import { OpError } from '#lib/server/ops/context.js';
 import { childContext, pageError } from '#lib/server/web/ctx.js';
 import { itemMockups } from '#lib/server/web/itemMockups.js';
 import { itemScreens } from '#lib/server/web/itemScreens.js';
-import { itemReport } from '#lib/server/web/itemReport.js';
 
 // -- FUNCTIONS -- //
 
@@ -23,8 +22,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			extras: null,
 			denied: null,
 			mockups: null,
-			screens: null,
-			report: null
+			screens: null
 		};
 	const ctx = await childContext(locals, org.id);
 	try {
@@ -45,8 +43,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 		);
 		// The screenshots of this plan: a count always, the list when their tab is open
 		const screens = await itemScreens(ctx, d.item.ref, url.searchParams.get('tab') === 'screens');
-		// The PDF report of this plan, when it has one: its tab shows only then (AFB-20261128-1144)
-		const report = await itemReport(ctx, d.item.ref);
 		// The counts of the Files and Discussion tabs come with the first paint; the lists stream in below
 		const talk = await itemTalkCounts(ctx, d.item);
 		// Discussion, files and activity are not on the first tab, so they stream in after the page is sent
@@ -63,7 +59,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			denied: null,
 			mockups,
 			screens,
-			report,
 			talk,
 			extras,
 			detail: {
@@ -89,7 +84,6 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 				extras: null,
 				mockups: null,
 				screens: null,
-				report: null,
 				...pageError(e)
 			};
 		}

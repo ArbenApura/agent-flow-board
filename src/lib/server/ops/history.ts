@@ -17,7 +17,6 @@ import {
 	note,
 	noteFile,
 	noteFolder,
-	report,
 	screen,
 	task
 } from '../db/schema';
@@ -489,15 +488,6 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 					sql`${screen.itemId} in (select ${item.id} from ${item} where ${item.deletedAt} is not null and ${item.deletedAt} < ${cutoff})`
 				)
 		).map((s) => s.key);
-		// The report of a plan goes with the plan as well (cascade, AFB-20261128-1144): its PDF and its page pictures
-		const reportKeys = (
-			await tx
-				.select({ key: report.storageKey, pages: report.pageKeys })
-				.from(report)
-				.where(
-					sql`${report.itemId} in (select ${item.id} from ${item} where ${item.deletedAt} is not null and ${item.deletedAt} < ${cutoff})`
-				)
-		).flatMap((r) => [r.key, ...r.pages]);
 		const delItems = await tx
 			.delete(item)
 			.where(and(isNotNull(item.deletedAt), lt(item.deletedAt, cutoff)))
@@ -576,7 +566,7 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 			items: delItems.length,
 			tasks: delTasks.length,
 			notes: oldNotes.length,
-			keys: [...keys.map((k) => k.key), ...mockupKeys, ...noteKeys, ...screenKeys, ...reportKeys]
+			keys: [...keys.map((k) => k.key), ...mockupKeys, ...noteKeys, ...screenKeys]
 		};
 	});
 	// Files go after the rows, so a failure leaves a stray file and never a row pointing at nothing

@@ -25,7 +25,6 @@
 	} from '#lib/board/streams.js';
 	import Section from '#lib/settings/Section.svelte';
 	import StreamsEditor from '#lib/settings/StreamsEditor.svelte';
-	import ReportThemeEditor from '#lib/board/settings/ReportThemeEditor.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -269,14 +268,6 @@
 			>
 				<StreamsEditor bind:rows={streams} usage={data.usage} can={Boolean(can)} />
 			</Section>
-
-			<!-- THE REPORT THEME: THE LOOK OF EVERY REPORT OF THIS PROJECT (AFB-20261201-0048) -->
-			<ReportThemeEditor
-				{org}
-				projectKey={key}
-				data={tab === 'report-theme' ? data.reportTheme : null}
-				versions={data.themeVersions}
-			/>
 
 			<Section
 				id="activity"

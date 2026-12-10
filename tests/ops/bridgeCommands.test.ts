@@ -38,6 +38,8 @@ describe('the bridge commands of the Connect page', () => {
 	it('hold the commands a person was told about: mockups, held writes, hooks and stdio, and no browser check command', () => {
 		const joined = ALL.map((c) => c.command).join('\n');
 		expect(joined).not.toMatch(/agent-flow-board check /);
+		// The report and theme commands left with the PDF reports (AFB-20261210-1213)
+		expect(joined).not.toMatch(/agent-flow-board (report|theme) /);
 		for (const expected of [
 			'mockup push',
 			'queue list',
@@ -46,7 +48,6 @@ describe('the bridge commands of the Connect page', () => {
 			' mcp --server',
 			'browser start',
 			'screen push',
-			'report build',
 			'git-hook install'
 		])
 			expect(joined, expected).toContain(expected);

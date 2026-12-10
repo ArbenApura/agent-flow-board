@@ -22,7 +22,6 @@
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import PanelsTopLeft from '@lucide/svelte/icons/panels-top-left';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
-	import ScrollText from '@lucide/svelte/icons/scroll-text';
 
 	// -- REQUIRED PROPS -- //
 
@@ -59,7 +58,6 @@
 		docs: FileText,
 		mockups: PanelsTopLeft,
 		screens: GalleryThumbnails,
-		report: ScrollText,
 		activity: Activity,
 		files: Paperclip,
 		discussion: MessagesSquare

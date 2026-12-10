@@ -16,9 +16,9 @@ import { MIGRATIONS_DIR, migrate } from '../../src/lib/server/db/migrate';
 
 const LAST_OLD = '0060_screen_mime';
 /** Tables the security statements of the current code name that a later migration creates, stood in for while the old database is built. */
+// The report table of 0063 and the report theme tables of 0068 left the registry with 0070 (AFB-20261210-1213), so they need
+// no stand-in
 const LATER_TABLES = [
-	// The report table of 0063 (AFB-20261128-1144)
-	'report',
 	// The marker table of 0064 (AFB-20261128-1126)
 	'screen_mark',
 	// The review table of 0065 (AFB-20261128-1233)
@@ -26,10 +26,7 @@ const LATER_TABLES = [
 	// The reaction table of 0066 (AFB-20261128-1227)
 	'comment_reaction',
 	// The project deletion log of 0067 (AFB-20261129-1151)
-	'project_deletion_log',
-	// The report theme tables of 0068 (AFB-20261201-0048)
-	'report_theme',
-	'project_asset'
+	'project_deletion_log'
 ];
 const ORG = '00000000-0000-4000-8000-000000000001';
 const PROJ = '00000000-0000-4000-8000-000000000011';
@@ -139,7 +136,8 @@ describe('migration 0061_remove_qa_map', () => {
 			'0066_comment_reactions',
 			'0067_confused_spirit',
 			'0068_report_themes',
-			'0069_remove_testing'
+			'0069_remove_testing',
+			'0070_remove_reports'
 		]);
 
 		const items = await admin.query<{

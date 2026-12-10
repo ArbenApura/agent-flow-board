@@ -878,7 +878,7 @@ describe('the modules and the new skills keep their own rules', () => {
 		expect(hits).toEqual([]);
 	});
 
-	it('the preferences are ten named keys in flow, in the flow-preferences template, and below the safety list', () => {
+	it('the preferences are five named keys in flow, in the flow-preferences template, and below the safety list', () => {
 		const flow = skill('flow');
 		const keys = [
 			'critics',
@@ -887,13 +887,8 @@ describe('the modules and the new skills keep their own rules', () => {
 			'pick-cards',
 			'mockup-default',
 			// Which browser every flow skill drives (AFB-20261128-1126)
-			'browser',
-			// The report at the end of a plan and its look (AFB-20261129-0041)
-			'report-at-end',
-			'report-language',
-			'report-date-format',
-			'report-colour',
-			'report-paper'
+			'browser'
+			// The five report keys of AFB-20261129-0041 left with the PDF reports (AFB-20261210-1213)
 		];
 		// The block moved from flow-align to its own skill (AFB-20261129-0014)
 		const file = sources['flow-preferences'].find((f) => f.path === 'template.md')!.text;
@@ -906,13 +901,13 @@ describe('the modules and the new skills keep their own rules', () => {
 			expect(flow, k).toContain(`| \`${k}\` |`);
 			expect(template, k).toMatch(new RegExp(`^${k}: `, 'm'));
 		}
-		// Exactly the ten keys are key lines; a group heading and a note are never read as a key
+		// Exactly the five keys are key lines; a group heading and a note are never read as a key
 		const keyLines = template.split('\n').filter((l) => /^[a-z-]+: /.test(l));
 		expect(keyLines.map((l) => l.split(':')[0]).sort()).toEqual([...keys].sort());
 		for (const line of template.split('\n').filter((l) => l.startsWith('>') || l.startsWith('###')))
 			expect(line).not.toMatch(/^[a-z-]+: /);
 		// The block is versioned, the default browser is the AFB Browser and the default mockup is high fidelity, with ask as a choice
-		expect(template).toContain('<!-- afb:flow-preferences 5.0.0 ');
+		expect(template).toContain('<!-- afb:flow-preferences 6.0.0 ');
 		// The review key defaults to today's behaviour, and the old screens critique key is gone from the block's keys
 		expect(template).toMatch(/^auto-reviews: code, screens$/m);
 		// The two testing keys of 4.0.0 are deleted on upgrade (AFB-20261203-0242)
@@ -920,8 +915,20 @@ describe('the modules and the new skills keep their own rules', () => {
 			'**The keys `qa-default` and `end-of-plan-tests` (before 5.0.0) no longer exist'
 		);
 		expect(flow).toContain(
-			'the old keys `qa-default` and `end-of-plan-tests` are ignored without a word'
+			'the old keys `qa-default` and `end-of-plan-tests`, and the keys of the removed PDF reports `report-at-end`, `report-language`, `report-date-format`, `report-colour` and `report-paper`, are ignored without a word'
 		);
+		// The five report keys of 5.0.0 are deleted on upgrade (AFB-20261210-1213)
+		expect(file).toContain(
+			'**The keys `report-at-end`, `report-language`, `report-date-format`, `report-colour` and `report-paper` (before 6.0.0) no longer exist'
+		);
+		expect(template).not.toMatch(/^report-|### Reports/m);
+		// No served skill text sends an agent to a tool, a command or a skill of the removed PDF reports (flow-align keeps
+		// retired names, and the old keys are named only where they are ignored or deleted)
+		for (const [name, files] of Object.entries(sources))
+			for (const f of files.filter((f) => name !== 'flow-align' || f.path !== 'SKILL.md'))
+				expect(f.text, `${name}/${f.path}`).not.toMatch(
+					/flow-report|report_draft|report_get|report_theme_|agent-flow-board (report|theme) |Report tab|PDF report(?!s)/
+				);
 		// No served skill text sends an agent to a tool or a skill of the removed feature (flow-align keeps retired names)
 		for (const [name, files] of Object.entries(sources))
 			for (const f of files.filter((f) => name !== 'flow-align' || f.path !== 'SKILL.md'))
@@ -964,29 +971,6 @@ describe('the modules and the new skills keep their own rules', () => {
 			"or when the person's `auto-reviews` key lists them"
 		);
 		expect(prefs).toContain('| `/flow-preferences check` |');
-		// Every report key defaults to today's behaviour, and the report is still only on the person's request
-		for (const line of [
-			'report-at-end: off',
-			'report-language: en',
-			'report-date-format: long',
-			'report-colour: org',
-			'report-paper: a4'
-		])
-			expect(template).toMatch(new RegExp(`^${line}$`, 'm'));
-		expect(flow).toContain(
-			"A PDF report is made only on the person's own words or their `report-at-end` key, and never offered when that key is off or missing."
-		);
-		expect(flow).toContain(
-			'- Never make or offer a PDF report the person did not ask for in their own words or with their `report-at-end` key.'
-		);
-		const report = skill('flow-report');
-		expect(report).toContain("**only on the person's own request**");
-		expect(report).toContain(
-			'With that key off or missing, `/flow` never offers one, a build never ends with one'
-		);
-		expect(report).toContain('this skill never offers, asks or stops');
-		expect(report).not.toContain('Never offered or started by /flow.');
-		expect(skill('flow-autopilot')).toContain('`report-at-end: ask` is read as off here');
 		expect(template).toMatch(/^browser: afb$/m);
 		expect(template).toMatch(/^mockup-default: high$/m);
 		expect(template).toContain('> - `ask`: shows the choice every time');

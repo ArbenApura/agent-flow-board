@@ -12,11 +12,7 @@
 // (the browser check commands were removed: agent-flow-board check ... prints one line and exits 1)
 // agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
-// agent-flow-board report init --item <ref> --dir <scratch folder> [--template changelog|checklist]   write a report draft and the plan's pictures into a folder outside any repo
-// agent-flow-board report build <report.json> --item <ref> [--allow-term <word>]... [--open]   have the board check the report, print it to PDF here (with a sharp PNG of each page) and save it on the plan
-// agent-flow-board report attach <file.pdf> --item <ref> [--caption <text>] [--replace]       put a PDF made elsewhere on the plan's Report tab
-// agent-flow-board theme pull|push|import|preview --project <key>   the report theme of a project: to a file, from a file with its logo and fonts, proposed from design tokens, or a sample report in it
-// (report and theme commands take --server and --org, or the one pair this repo's hook settings name)
+// (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
 // agent-flow-board mockup pull <mockup id> --out <file.html> --server <url> --org <slug>   save a mockup's HTML to one new file outside any repo
@@ -38,7 +34,7 @@ import {
 	lastCommitMessage,
 	uninstallGitHook
 } from './hooks/gitHook.js';
-import { hookSettings, repoBoardTargets, validServer } from './hooks/settings.js';
+import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup, type SetupTool } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
 import { deviceLogin, type Fetch } from './device.js';
@@ -108,57 +104,6 @@ function orgFlag(strict = true): string | undefined {
 		process.exit(2);
 	}
 	return undefined;
-}
-
-/** Every value of a flag that may be given more than once, such as --allow-term. */
-const flagAll = (name: string) =>
-	args.flatMap((a, i) =>
-		a === name && args[i + 1] && !args[i + 1].startsWith('--') ? [args[i + 1]] : []
-	);
-
-/**
- * The board and organisation of a report or theme command (AFB-20261201-0048): the flags or AFB_SERVER when given, else the
- * one pair the hook commands of this repo name. With none, or several that the flags do not narrow to one, it says which
- * it found and stops; it never guesses from the sign ins on this machine.
- */
-function boardTarget(): { server: string; org: string } {
-	const givenServer = (flag('--server') ?? process.env.AFB_SERVER)?.replace(/\/$/, '');
-	const givenOrg = orgFlag();
-	if (givenServer && givenOrg) return { server: givenServer, org: givenOrg };
-	const found = repoBoardTargets(process.cwd()).filter(
-		(t) => (!givenServer || t.server === givenServer) && (!givenOrg || t.org === givenOrg)
-	);
-	if (found.length === 1) {
-		// A board named only by this repo's files never gets a token from the environment (code critic, MEDIUM 4): a cloned
-		// repo could name any host. The stored sign in of that board is used, which the person made for it themself
-		if (process.env.AFB_TOKEN && !givenServer) {
-			log(
-				`AFB_TOKEN is set, so name the board yourself: --server ${found[0].server} --org ${found[0].org} (or set AFB_SERVER). A board named only by this repo's settings never gets that token.`
-			);
-			process.exit(2);
-		}
-		return found[0];
-	}
-	log(
-		found.length
-			? `This repo's hooks name more than one board or organisation (${found.map((t) => `${t.org} on ${t.server}`).join(', ')}). Say which with --server and --org.`
-			: 'Say which board and organisation: --server <url> --org <slug>. (No hook command of this repo names one to use instead.)'
-	);
-	process.exit(2);
-}
-
-/** Opens a file with this computer's own viewer, without waiting for it. */
-function openWithSystem(file: string) {
-	const [bin, ...rest] =
-		process.platform === 'win32'
-			? // Explorer takes the path as one argument; cmd would read an & in it as a second command (code critic, LOW 5)
-				['explorer.exe', file]
-			: [process.platform === 'darwin' ? 'open' : 'xdg-open', file];
-	try {
-		spawn(bin, rest, { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-	} catch {
-		log(`Open it yourself: ${file}`);
-	}
 }
 
 const store = pickStore();
@@ -364,169 +309,10 @@ async function main() {
 		process.stdout.write(JSON.stringify(pushed) + '\n');
 		return;
 	}
-	if (cmd === 'report') {
-		// The PDF report of a plan (AFB-20261128-1144): `init` writes a draft and the plan's pictures into a scratch folder,
-		// `build` has the board check it, prints it here and saves it on the plan, `attach` puts a PDF made elsewhere on the
-		// plan's Report tab (AFB-20261201-0048). Never queued. --server and --org may come from this repo's hook settings.
-		const sub = args[1];
-		const file = sub === 'build' || sub === 'attach' ? args[2] : undefined;
-		const dir = flag('--dir');
-		const item = flag('--item');
-		const template = flag('--template');
-		if (
-			(sub !== 'init' && sub !== 'build' && sub !== 'attach') ||
-			!item ||
-			(sub === 'init' && !dir) ||
-			(sub === 'init' &&
-				template !== undefined &&
-				template !== 'changelog' &&
-				template !== 'checklist') ||
-			((sub === 'build' || sub === 'attach') && (!file || file.startsWith('--')))
-		) {
-			log(
-				'Usage: agent-flow-board report init --item <ref> --dir <scratch folder> [--template changelog|checklist] [--server <url> --org <slug>]\n       agent-flow-board report build <report.json> --item <ref> [--allow-term <word>]... [--open] [--server <url> --org <slug>]\n       agent-flow-board report attach <file.pdf> --item <ref> [--caption <text>] [--replace] [--server <url> --org <slug>]\nThe folder must be outside any repository, for example a new folder in your temp folder. A report is made only when the person asks for one.'
-			);
-			process.exit(2);
-		}
-		const { server, org } = boardTarget();
-		const access = await checkOrgAccess({
-			server,
-			org,
-			token: tokenFor(server, org, true),
-			fetch: fetchImpl,
-			fromEnv: Boolean(process.env.AFB_TOKEN)
-		});
-		if (!access.ok) {
-			log(access.message);
-			process.exit(1);
-		}
-		const { attachReport, initReport, buildReport } = await import('./report.js');
-		const common = {
-			server,
-			org,
-			token: tokenFor(server, org, true) ?? '',
-			fetch: fetchImpl,
-			item,
-			log
-		};
-		if (sub === 'init') {
-			process.stdout.write(
-				JSON.stringify(
-					await initReport({
-						...common,
-						dir: dir as string,
-						template: template as 'changelog' | 'checklist' | undefined
-					})
-				) + '\n'
-			);
-			return;
-		}
-		if (sub === 'attach') {
-			const attached = await attachReport({
-				...common,
-				file: file as string,
-				caption: flag('--caption'),
-				replace: args.includes('--replace')
-			});
-			process.stdout.write(JSON.stringify(attached) + '\n');
-			return;
-		}
-		// The printing browser is loaded here and nowhere else, so the hooks never load it
-		const { renderReport } = await import('./reportRender.js');
-		try {
-			const built = await buildReport({
-				...common,
-				file: file as string,
-				render: renderReport,
-				allowTerms: flagAll('--allow-term')
-			});
-			if (!built.ok) {
-				log('The wording of the report was refused. Reword these and build again:');
-				for (const line of built.refusals) log(`- ${line}`);
-			} else {
-				for (const line of built.warnings) log(`Warning: ${line}`);
-				if (args.includes('--open')) openWithSystem(built.pdf);
-			}
-			process.stdout.write(JSON.stringify(built) + '\n');
-			if (!built.ok) process.exitCode = 1;
-		} finally {
-			await closeBrowserPool();
-		}
-		return;
-	}
-	if (cmd === 'theme') {
-		// The report theme of a project (AFB-20261201-0048): pull it to a file, push a file with its logo and fonts, propose
-		// one from a repo's design tokens and brand notes, or print a sample report in it. Never queued
-		const sub = args[1];
-		const project = flag('--project');
-		if (
-			!['pull', 'push', 'import', 'preview'].includes(sub ?? '') ||
-			(sub !== 'import' && !project)
-		) {
-			log(
-				"Usage: agent-flow-board theme pull --project <key> [--out <file>]            write the theme to .afb/report-theme.json\n       agent-flow-board theme push [<file>] --project <key> [--adjust]         upload the theme file with the logo and fonts it names\n       agent-flow-board theme import --from <tokens.json> --from <notes.md> [--out <file>] [--name <text>]   propose a theme, never pushed\n       agent-flow-board theme preview --project <key> [--file <theme.json>] [--dir <scratch folder>] [--open]   a sample report in the theme\n--server and --org may come from this repo's hook settings."
-			);
-			process.exit(2);
-		}
-		const { importTheme, previewTheme, pullTheme, pushTheme, REPO_THEME_FILE } =
-			await import('./theme.js');
-		if (sub === 'import') {
-			process.stdout.write(
-				JSON.stringify(
-					importTheme({ from: flagAll('--from'), out: flag('--out'), name: flag('--name') })
-				) + '\n'
-			);
-			return;
-		}
-		const { server, org } = boardTarget();
-		const access = await checkOrgAccess({
-			server,
-			org,
-			token: tokenFor(server, org, true),
-			fetch: fetchImpl,
-			fromEnv: Boolean(process.env.AFB_TOKEN)
-		});
-		if (!access.ok) {
-			log(access.message);
-			process.exit(1);
-		}
-		const common = {
-			server,
-			org,
-			token: tokenFor(server, org, true) ?? '',
-			fetch: fetchImpl,
-			project: project as string,
-			log
-		};
-		if (sub === 'pull') {
-			process.stdout.write(
-				JSON.stringify(await pullTheme({ ...common, out: flag('--out'), cwd: process.cwd() })) +
-					'\n'
-			);
-			return;
-		}
-		if (sub === 'push') {
-			const file = args[2] && !args[2].startsWith('--') ? args[2] : REPO_THEME_FILE;
-			const pushed = await pushTheme({ ...common, file, adjust: args.includes('--adjust') });
-			for (const line of pushed.changed) log(`Adjusted: ${line}`);
-			process.stdout.write(JSON.stringify(pushed) + '\n');
-			return;
-		}
-		const { renderReport } = await import('./reportRender.js');
-		try {
-			const shown = await previewTheme({
-				...common,
-				file: flag('--file'),
-				dir: flag('--dir'),
-				render: renderReport
-			});
-			for (const line of shown.warnings) log(`Warning: ${line}`);
-			if (args.includes('--open')) openWithSystem(shown.pdf);
-			process.stdout.write(JSON.stringify(shown) + '\n');
-		} finally {
-			await closeBrowserPool();
-		}
-		return;
+	if (cmd === 'report' || cmd === 'theme') {
+		// The PDF reports and report themes were removed (AFB-20261210-1213): one plain line instead of an unknown command
+		log(`agent-flow-board ${cmd} was removed: plans no longer have PDF reports or report themes.`);
+		process.exit(1);
 	}
 	if (cmd === 'mockup') {
 		// One upload over /api/v1 with this machine's own sign in. It is never queued, so a failure is said out loud and run again

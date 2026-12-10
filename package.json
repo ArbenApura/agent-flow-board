@@ -97,7 +97,6 @@
 		"drizzle-zod": "^0.8.3",
 		"markdown-it": "^15.0.2",
 		"nodemailer": "^10.1.1",
-		"pdfjs-dist": "^6.5.438",
 		"pg": "^8.23.1",
 		"pg-boss": "^12.38.0",
 		"svelte-sonner": "^1.2.1",

@@ -4,7 +4,7 @@
 
 Each key sits under a note of its own: a bold plain question on the first line, an empty `>` line, then one bulleted line for each allowed value saying what it does, with (default) on the default of the `flow` table. A blank line separates the note from its `key: value` line, and a key's line holds the key, a colon, one space and the value, nothing else. A repo's formatter may add a blank line after the opening marker and before the closing one: that is the same block, and a later run leaves those lines as they are.
 
-<!-- afb:flow-preferences 5.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
+<!-- afb:flow-preferences 6.0.0 (written by /flow-preferences; change a value here, or run /flow-preferences to answer the questions again) -->
 ## Flow preferences (Agent Flow Board)
 
 > One `key: value` per line. Change a value on its line, or run `/flow-preferences` to answer the questions again. The choices of each key are listed above it, and (default) marks the one used when the line is missing.
@@ -52,46 +52,6 @@ mockup-default: high
 > - `harness`: the coding tool's own browser
 
 browser: afb
-
-### Reports
-
-> **Does a plan end with its PDF report on its own?**
->
-> - `off` (default): a report only when you type `/flow-report` or ask for one
-> - `on`: every plan ends with its report, after the screens
-> - `ask`: one card at the end of a plan asks whether to make it
-
-report-at-end: off
-
-> **Which language is a report written in?**
->
-> - `en` (default): English
-> - another language code written in Latin letters, such as `sq`, `de`, `fr`, `it` or `es`
-
-report-language: en
-
-> **How does the date of a report print?**
->
-> - `long` (default): 28 November 2026
-> - `short`: 28/11/2026
-> - `iso`: 2026-11-28
-
-report-date-format: long
-
-> **Which colour does a report use?**
->
-> - `org` (default): the organisation's colour
-> - a preset name of the board, such as `Teal`
-> - a six digit colour, such as `#0d9488`, always made readable by the board
-
-report-colour: org
-
-> **Which paper size does a report print on?**
->
-> - `a4` (default): A4
-> - `letter`: US Letter
-
-report-paper: a4
 <!-- /afb:flow-preferences -->
 
 ## Upgrading the block (the one closed change to it)
@@ -101,10 +61,11 @@ A block is older when its opening marker is `afb:flow-align prefs` (the name of 
 1. Read each `key: value` line between the old markers before you write anything, and keep the list in the report.
 2. In the new block, each of those keys gets the person's value, exactly as written. A key the old block did not have gets the person's answer from the questions of `SKILL.md` section 4, or the default of the block above when those questions could not be shown.
 3. Never change a value, also one the `/flow` table does not allow: carry it over and report it. A value that is not allowed is then asked again by the check of `SKILL.md` section 4a (the order is upgrade, format repair, missing keys, not-allowed values); unanswered, it stays as written. A value changes only when the person answers a question of `/flow-preferences`, or names the value, or by a format repair that keeps its meaning (a fixed word written in the table's case, spacing around the colon), which the report lists.
-4. Except for the keys of rules 5a and 5b, a line between the old markers that is neither one of the keys nor a note or a heading of the block (the person's own remark, a key that no longer exists) is kept, word for word, at the end of the new block under a `### Other` heading, and listed.
+4. Except for the keys of rules 5a, 5b and 5c, a line between the old markers that is neither one of the keys nor a note or a heading of the block (the person's own remark, a key that no longer exists) is kept, word for word, at the end of the new block under a `### Other` heading, and listed.
 5. Keys that sit outside the markers are never moved or changed. When a key is both inside and outside, list it: the `/flow` rule says which one wins.
 5a. **The key `end-of-plan-screens-critic` (before 4.0.0) is replaced by `auto-reviews`, and its line is never deleted.** Its value `on` gives `auto-reviews: code, screens` and `off` gives `auto-reviews: code`. The old line is kept, never deleted: when it sat inside the markers it goes under `### Other` as a note line (`> end-of-plan-screens-critic: on, superseded by auto-reviews and no longer read`), so the key and its value stay as the person wrote them and it is never read as a key; when it sat outside the markers it stays in place, untouched. The report names it once. Any other old value is not mapped: `auto-reviews` is asked, and with no question tool it takes its default and the report says so.
 5b. **The keys `qa-default` and `end-of-plan-tests` (before 5.0.0) no longer exist: the flow has no test cases and no test run.** Inside the markers their lines, the notes above them and the `### Testing` heading are deleted, also where an earlier upgrade left one of them under `### Other`; nothing replaces them. A copy outside the markers is left untouched. The report names both once, with the values that were removed.
+5c. **The keys `report-at-end`, `report-language`, `report-date-format`, `report-colour` and `report-paper` (before 6.0.0) no longer exist: the board has no PDF reports.** Inside the markers their lines, the notes above them and the `### Reports` heading are deleted, also where an earlier upgrade left one of them under `### Other`; nothing replaces them. A copy outside the markers is left untouched. The report names them once, with the values that were removed.
 6. A block already at the version above and clean under the check of `SKILL.md` section 4a is left exactly as it is, so a second run changes nothing.
 
 The safe writing of `SKILL.md` section 5 applies (the backup first), and the report says in one line the old and the new version and each key added with its value. Never remove, reword or move the block for any other reason, so values the person edited survive.

@@ -29,8 +29,8 @@ const data = (over: Record<string, unknown> = {}) => ({
 describe('itemTabsFrom', () => {
 	it('gives the tabs, their counts and the open tab for a loaded item', () => {
 		const got = itemTabsFrom(ITEM_ROUTE, data(), params('tab=docs'));
-		// The Children tab belongs to a master and the Report tab to a plan with a report: this item has neither
-		expect(got?.tabs).toEqual(ITEM_TABS.filter((t) => t !== 'children' && t !== 'report'));
+		// The Children tab belongs to a master: this item is not one
+		expect(got?.tabs).toEqual(ITEM_TABS.filter((t) => t !== 'children'));
 		expect(got?.counts).toEqual({
 			plan: 12,
 			children: 0,
@@ -92,23 +92,15 @@ describe('itemTabsFrom', () => {
 		expect(got?.tabs).not.toContain('testing');
 		expect(got?.active).toBe('plan');
 	});
-	it('shows the Report tab after Screens on a plan with a report (AFB-20261128-1144), and opens the plan for a report that is gone', () => {
+	it('has no Report tab (PDF reports were removed, AFB-20261210-1213), and an old ?tab=report link opens the plan', () => {
 		const got = itemTabsFrom(
 			ITEM_ROUTE,
 			{ ...data(), report: { shown: true } },
 			params('tab=report')
 		);
-		expect(got?.tabs.indexOf('report')).toBe((got?.tabs.indexOf('screens') ?? 0) + 1);
-		expect(got?.counts.report).toBeUndefined();
-		expect(got?.active).toBe('report');
-		const gone = itemTabsFrom(
-			ITEM_ROUTE,
-			{ ...data(), report: { shown: false } },
-			params('tab=report')
-		);
-		expect(gone?.tabs).not.toContain('report');
-		expect(gone?.active).toBe('plan');
-		expect(itemTabsFrom(ITEM_ROUTE, data(), params('tab=report'))?.active).toBe('plan');
+		expect(got?.tabs).not.toContain('report');
+		expect(got?.active).toBe('plan');
+		expect(parseItemTab('report')).toBe('plan');
 	});
 });
 

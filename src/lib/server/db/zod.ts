@@ -44,7 +44,6 @@ import {
 	MAX_REVIEW_COUNT,
 	MAX_REVIEW_CRITICS,
 	MAX_REVIEW_SUMMARY,
-	report,
 	screen,
 	screenMark,
 	SETUP_KEYS,
@@ -94,7 +93,6 @@ export const mockupKitSelect = createSelectSchema(mockupKit);
 export const mockupKitAssetSelect = createSelectSchema(mockupKitAsset);
 export const mockupPartSelect = createSelectSchema(mockupPart);
 export const screenSelect = createSelectSchema(screen);
-export const reportSelect = createSelectSchema(report);
 
 // -- SCREENS (AFB-20261124-0926): THE ONE INPUT SCHEMA OF THE UI, /api/v1, MCP AND THE BRIDGE -- //
 

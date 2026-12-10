@@ -14,7 +14,6 @@ export const ITEM_TABS = [
 	'docs',
 	'mockups',
 	'screens',
-	'report',
 	'files',
 	'discussion',
 	// The history of the plan comes last, after the tabs a person works in (owner, 2026-11-29)
@@ -41,7 +40,6 @@ export const ITEM_TAB_LABEL: Record<ItemTab, string> = {
 	docs: 'Documents',
 	mockups: 'Mockups',
 	screens: 'Screens',
-	report: 'Report',
 	activity: 'Activity',
 	files: 'Files',
 	discussion: 'Discussion'
@@ -55,7 +53,6 @@ export const ITEM_TAB_GROUP: Record<ItemTab, ItemTabGroup> = {
 	docs: 'plan',
 	mockups: 'evidence',
 	screens: 'evidence',
-	report: 'evidence',
 	files: 'talk',
 	discussion: 'talk',
 	activity: 'history'
@@ -110,14 +107,10 @@ export function itemTabsFrom(
 	const kids =
 		family && isRecord(family.kids) && typeof item.id === 'string' ? family.kids[item.id] : null;
 	const kidCount = length(kids);
-	// The Report tab shows on a plan that has a PDF report (AFB-20261128-1144), so a plan without one shows no empty tab
-	const report = isRecord(data.report) ? data.report : null;
-	const reportShown = report?.shown === true;
 	// The Files and Discussion counts arrive with the first paint, while their lists stream in after it
 	const talk = isRecord(data.talk) ? data.talk : null;
-	const tabs = ITEM_TABS.filter(
-		(t) => (t !== 'children' || kidCount > 0) && (t !== 'report' || reportShown)
-	);
+	const tabs = ITEM_TABS.filter((t) => t !== 'children' || kidCount > 0);
+	// An old link to the removed Report tab (AFB-20261210-1213) is not one of ours, so it opens the plan
 	const asked = parseItemTab(params.get('tab'));
 	// The item's own last update: every write to the plan touches it. It arrives as a Date from the server and as text in a test
 	const updated = item.updatedAt;
@@ -140,11 +133,6 @@ export function itemTabsFrom(
 			files: typeof talk?.files === 'number' ? talk.files : 0,
 			discussion: typeof talk?.discussion === 'number' ? talk.discussion : 0
 		},
-		// A hidden tab in the address (Report on a plan with no report) shows the plan
-		active: hiddenItemTab(asked, reportShown) ? 'plan' : asked
+		active: asked
 	};
 }
-
-/** True when the tab asked for is one this plan does not show, so the page opens the plan instead. */
-export const hiddenItemTab = (asked: ItemTab, reportShown: boolean) =>
-	asked === 'report' && !reportShown;

@@ -1,0 +1,140 @@
+// THE MIGRATION THAT REMOVES THE PDF REPORTS (AFB-20261210-1213): IT RUNS OVER A DATABASE THAT STILL HOLDS REPORTS AND THEMES
+// A database is built to migration 0069, filled with a report, a report theme, a theme file and a project byline and footer,
+// then migrated to the end as the NON-SUPERUSER owner, bound by forced row level security like production. Only a throwaway
+// database on the embedded server is used.
+
+// IMPORTED DEP-MODULES
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
+// IMPORTED MODULES
+import { MIGRATIONS_DIR, migrate } from '../../src/lib/server/db/migrate';
+
+// -- CONSTANTS -- //
+
+const LAST_OLD = '0069_remove_testing';
+const REPORT_TABLES = ['report', 'report_theme', 'project_asset'];
+const ORG = '00000000-0000-4000-8000-000000000001';
+const PROJ = '00000000-0000-4000-8000-000000000011';
+const ITEM = '00000000-0000-4000-8000-000000000101';
+
+// -- FUNCTIONS -- //
+
+describe('migration 0070_remove_reports', () => {
+	const { port } = inject('afbPg');
+	const name = `afb_rmrep_${randomBytes(5).toString('hex')}`;
+	const url = (user: string, password: string, database = name) =>
+		`postgres://${user}:${password}@localhost:${port}/${database}`;
+	let admin: pg.Pool;
+	let owner: pg.Pool;
+	let oldDir = '';
+
+	const run = async (dir: string) => {
+		const client = await owner.connect();
+		try {
+			return await migrate(
+				{
+					exec: async (s) => void (await client.query(s)),
+					query: async <T extends Record<string, unknown>>(s: string, p?: unknown[]) =>
+						(await client.query(s, p)).rows as T[]
+				},
+				dir
+			);
+		} finally {
+			client.release();
+		}
+	};
+
+	beforeAll(async () => {
+		const root = new pg.Pool({ connectionString: url('postgres', 'pw', 'postgres'), max: 1 });
+		await root.query(`CREATE DATABASE "${name}" OWNER afb_owner`);
+		await root.end();
+		admin = new pg.Pool({ connectionString: url('postgres', 'pw'), max: 2 });
+		await admin.query(`ALTER SCHEMA public OWNER TO afb_owner`);
+		owner = new pg.Pool({ connectionString: url('afb_owner', 'own'), max: 2 });
+		// A copy of the migrations up to the last old one
+		oldDir = mkdtempSync(join(tmpdir(), 'afb-mig-'));
+		mkdirSync(join(oldDir, 'meta'));
+		const journal = JSON.parse(
+			readFileSync(join(MIGRATIONS_DIR, 'meta', '_journal.json'), 'utf8')
+		) as { entries: { tag: string }[] };
+		const upto = journal.entries.findIndex((e) => e.tag === LAST_OLD);
+		expect(upto).toBeGreaterThan(0);
+		const kept = journal.entries.slice(0, upto + 1);
+		for (const e of kept)
+			copyFileSync(join(MIGRATIONS_DIR, `${e.tag}.sql`), join(oldDir, `${e.tag}.sql`));
+		writeFileSync(
+			join(oldDir, 'meta', '_journal.json'),
+			JSON.stringify({ ...journal, entries: kept })
+		);
+	}, 60_000);
+
+	afterAll(async () => {
+		await owner.end();
+		await admin.end();
+		rmSync(oldDir, { recursive: true, force: true });
+		const drop = new pg.Pool({ connectionString: url('postgres', 'pw', 'postgres'), max: 1 });
+		try {
+			await drop.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+		} catch {
+			/* The server removes everything when the run ends */
+		} finally {
+			await drop.end();
+		}
+	});
+
+	it('drops the report tables and the project report columns, and keeps the plan and the project', async () => {
+		await run(oldDir);
+		await admin.query(`INSERT INTO org (id, name, slug) VALUES ('${ORG}', 'Org A', 'a')`);
+		await admin.query(
+			`INSERT INTO project (id, org_id, key, name, report_byline, report_footer)
+			 VALUES ('${PROJ}', '${ORG}', 'AAA', 'A one', 'Prepared by A', 'A company')`
+		);
+		await admin.query(
+			`INSERT INTO item (id, org_id, project_id, number, ref, title) VALUES ('${ITEM}', '${ORG}', '${PROJ}', 1, 'AAA-1', 'A plan')`
+		);
+		const scope = `'${ORG}', '${PROJ}'`;
+		await admin.query(
+			`INSERT INTO report (org_id, project_id, item_id, title, spec, storage_key, page_keys, pages, size, checksum)
+			 VALUES (${scope}, '${ITEM}', 'A report', '{}', 'reports/a/b/r.pdf', '["reports/a/b/r-p1.png"]', 1, 10, 'x')`
+		);
+		await admin.query(
+			`INSERT INTO report_theme (org_id, project_id, version, theme) VALUES (${scope}, 1, '{}')`
+		);
+		await admin.query(
+			`INSERT INTO project_asset (org_id, project_id, kind, mime, storage_key, size, sha256, name)
+			 VALUES (${scope}, 'logo', 'image/png', 'project-assets/a/l.png', 1, 'x', 'logo.png')`
+		);
+		// On the live database these are forced tenant tables with policies for the runtime role only; the current code no longer
+		// lists them, so that state is set here as production has it
+		for (const t of REPORT_TABLES) {
+			await admin.query(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`);
+			await admin.query(`ALTER TABLE ${t} FORCE ROW LEVEL SECURITY`);
+			await admin.query(
+				`CREATE POLICY tenant_isolation ON ${t} FOR ALL TO app_runtime USING (false)`
+			);
+		}
+
+		expect(await run(MIGRATIONS_DIR)).toEqual(['0070_remove_reports']);
+
+		const tables = await admin.query<{ table_name: string }>(
+			`select table_name from information_schema.tables where table_schema = 'public'`
+		);
+		const have = new Set(tables.rows.map((r) => r.table_name));
+		for (const t of REPORT_TABLES) expect(have.has(t), t).toBe(false);
+		const columns = await admin.query(
+			`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'project'
+			 and column_name in ('report_byline', 'report_footer')`
+		);
+		expect(columns.rows).toEqual([]);
+		for (const t of ['project', 'item']) {
+			const rows = await admin.query<{ n: number }>(`select count(*)::int as n from ${t}`);
+			expect(rows.rows[0].n, t).toBe(1);
+		}
+		// A second run finds nothing to do
+		expect(await run(MIGRATIONS_DIR)).toEqual([]);
+	}, 120_000);
+});

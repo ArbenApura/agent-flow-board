@@ -8,7 +8,7 @@ import { BRIDGE_PROGRAM } from './bridgeInstall';
 // -- TYPES -- //
 
 export type CommandKind =
-	'Sign in' | 'Hooks' | 'Browser' | 'Mockups' | 'Screens and reports' | 'Held writes' | 'Stdio';
+	'Sign in' | 'Hooks' | 'Browser' | 'Mockups' | 'Screens' | 'Held writes' | 'Stdio';
 export type BridgeCommand = { kind: CommandKind; command: string; text: string };
 
 // -- CONSTANTS -- //
@@ -18,7 +18,7 @@ export const COMMAND_KINDS: readonly CommandKind[] = [
 	'Hooks',
 	'Browser',
 	'Mockups',
-	'Screens and reports',
+	'Screens',
 	'Held writes',
 	'Stdio'
 ];
@@ -165,19 +165,9 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 		text: 'Save the project style kit (its built stylesheet and fonts).'
 	},
 	{
-		kind: 'Screens and reports',
+		kind: 'Screens',
 		args: 'screen push <file.png> --server {server} --org {org} --item <ref> --screen <slug> --mode light|dark --width <px>',
 		text: 'Upload one picture to a plan’s Screens tab, with the markers saved beside it.'
-	},
-	{
-		kind: 'Screens and reports',
-		args: 'report init --item <ref> --dir <folder> --server {server} --org {org}',
-		text: 'Write a report draft and the plan’s screen pictures into a scratch folder outside any repository.'
-	},
-	{
-		kind: 'Screens and reports',
-		args: 'report build <report.json> --item <ref> --server {server} --org {org}',
-		text: 'Print the report to an A4 PDF on this computer and keep it on the plan’s Report tab.'
 	}
 ];
 
