@@ -447,6 +447,8 @@ describe('REST API', () => {
 				'DELETE /orgs/{org}/decisions/{id}',
 				'DELETE /orgs/{org}/screens/{id}',
 				'PATCH /orgs/{org}/items/{item}/steps/{key}',
+				// Evidence pictures are an agent's too (another plan's route, marked by that plan)
+				'POST /orgs/{org}/evidence',
 				'POST /orgs/{org}/items/{item}/decisions',
 				'POST /orgs/{org}/items/{item}/phases',
 				'POST /orgs/{org}/items/{item}/record',
