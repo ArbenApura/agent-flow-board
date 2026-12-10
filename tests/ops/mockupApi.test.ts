@@ -78,10 +78,12 @@ describe('mockup endpoints', () => {
 			query?: Record<string, string>;
 			bytes?: Uint8Array;
 			key?: string;
+			token?: string;
 		} = {}
 	): Promise<ApiResponse> => {
 		const headers = new Headers();
 		if (o.key) headers.set('idempotency-key', o.key);
+		if (o.token) headers.set('authorization', `Bearer ${o.token}`);
 		return handleApi(
 			{
 				method,
@@ -99,6 +101,17 @@ describe('mockup endpoints', () => {
 		);
 	};
 	const b = (r: ApiResponse) => r.body as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+	/** Version notes and plan links are an agent's to write (AFB-20261210-1221): a member's token stands in for it. */
+	let memberToken: string | undefined;
+	const agent = async () => {
+		memberToken ??= b(
+			await call('POST', `${base()}/tokens`, {
+				as: 'member',
+				body: { name: 'mockup agent', permissions: ['read', 'write'] }
+			})
+		).token as string;
+		return memberToken;
+	};
 
 	beforeAll(async () => {
 		db = await makePostgres();
@@ -160,8 +173,13 @@ describe('mockup endpoints', () => {
 		});
 		expect(b(again).version.id).toBe(b(made).version.id);
 		const id = b(made).mockup.id as string;
-		const notes = await call('PUT', `${base()}/mockups/${id}/versions/1/notes`, {
+		const byPerson = await call('PUT', `${base()}/mockups/${id}/versions/1/notes`, {
 			as: 'member',
+			body: { keepNotes: 'Keep the nav.' }
+		});
+		expect(byPerson.status).toBe(403);
+		const notes = await call('PUT', `${base()}/mockups/${id}/versions/1/notes`, {
+			token: await agent(),
 			body: { keepNotes: 'Keep the nav.', freeNotes: 'Colours free.' }
 		});
 		expect(notes.status).toBe(200);
@@ -196,8 +214,12 @@ describe('mockup endpoints', () => {
 				).status
 			).toBe(400);
 		expect(
-			(await call('PUT', `${base()}/mockups/${id}/versions/x/notes`, { as: 'member', body: {} }))
-				.status
+			(
+				await call('PUT', `${base()}/mockups/${id}/versions/x/notes`, {
+					token: await agent(),
+					body: {}
+				})
+			).status
 		).toBe(400);
 		await call('POST', `${base()}/mockups`, { as: 'member', query: { mockup: id }, bytes: PAGE });
 		const restored = await call('POST', `${base()}/mockups/${id}/restore`, {
@@ -288,8 +310,12 @@ describe('mockup endpoints', () => {
 		expect(
 			(await call('GET', `${base()}/mockups/${id}`, { as: 'viewer' })).body
 		).not.toHaveProperty('token');
+		expect(
+			(await call('POST', `${base()}/mockups/${id}/link`, { as: 'member', body: { item: null } }))
+				.status
+		).toBe(403);
 		const unlinked = await call('POST', `${base()}/mockups/${id}/link`, {
-			as: 'member',
+			token: await agent(),
 			body: { item: null }
 		});
 		expect(b(unlinked).mockup.itemId).toBeNull();

@@ -106,7 +106,7 @@ test('M17 status follows the work, over REST as a person and as an agent', async
 	await agent.dispose();
 });
 
-test('a repeated request id returns the stored result over REST', async ({ page }) => {
+test('a repeated request id returns the stored result over REST', async ({ page, baseURL }) => {
 	await signIn(page, 'member@acme.example');
 	const created = await json(
 		await page.request.post(`${ORG}/projects/CKT/items`, {
@@ -116,13 +116,24 @@ test('a repeated request id returns the stored result over REST', async ({ page 
 			}
 		})
 	);
+	// Steps are recorded by an agent's token, never a person's cookie (AFB-20261210-1221)
+	const minted = await json(
+		await page.request.post(`${ORG}/tokens`, {
+			data: { name: 'replay agent', permissions: ['read', 'write'] }
+		})
+	);
+	const agent = await pwRequest.newContext({
+		baseURL,
+		extraHTTPHeaders: { authorization: `Bearer ${minted.token}` }
+	});
 	const call = () =>
-		page.request.post(`${ORG}/items/${created.ref}/record`, {
+		agent.post(`${ORG}/items/${created.ref}/record`, {
 			data: { marks: [{ key: '1.1', mark: 'done' }] },
 			headers: { 'idempotency-key': 'replay-check-0001' }
 		});
 	const a = await json(await call());
 	const b = await json(await call());
+	await agent.dispose();
 	expect(b).toEqual(a);
 	expect(a.statusChanges.map((c: Json) => c.to)).toEqual(['IN PROGRESS', 'IN REVIEW']);
 	const events = (await json(

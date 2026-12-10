@@ -121,10 +121,6 @@ test('M19 a close clears every claim on the item, tells each holder once, and cl
 	const shared = await make('Shared by two sessions');
 	const mine = await make('Held by the first session');
 	const elsewhere = await make('Some other item');
-	for (const it of [shared, mine, elsewhere])
-		await owner.page.request.post(`${ACME}/items/${it.ref}/record`, {
-			data: { marks: [{ key: '1.1', mark: 'done' }] }
-		});
 	const tokenA = (
 		await (
 			await owner.page.request.post(`${ACME}/tokens`, {
@@ -132,6 +128,12 @@ test('M19 a close clears every claim on the item, tells each holder once, and cl
 			})
 		).json()
 	).token;
+	// Steps are recorded by an agent's token, never a person's cookie (AFB-20261210-1221)
+	for (const it of [shared, mine, elsewhere])
+		await request.post(`${ACME}/items/${it.ref}/record`, {
+			data: { marks: [{ key: '1.1', mark: 'done' }] },
+			headers: { authorization: `Bearer ${tokenA}` }
+		});
 	const tokenB = (
 		await (
 			await owner.page.request.post(`${ACME}/tokens`, {

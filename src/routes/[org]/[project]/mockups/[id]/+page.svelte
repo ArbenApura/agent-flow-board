@@ -20,7 +20,6 @@
 	} from '#lib/board/mockups.js';
 	import MockupComments from '#lib/board/MockupComments.svelte';
 	import MockupHistoryDrawer from '#lib/board/MockupHistoryDrawer.svelte';
-	import MockupLinkDialog from '#lib/board/MockupLinkDialog.svelte';
 	import MockupPreview from '#lib/board/MockupPreview.svelte';
 	import MockupSource from '#lib/board/MockupSource.svelte';
 	import MockupShareDrawer from '#lib/board/MockupShareDrawer.svelte';
@@ -39,7 +38,6 @@
 	import { toast } from '#lib/ui/toast.svelte.js';
 	// IMPORTED DEP-COMPONENTS
 	import History from '@lucide/svelte/icons/history';
-	import Link from '@lucide/svelte/icons/link';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import Share2 from '@lucide/svelte/icons/share-2';
@@ -53,7 +51,6 @@
 
 	let historyOpen = $state(false);
 	let shareOpen = $state(false);
-	let linkOpen = $state(false);
 	/** The device the person picked, and the one really on show (the first one until a pick). */
 	let picked = $state<ScreenKey>();
 	let device = $state<ScreenKey>('laptop');
@@ -137,12 +134,10 @@
 		}
 		return rows;
 	});
+	// Linking a mockup to a plan is an agent's (AFB-20261210-1221); a person can still move it to the trash
 	const menu = $derived<MenuItem[]>(
 		canWrite
-			? [
-					{ label: 'Link to a plan', icon: Link, onselect: () => (linkOpen = true) },
-					{ label: 'Move to the trash', icon: Trash, danger: true, onselect: () => void trash() }
-				]
+			? [{ label: 'Move to the trash', icon: Trash, danger: true, onselect: () => void trash() }]
 			: []
 	);
 
@@ -575,13 +570,5 @@
 	linkOn={m.publicLinkOn}
 	{blocked}
 	{canManage}
-	onchange={refresh}
-/>
-<MockupLinkDialog
-	open={linkOpen}
-	onclose={() => (linkOpen = false)}
-	{org}
-	mockupId={m.id}
-	currentRef={data.detail.plan?.ref ?? null}
 	onchange={refresh}
 />

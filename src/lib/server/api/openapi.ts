@@ -55,7 +55,11 @@ export function buildOpenApi(baseUrl: string) {
 				'409': { description: 'A stale write, a closed rule such as COMPLETED, or a conflict' },
 				'429': { description: 'Rate limited' }
 			},
-			security: r.sessionOnly ? [{ cookie: [] }] : [{ bearer: [] }, { cookie: [] }]
+			security: r.sessionOnly
+				? [{ cookie: [] }]
+				: r.agentOnly
+					? [{ bearer: [] }]
+					: [{ bearer: [] }, { cookie: [] }]
 		};
 		if (r.body)
 			op.requestBody = {

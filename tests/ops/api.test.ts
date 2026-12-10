@@ -151,8 +151,18 @@ describe('REST API', () => {
 		// A new item is named from the project key and the minute it was made in UTC
 		expect(ref).toMatch(/^API-\d{8}-\d{4}(-[a-z])?$/);
 		apiRef = ref;
-		const rec = await call('POST', `${base()}/items/${ref}/record`, {
+		// Steps are recorded by an agent with its token; the person's cookie is refused (AFB-20261210-1221)
+		const byPerson = await call('POST', `${base()}/items/${ref}/record`, {
 			as: 'member',
+			body: { marks: [{ key: '1.1', mark: 'done' }] }
+		});
+		expect(byPerson.status).toBe(403);
+		const agent = await call('POST', `${base()}/tokens`, {
+			as: 'member',
+			body: { name: 'recorder', permissions: ['read', 'write'] }
+		});
+		const rec = await call('POST', `${base()}/items/${ref}/record`, {
+			token: (agent.body as { token: string }).token,
 			body: { marks: [{ key: '1.1', mark: 'done' }] }
 		});
 		expect(rec.status).toBe(200);
@@ -397,8 +407,14 @@ describe('REST API', () => {
 			body: { text: 'x', remove: true }
 		});
 		expect(both.status).toBe(400);
-		const viewer = await call('PATCH', `${base()}/items/${ref}/steps/1.1`, {
+		// A viewer's own token (a viewer can mint read only) is refused for lacking write, not only by the cookie rule (AFB-20261210-1221)
+		const viewerToken = await call('POST', `${base()}/tokens`, {
 			as: 'viewer',
+			body: { name: 'viewer agent', permissions: ['read'] }
+		});
+		expect(viewerToken.status).toBe(200);
+		const viewer = await call('PATCH', `${base()}/items/${ref}/steps/1.1`, {
+			token: (viewerToken.body as { token?: string }).token,
 			body: { text: 'x' }
 		});
 		expect(viewer.status).toBe(403);
@@ -416,6 +432,82 @@ describe('REST API', () => {
 		const trashed = await call('DELETE', `${base()}/items/${ref}`, { token });
 		expect(trashed.status).toBe(200);
 		expect(trashed.body).toMatchObject({ trashed: true });
+	});
+
+	// -- PLAN CONTENT IS WRITTEN BY AGENTS (AFB-20261210-1221) -- //
+
+	it('refuses every plan content route to a signed in person and names exactly those routes', async () => {
+		const agentOnly = routes
+			.filter((r) => r.agentOnly)
+			.map((r) => `${r.method} ${r.path}`)
+			.sort();
+		// A new plan content route must be classified here on purpose, never left open by default
+		expect(agentOnly).toEqual(
+			[
+				'DELETE /orgs/{org}/decisions/{id}',
+				'DELETE /orgs/{org}/screens/{id}',
+				'PATCH /orgs/{org}/items/{item}/steps/{key}',
+				'POST /orgs/{org}/items/{item}/decisions',
+				'POST /orgs/{org}/items/{item}/phases',
+				'POST /orgs/{org}/items/{item}/record',
+				'POST /orgs/{org}/items/{item}/steps',
+				'POST /orgs/{org}/mockups/{id}/link',
+				'POST /orgs/{org}/screens',
+				'PUT /orgs/{org}/items/{item}/sections/{slug}',
+				'PUT /orgs/{org}/mockups/{id}/versions/{number}/notes',
+				'PUT /orgs/{org}/screens/{id}/marks'
+			].sort()
+		);
+		for (const r of routes.filter((x) => x.agentOnly)) {
+			const path = r.path
+				.replace('{org}', slug())
+				.replace('{item}', apiRef)
+				.replace(/\{[a-z]+\}/g, '1');
+			const res = await call(r.method, path, { as: 'member', body: {} });
+			expect(res.status, `${r.method} ${r.path}`).toBe(403);
+			expect(JSON.stringify(res.body)).toContain('written by agents');
+		}
+		// The rest of the API stays open to the person: their own rename and the plan's status
+		expect(routes.find((r) => r.path === '/orgs/{org}/items/{item}/status')?.agentOnly).toBeFalsy();
+		expect(
+			routes.find((r) => r.path === '/orgs/{org}/mockups/{id}/restore')?.agentOnly
+		).toBeFalsy();
+		expect(
+			JSON.stringify(buildOpenApi('http://x').paths['/orgs/{org}/items/{item}/record'])
+		).toContain('bearer');
+	});
+
+	it('lets a person rename and share a plan but refuses the fields an agent writes', async () => {
+		const renamed = await call('PATCH', `${base()}/items/${apiRef}`, {
+			as: 'member',
+			body: { title: 'REST made item, renamed' }
+		});
+		expect(renamed.status).toBe(200);
+		for (const body of [
+			{ tabName: 'NOPE' },
+			{ stream: 'fixes' },
+			{ scope: 'core' },
+			{ parent: null },
+			{ branchNote: 'x' },
+			{ title: 'Renamed again', tabName: 'MIXED' }
+		]) {
+			const refused = await call('PATCH', `${base()}/items/${apiRef}`, { as: 'member', body });
+			expect(refused.status, JSON.stringify(body)).toBe(403);
+			expect(JSON.stringify(refused.body)).toContain('Ask your agent');
+		}
+		// A refused patch changed nothing, not even the allowed field beside the refused one
+		const got = await call('GET', `${base()}/items/${apiRef}`, { as: 'member' });
+		expect((got.body as { item: { title: string } }).item.title).toBe('REST made item, renamed');
+		// An agent's token still writes the agent's fields
+		const mk = await call('POST', `${base()}/tokens`, {
+			as: 'member',
+			body: { name: 'namer', permissions: ['read', 'write'] }
+		});
+		const named = await call('PATCH', `${base()}/items/${apiRef}`, {
+			token: (mk.body as { token: string }).token,
+			body: { tabName: 'REST_ITEM' }
+		});
+		expect(named.status).toBe(200);
 	});
 
 	it('describes, edits, deletes and restores a task over REST, and refuses a viewer and a token without the delete right', async () => {

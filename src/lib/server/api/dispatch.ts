@@ -136,10 +136,17 @@ export async function handleApi(req: ApiRequest, deps: ApiDeps): Promise<ApiResp
 		}
 		if (route.sessionOnly && token)
 			return fail(403, 'FORBIDDEN', 'This needs a signed in person. A token cannot do it.');
-
 		// The org comes from the path and is checked against membership (and the token's own org)
 		const org = await orgForSlug(deps.handle, params.org, userId);
 		if (!org || (token && token.orgId !== org.id)) return fail(404, 'NOT_FOUND', 'Not found.');
+		// People read plan content; an agent writes it through the MCP or its token (AFB-20261210-1221). After the org check,
+		// so another org's path still answers 404 and says nothing about it
+		if (route.agentOnly && !token)
+			return fail(
+				403,
+				'FORBIDDEN',
+				'Plan content is written by agents. Ask your agent to change it.'
+			);
 
 		let body: unknown;
 		if (route.body) {

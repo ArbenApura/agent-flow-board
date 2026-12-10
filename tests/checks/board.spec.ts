@@ -7,7 +7,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { signIn } from './helpers';
+import { bearer, signIn } from './helpers';
 
 const ACME = '/api/v1/orgs/acme';
 const budgets = JSON.parse(
@@ -84,72 +84,100 @@ test('M6 the registry shows the board, areas and list, filters, and the project 
 	await ctx.close();
 });
 
-test('M6 the item page: a step tick updates at once and moves the status, and the tabs hold the rest', async ({
+test('M6 the item page: an agent records the plan, a person reads it and keeps the status, and the tabs hold the rest', async ({
 	browser,
 	baseURL
 }) => {
 	const owner = await as(browser, baseURL!, 'owner@acme.example');
 	const made = await makeItem(owner.page, 'Board check item one');
 	const { ctx, page } = await as(browser, baseURL!, 'member@acme.example');
+	// Plan content is written by agents only (AFB-20261210-1221): the member's token stands in for their agent
+	const minted = await (
+		await page.request.post(`${ACME}/tokens`, {
+			data: { name: 'board check agent', permissions: ['read', 'write'] }
+		})
+	).json();
+	const agent = await bearer(baseURL!, minted.token as string);
+	const record = async (marks: Record<string, unknown>[]) =>
+		expect(
+			(await agent.post(`${ACME}/items/${made.ref}/record`, { data: { marks } })).status()
+		).toBe(200);
 	await page.goto(`/acme/CKT/${made.ref}`);
 	await expect(page.getByTestId('page-title')).toHaveText('Board check item one');
 	await expect(page.getByTestId('item-status')).toContainText(/planned/i);
+	// The steps are read-only marks: no tick, no Waive, no Add a step, no Add a phase
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+	await expect(page.getByRole('img', { name: /1\.1 First step, open/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /Add a (step|phase)|Waive/ })).toHaveCount(0);
+	// A person's cookie cannot record a step
+	expect(
+		(
+			await page.request.post(`${ACME}/items/${made.ref}/record`, {
+				data: { marks: [{ key: '1.1', mark: 'done' }] }
+			})
+		).status()
+	).toBe(403);
 	// The first done step moves it to in progress by itself
-	await page.getByRole('checkbox', { name: /1\.1 First step/ }).click();
-	await expect(page.getByRole('checkbox', { name: /1\.1 First step/ })).toHaveAttribute(
-		'aria-checked',
-		'true'
-	);
+	await record([{ key: '1.1', mark: 'done' }]);
+	await page.reload();
+	await expect(page.getByRole('img', { name: /1\.1 First step, done/ })).toBeVisible();
 	await expect(page.getByTestId('item-status')).toContainText(/in progress/i);
 	await expect(page.getByTestId('item-percent')).toContainText('50%');
 	// The last one moves it to in review
-	await page.getByRole('checkbox', { name: /1\.2 Second step/ }).click();
+	await record([{ key: '1.2', mark: 'done' }]);
+	await page.reload();
 	await expect(page.getByTestId('item-status')).toContainText(/in review/i);
 	await expect(page.getByTestId('item-percent')).toContainText('100%');
-	// Reopening a step never moves the status back by itself; the page warns instead
-	await page.getByRole('checkbox', { name: /1\.2 Second step/ }).click();
+	// Reopening a step never moves the status back by itself; the page warns instead, and the person moves the status
+	await record([{ key: '1.2', mark: 'open' }]);
+	await page.reload();
 	await expect(page.getByTestId('drift')).toContainText('in review but a step is open');
 	await expect(page.getByTestId('item-status')).toContainText(/in review/i);
 	await page.getByTestId('change-status').click();
 	await page.getByRole('menuitemradio', { name: 'in progress' }).click();
 	await expect(page.getByTestId('item-status')).toContainText(/in progress/i);
 	await expect(page.getByTestId('drift')).toHaveCount(0);
-	// Add a step, waive it with a reason
-	await page.getByRole('button', { name: 'Add a step' }).click();
-	await page.getByTestId('new-step-text').fill('A third step');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByRole('checkbox', { name: /1\.3 A third step/ })).toBeVisible();
-	await page
-		.getByRole('listitem')
-		.filter({ hasText: 'A third step' })
-		.getByRole('button', { name: 'Waive' })
-		.click();
-	await page.getByTestId('waive-reason').fill('Not needed after all');
-	await page.getByTestId('waive-submit').click();
-	await expect(page.getByRole('listitem').filter({ hasText: 'A third step' })).toContainText(
+	// A waived step says why under its text
+	await record([{ key: '1.2', mark: 'waived', reason: 'Not needed after all' }]);
+	await page.reload();
+	await expect(page.getByRole('listitem').filter({ hasText: 'Second step' })).toContainText(
 		'waived, Not needed after all'
 	);
-	// Settled without asking, documents, discussion and activity
+	// Settled without asking and documents are written by the agent and only read here
+	expect(
+		(
+			await agent.post(`${ACME}/items/${made.ref}/decisions`, {
+				data: {
+					kind: 'settled',
+					title: 'Which colour',
+					answer: 'Graphite',
+					source: 'design/tokens.md'
+				}
+			})
+		).status()
+	).toBe(200);
+	expect(
+		(
+			await agent.put(`${ACME}/items/${made.ref}/sections/spec`, {
+				data: {
+					title: 'Spec',
+					body: '# Heading\n\nSome **bold** words and <script>alert(1)</script>.'
+				}
+			})
+		).status()
+	).toBe(200);
+	await page.reload();
 	// The tabs are drawn twice (the card, and the top bar from 1536 px), so the visible copy is clicked
 	await page.locator('[data-testid="tab-decisions"]:visible').click();
-	await page.getByTestId('add-decision').click();
-	await page.getByRole('radio', { name: 'Settled without asking' }).click();
-	await page.getByLabel('The question that was settled').fill('Which colour');
-	await page.getByLabel('The answer', { exact: true }).fill('Graphite');
-	await page.getByLabel('Where the answer came from').fill('design/tokens.md');
-	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('settled-list')).toContainText('Which colour');
 	await expect(page.getByTestId('settled-list')).toContainText('Graphite');
+	await expect(page.getByRole('button', { name: 'Add a decision' })).toHaveCount(0);
 	await page.locator('[data-testid="tab-docs"]:visible').click();
-	await page.getByTestId('add-section').click();
-	await page.getByLabel('Section title').fill('Spec');
-	await page
-		.getByTestId('section-body')
-		.fill('# Heading\n\nSome **bold** words and <script>alert(1)</script>.');
-	await page.getByTestId('section-save').click();
 	const doc = page.getByTestId('docs-tab');
 	await expect(doc.locator('strong')).toHaveText('bold');
 	await expect(doc.locator('script')).toHaveCount(0);
+	await expect(doc.getByRole('button', { name: /Add a section|^Edit$/ })).toHaveCount(0);
+	await agent.dispose();
 	await page.locator('[data-testid="tab-discussion"]:visible').click();
 	await page.getByTestId('comment-text').fill('Looks right to me');
 	await page.getByTestId('comment-submit').click();
@@ -241,7 +269,9 @@ test('M6 permission denied is a panel that names the role, and a viewer sees no 
 	await page.goto('/acme/CKT/CKT-1');
 	await expect(page.getByTestId('page-title')).toBeVisible();
 	await expect(page.getByTestId('change-status')).toHaveCount(0);
-	await expect(page.getByRole('checkbox', { name: /1\.1/ })).toBeDisabled();
+	// Steps are read-only marks for every person (AFB-20261210-1221)
+	await expect(page.getByRole('img', { name: /^1\.1 / })).toBeVisible();
+	await expect(page.getByRole('checkbox', { name: /1\.1/ })).toHaveCount(0);
 	// A viewer can still comment
 	await page.locator('[data-testid="tab-discussion"]:visible').click();
 	await expect(page.getByTestId('comment-text')).toBeVisible();
@@ -288,18 +318,7 @@ test('M6 the pages work on a phone: no sideways scroll, a menu drawer, big tap t
 	await expect(drawer.getByRole('link', { name: /Checkout rebuild/ })).toBeVisible();
 	await drawer.getByRole('link', { name: 'Tasks' }).click();
 	await expect(page).toHaveURL(/\/acme\/CKT\/tasks/);
-	// Every step checkbox keeps a 44 px tap area
-	await page.goto('/acme/CKT/CKT-1');
-	const box = await page.getByRole('checkbox', { name: /1\.1/ }).evaluate((el) => {
-		const r = el.getBoundingClientRect();
-		const after = getComputedStyle(el, '::before');
-		return {
-			w: r.width + 2 * Math.abs(parseFloat(after.left)),
-			h: r.height + 2 * Math.abs(parseFloat(after.top))
-		};
-	});
-	expect(box.w).toBeGreaterThanOrEqual(44);
-	expect(box.h).toBeGreaterThanOrEqual(44);
+	// The step marks are read-only since AFB-20261210-1221, so they are no longer a tap target to measure
 	await ctx.close();
 });
 

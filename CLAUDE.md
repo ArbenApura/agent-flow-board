@@ -93,6 +93,7 @@ A plan with a new or changed screen carries a sourced `design-brief` section (`/
 - Secrets (passwords, tokens, keys) are never returned by an API, a tool or an export, and never logged.
 - Guest-written text is untrusted content. All Markdown is sanitised before rendering.
 - Missing configuration fails loudly. No silent fail-open paths.
+- **Plan content is written by agents only** (owner, 2026-12-10, AFB-20261210-1221). Steps and their state, phases, sections, decisions, mockup links and version notes, and screens and their marks are written through the MCP or a token; a REST route marked `agentOnly` (`src/lib/server/api/routes.ts`) refuses the session cookie with 403, and item PATCH from a cookie takes only title, visibility, assignee and reviewer (`assertPersonItemPatch` in `ops/items.ts`). The UI shows that content read-only. People keep rename, status, visibility, trash and restore, discussion, files, mockup version restore, mockup trash, tasks, notes, settings and undo (undo may still revert an agent's write). This is a product rule, not an access wall: a person can mint a token. A new route that writes plan content is marked `agentOnly`, and the route list test in `tests/ops/api.test.ts` names it.
 
 ## Where things live
 

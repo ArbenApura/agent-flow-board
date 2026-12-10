@@ -26,6 +26,7 @@ export const screenRoutes: Route[] = [
 		summary:
 			'Add a screenshot of a changed screen (a PNG, JPEG, WebP or AVIF picture as the body, at most 10 MB; the type is read from its bytes). The first capture of a screen, mode and width is kept as the before picture and a later one replaces the after picture.',
 		tag: 'Screens',
+		agentOnly: true,
 		query: z.object({
 			item: z.string().min(1),
 			screen: z.string().min(1),
@@ -57,6 +58,7 @@ export const screenRoutes: Route[] = [
 		summary:
 			'Replace the numbered markers of one stored screenshot (at most 40; each a box in CSS pixels of the page at the screenshot width, a kind change, look or problem, and one line of text). The checksum is the sha256 of the picture they were made for; an empty list clears them.',
 		tag: 'Screens',
+		agentOnly: true,
 		body: screenMarksBody,
 		handler: ({ ctx, params, body }) => setScreenMarks(ctx, params.id, body as never)
 	},
@@ -65,6 +67,7 @@ export const screenRoutes: Route[] = [
 		path: '/orgs/{org}/screens/{id}',
 		summary: 'Remove a screenshot',
 		tag: 'Screens',
+		agentOnly: true,
 		handler: ({ ctx, params }) => removeScreen(ctx, params.id)
 	}
 ];

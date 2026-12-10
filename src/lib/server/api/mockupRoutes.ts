@@ -155,6 +155,7 @@ export const mockupRoutes: Route[] = [
 		path: '/orgs/{org}/mockups/{id}/versions/{number}/notes',
 		summary: 'Write the Keep and Free build notes of one version',
 		tag: 'Mockups',
+		agentOnly: true,
 		body: z.object({
 			keepNotes: z.string().max(20_000).optional(),
 			freeNotes: z.string().max(20_000).optional()
@@ -191,6 +192,7 @@ export const mockupRoutes: Route[] = [
 		path: '/orgs/{org}/mockups/{id}/link',
 		summary: 'Link a mockup to a plan, or unlink it with item null',
 		tag: 'Mockups',
+		agentOnly: true,
 		body: z.object({ item: z.string().min(1).nullable() }),
 		handler: ({ ctx, params, body }) =>
 			linkMockup(ctx, params.id, (body as { item: string | null }).item)

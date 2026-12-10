@@ -2,84 +2,28 @@
 	// IMPORTED DEP-TYPES
 	import type { ItemView, TabEnv } from '#lib/board/item/types.js';
 	// IMPORTED MODULES
-	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import TabCard from '#lib/board/item/TabCard.svelte';
-	import Button from '#lib/ui/Button.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import ResponsiveModal from '#lib/ui/ResponsiveModal.svelte';
-	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-	import TextArea from '#lib/ui/TextArea.svelte';
-	import TextField from '#lib/ui/TextField.svelte';
-	import { toast } from '#lib/ui/toast.svelte.js';
 	// IMPORTED DEP-COMPONENTS
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Plus from '@lucide/svelte/icons/plus';
 
 	// -- REQUIRED PROPS -- //
 
 	let { detail, env }: { detail: ItemView; env: TabEnv } = $props();
 
-	// -- STATES -- //
-
-	let adding = $state(false);
-	let kind = $state('adr');
-	let title = $state('');
-	let body = $state('');
-	let answer = $state('');
-	let source = $state('');
-	let busy = $state(false);
-	let error = $state('');
-
 	// -- REACTIVE STATES -- //
 
 	const adrs = $derived(detail.decisions.filter((d) => d.kind === 'adr'));
 	const settled = $derived(detail.decisions.filter((d) => d.kind === 'settled'));
-
-	// -- FUNCTIONS -- //
-
-	async function save() {
-		error = '';
-		busy = true;
-		try {
-			await api(env.org, `/items/${detail.item.ref}/decisions`, {
-				body:
-					kind === 'adr'
-						? { kind, title: title.trim(), decision: body.trim() }
-						: { kind, title: title.trim(), answer: answer.trim(), source: source.trim() },
-				key: newKey()
-			});
-			// The refusal shows in the dialog, so only the success is a toast
-			toast.success('Decision saved.');
-			adding = false;
-			title = body = answer = source = '';
-			await env.onchanged();
-		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'That was not saved.';
-		} finally {
-			busy = false;
-		}
-	}
 </script>
 
+<!-- DECISIONS ARE RECORDED BY AGENTS ONLY; A PERSON READS THEM (AFB-20261210-1221) -->
 <div class="flex flex-col gap-6" data-testid="decisions-tab">
-	{#if env.canWrite}
-		<div>
-			<Button
-				size="sm"
-				onclick={() => {
-					adding = true;
-					error = '';
-				}}
-				data-testid="add-decision"><Plus size={14} /> Add a decision</Button
-			>
-		</div>
-	{/if}
-
 	{#if detail.decisions.length === 0}
 		<EmptyState
 			kind="decisions"
 			title="No decisions recorded"
-			text="Decisions explain why the work is built the way it is. Choices made without asking go in the settled list, so they can be overruled."
+			text="Decisions explain why the work is built the way it is. The agent that plans or builds this records it here."
 		/>
 	{/if}
 
@@ -144,7 +88,8 @@
 			{#snippet meta()}<span class="text-sm text-muted tabular-nums">{settled.length}</span
 				>{/snippet}
 			<p class="border-b border-line px-4 py-2 text-xs text-muted max-sm:px-3.5">
-				Questions the builder answered from the documents and the code. Overrule any of them.
+				Questions the builder answered from the documents and the code. Ask your agent to overrule
+				any of them.
 			</p>
 			<ul data-testid="settled-list">
 				{#each settled as d (d.id)}
@@ -167,38 +112,3 @@
 		</TabCard>
 	{/if}
 </div>
-
-<ResponsiveModal open={adding} onclose={() => (adding = false)} title="Add a decision" {busy}>
-	<form
-		class="flex flex-col gap-3"
-		onsubmit={(e) => {
-			e.preventDefault();
-			void save();
-		}}
-	>
-		<SegmentedControl
-			label="Kind of decision"
-			bind:value={kind}
-			options={[
-				{ value: 'adr', label: 'Decision' },
-				{ value: 'settled', label: 'Settled without asking' }
-			]}
-		/>
-		<TextField
-			label={kind === 'adr' ? 'Title of the decision' : 'The question that was settled'}
-			bind:value={title}
-			required
-		/>
-		{#if kind === 'adr'}
-			<TextArea label="What was decided" bind:value={body} rows={4} />
-		{:else}
-			<TextField label="The answer" bind:value={answer} required />
-			<TextField label="Where the answer came from" bind:value={source} />
-		{/if}
-		{#if error}<p class="text-sm text-danger" role="alert">{error}</p>{/if}
-		<div class="flex justify-end gap-2">
-			<Button onclick={() => (adding = false)} disabled={busy}>Cancel</Button>
-			<Button type="submit" variant="primary" loading={busy}>Save</Button>
-		</div>
-	</form>
-</ResponsiveModal>

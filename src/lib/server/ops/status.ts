@@ -273,7 +273,8 @@ export async function setStatus(ctx: Ctx, raw: z.input<typeof setStatusInput>) {
 				if (open.n > 0)
 					throw new OpError(
 						'COMPLETED_REFUSED',
-						`${open.n} counted ${open.n === 1 ? 'step is' : 'steps are'} still open. Close or waive ${open.n === 1 ? 'it' : 'them'} first.`,
+						// A person no longer ticks steps by hand, so they are sent to their agent (AFB-20261210-1221)
+						`${open.n} counted ${open.n === 1 ? 'step is' : 'steps are'} still open. ${ctx.actor.kind === 'person' ? 'Ask your agent to close or waive' : 'Close or waive'} ${open.n === 1 ? 'it' : 'them'} first.`,
 						{ reason: 'open-steps', openSteps: open.n }
 					);
 				// A plan that changes what a person sees cannot be closed by an agent with an empty Screens tab unless a

@@ -8,7 +8,6 @@
 	// IMPORTED DEP-MODULES
 	import { SvelteMap } from 'svelte/reactivity';
 	// IMPORTED MODULES
-	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { ago } from '#lib/board/status.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -16,9 +15,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import ResponsiveModal from '#lib/ui/ResponsiveModal.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
-	import { askConfirm } from '#lib/ui/confirm.svelte.js';
 	import { cn } from '#lib/ui/cn.js';
-	import { toast } from '#lib/ui/toast.svelte.js';
 	// IMPORTED DEP-COMPONENTS
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -27,14 +24,14 @@
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import Columns2 from '@lucide/svelte/icons/columns-2';
 	import Hash from '@lucide/svelte/icons/hash';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ZoomIn from '@lucide/svelte/icons/zoom-in';
 	import ZoomOut from '@lucide/svelte/icons/zoom-out';
 
 	// -- REQUIRED PROPS -- //
 
 	// The plan is passed like every tab gets it; the screens carry everything this tab shows
-	let { env, screens }: { detail: ItemView; env: TabEnv; screens: ItemScreens } = $props();
+	// Every tab gets the same props; this one is read-only, so it needs only its screens (AFB-20261210-1221)
+	let { screens }: { detail: ItemView; env: TabEnv; screens: ItemScreens } = $props();
 
 	// -- TYPES -- //
 
@@ -107,8 +104,6 @@
 	let markersOn = $state(true);
 	// The marker under the pointer or the focus, as "<picture id>-<number>", so its outline and its line light up together
 	let hot = $state<string | null>(null);
-	// True while a confirmation is open on top of the modal, so the keys do not move the viewer behind it
-	let removing = $state(false);
 	let prevKey = '';
 	// Set when the slot changes, so the next picture that loads is fitted once and a later First or Latest switch keeps the zoom
 	let needsFit = false;
@@ -211,7 +206,6 @@
 	const hrefOf = (key: string | null) =>
 		key ? `${page.url.pathname}?tab=screens&s=${key}` : `${page.url.pathname}?tab=screens`;
 	const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-	const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 	const modeLabel = (m: 'light' | 'dark') => (m === 'dark' ? 'Dark mode' : 'Light mode');
 
 	/** The picture fitted inside the viewer, centred, with room for the toolbar. */
@@ -379,7 +373,7 @@
 
 	/** Keys inside the open modal: arrows step, plus and minus zoom, 0 fits, 1 shows actual size, Shift and arrows pan. */
 	function onKey(e: KeyboardEvent) {
-		if (!selected || removing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+		if (!selected || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
 		const target = e.target as HTMLElement;
 		// A focused control that uses the arrow keys itself (the capture switch, the divider) keeps them
 		if (target.isContentEditable || target.closest('input, textarea, select, [role=radiogroup]'))
@@ -400,37 +394,6 @@
 		else if (e.key === '0') fit();
 		else if (e.key === '1') actualSize();
 		else if ((e.key === 'm' || e.key === 'M') && hasMarkers) toggleMarkers();
-	}
-
-	async function removeShot() {
-		const s = shown;
-		const current = slot;
-		if (!s || !current) return;
-		removing = true;
-		const yes = await askConfirm({
-			title: 'Remove this screenshot?',
-			body: 'The picture is deleted for everyone who can see this plan. The agent can add a new capture.',
-			confirmLabel: 'Remove screenshot',
-			tone: 'danger'
-		}).finally(() => (removing = false));
-		if (!yes) return;
-		try {
-			await api(env.org, `/screens/${s.id}`, { method: 'DELETE', key: newKey() });
-			await env.onchanged();
-			// Nothing left of this slot shows the viewer's place, so the page goes back to the gallery
-			if (
-				!list.some(
-					(x) =>
-						x.id !== s.id &&
-						x.screen === current.screen &&
-						x.mode === current.mode &&
-						x.width === current.width
-				)
-			)
-				await goto(hrefOf(null), { invalidateAll: true, reset: false });
-		} catch (e) {
-			toast.error(message(e, 'The screenshot was not removed.'));
-		}
 	}
 </script>
 
@@ -843,11 +806,7 @@
 						onchange={(v) => (role = v === 'before' ? 'before' : 'after')}
 					/>
 				{/if}
-				{#if env.canWrite}
-					<Button variant="ghost" tone="danger" onclick={removeShot} data-testid="remove-screen">
-						<Trash2 size={16} aria-hidden="true" /> Remove
-					</Button>
-				{/if}
+				<!-- SCREENS ARE PUSHED AND REMOVED BY AGENTS ONLY (AFB-20261210-1221) -->
 				<Button variant="primary" onclick={close}>Close</Button>
 			</div>
 		</div>

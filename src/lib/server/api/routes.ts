@@ -61,6 +61,7 @@ import {
 	restoreItem,
 	trashItem,
 	updateItem,
+	assertPersonItemPatch,
 	updateItemInput
 } from '../ops/items';
 import { pinProject, unpinProject } from '../ops/pins';
@@ -159,6 +160,11 @@ export type Route = {
 	live?: boolean;
 	/** Tokens may not call this (a token cannot mint tokens). */
 	sessionOnly?: boolean;
+	/**
+	 * Plan content (steps, phases, sections, decisions, mockup links and notes, screens) is written by agents only: a
+	 * signed in person with the session cookie is refused and asks their agent (AFB-20261210-1221).
+	 */
+	agentOnly?: boolean;
 	handler: Handler;
 };
 
@@ -309,7 +315,11 @@ export const routes: Route[] = [
 		summary: 'Change item fields',
 		tag: 'Items',
 		body: strip(updateItemInput, 'item'),
-		handler: ({ ctx, params, body }) => updateItem(ctx, { ...(body as object), item: params.item })
+		handler: ({ ctx, params, body }) => {
+			// A signed in person changes only the title, visibility, assignee and reviewer (AFB-20261210-1221)
+			assertPersonItemPatch(ctx, body as Record<string, unknown>);
+			return updateItem(ctx, { ...(body as object), item: params.item });
+		}
 	},
 	{
 		method: 'DELETE',
@@ -331,6 +341,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/phases',
 		summary: 'Add a phase (with steps) to the plan',
 		tag: 'Plan',
+		agentOnly: true,
 		body: strip(addPhaseInput, 'item'),
 		handler: ({ ctx, params, body }) =>
 			addPhase(ctx, { ...(body as object), item: params.item } as never)
@@ -340,6 +351,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/steps',
 		summary: 'Add steps to a phase',
 		tag: 'Plan',
+		agentOnly: true,
 		body: strip(addStepsInput, 'item'),
 		handler: ({ ctx, params, body }) =>
 			addSteps(ctx, { ...(body as object), item: params.item } as never)
@@ -349,6 +361,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/steps/{key}',
 		summary: 'Change the wording of an open step, or remove it from the plan',
 		tag: 'Plan',
+		agentOnly: true,
 		body: strip(updateStepBody, 'item', 'key'),
 		handler: ({ ctx, params, body }) =>
 			updateStep(ctx, { ...(body as object), item: params.item, key: params.key } as never)
@@ -358,6 +371,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/record',
 		summary: 'Mark steps. Moves the status automatically and returns the next steps.',
 		tag: 'Progress',
+		agentOnly: true,
 		body: strip(recordInput, 'item'),
 		handler: ({ ctx, params, body }) => recordSteps(ctx, { ...(body as object), item: params.item })
 	},
@@ -375,6 +389,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/decisions',
 		summary: 'Create or update a decision (adr) or a settled question',
 		tag: 'Documents',
+		agentOnly: true,
 		body: strip(decisionInput, 'item'),
 		handler: ({ ctx, params, body }) =>
 			upsertDecision(ctx, { ...(body as object), item: params.item } as never)
@@ -384,6 +399,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/decisions/{id}',
 		summary: 'Delete a decision',
 		tag: 'Documents',
+		agentOnly: true,
 		handler: ({ ctx, params }) => deleteDecision(ctx, params.id)
 	},
 	{
@@ -391,6 +407,7 @@ export const routes: Route[] = [
 		path: '/orgs/{org}/items/{item}/sections/{slug}',
 		summary: 'Create or replace a document section',
 		tag: 'Documents',
+		agentOnly: true,
 		body: strip(sectionInput, 'item', 'slug'),
 		handler: ({ ctx, params, body }) =>
 			upsertSection(ctx, { ...(body as object), item: params.item, slug: params.slug } as never)

@@ -112,6 +112,30 @@ const PATCHABLE = [
 	'assigneeId',
 	'reviewerId'
 ] as const;
+/** What a signed in person may send in an item patch; the other fields are an agent's (AFB-20261210-1221). */
+const PERSON_PATCHABLE = new Set([
+	'item',
+	'expectVersion',
+	'title',
+	'visibility',
+	'assigneeId',
+	'reviewerId'
+]);
+
+/**
+ * A person with the session cookie renames, shares and assigns a plan; the rest of it is written by agents
+ * (AFB-20261210-1221). Called by the REST door, where a cookie caller is a person. Refused whole, never stripped, so a
+ * caller never believes a field was saved.
+ */
+export function assertPersonItemPatch(ctx: Ctx, raw: Record<string, unknown>) {
+	if (ctx.actor.kind !== 'person') return;
+	const field = Object.keys(raw).find((k) => !PERSON_PATCHABLE.has(k) && raw[k] !== undefined);
+	if (field)
+		throw new OpError(
+			'FORBIDDEN',
+			`A person can change the title, visibility, assignee and reviewer of a plan. Ask your agent to change ${field}.`
+		);
+}
 
 // -- FUNCTIONS -- //
 

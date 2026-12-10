@@ -136,6 +136,14 @@ describe('session status by external id', () => {
 		);
 		return { counts, row };
 	};
+	/** Plan content is written by agents (AFB-20261210-1221), so the writes below go through a member's token. */
+	let writeToken: string | undefined;
+	const agent = async () => {
+		writeToken ??= (
+			await createToken(w.ctx('member'), { name: 'agent', permissions: ['read', 'write'] })
+		).token;
+		return writeToken;
+	};
 	const getItem = async () =>
 		(
 			(await call('GET', `/orgs/${slug()}/items/${ref}`, { as: 'member' })).body as {
@@ -157,7 +165,7 @@ describe('session status by external id', () => {
 
 	it('answers the claimed item with the percent and status the item page shows', async () => {
 		await call('POST', `/orgs/${slug()}/items/${ref}/record`, {
-			as: 'member',
+			token: await agent(),
 			body: {
 				marks: [
 					{ key: '1.1', mark: 'done' },
@@ -205,11 +213,11 @@ describe('session status by external id', () => {
 
 	it('cuts a very long note with a marker, and keeps a short one whole', async () => {
 		await call('PUT', `/orgs/${slug()}/items/${ref}/sections/resume-here`, {
-			as: 'member',
+			token: await agent(),
 			body: { title: 'Resume here', body: 'x'.repeat(NOTE_LIMIT * 5) }
 		});
 		await call('PUT', `/orgs/${slug()}/items/${ref}/sections/blockers`, {
-			as: 'member',
+			token: await agent(),
 			body: { title: 'Blockers', body: 'Waiting for **sign off**' }
 		});
 		const a = await answer();
@@ -324,7 +332,7 @@ describe('session status by external id', () => {
 		const same = await lookup(MEMBER_CONVERSATION, { as: 'member', query: { etag: again.etag } });
 		expect(same.body).toEqual({ unchanged: true, etag: again.etag });
 		await call('POST', `/orgs/${slug()}/items/${ref}/record`, {
-			as: 'member',
+			token: await agent(),
 			body: { marks: [{ key: '1.2', mark: 'done' }] }
 		});
 		const afterStep = await lookup(MEMBER_CONVERSATION, {
@@ -335,7 +343,7 @@ describe('session status by external id', () => {
 		expect((afterStep.body as Answer).unchanged).toBeUndefined();
 		const stepEtag = (afterStep.body as Answer).etag;
 		await call('PUT', `/orgs/${slug()}/items/${ref}/sections/resume-here`, {
-			as: 'member',
+			token: await agent(),
 			body: { title: 'Resume here', body: 'A new note' }
 		});
 		expect((await answer()).etag).not.toBe(stepEtag);
