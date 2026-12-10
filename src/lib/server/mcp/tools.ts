@@ -25,7 +25,7 @@ import {
 	upsertDecision,
 	upsertSection
 } from '../ops/docs';
-import { addAttachment } from '../ops/attachments';
+import { addAttachment, fileDigest } from '../ops/attachments';
 import { closeLiteItem, createLiteItem, liteInput } from '../ops/lite';
 import { claimMockups } from '../ops/mockups';
 import {
@@ -555,6 +555,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				...(await claimNotes(ctx, d.item.ref)),
 				// The facts every plan of this project should know before the first edit (AFB-20261125-1527)
 				...(await claimPitfalls(ctx, d.item.ref)),
+				// The files handed over to the plan, so a resumed session reads them before it builds (AFB-20261210-1227)
+				...(await fileDigest(ctx, d.item.ref)),
 				// Files this session edited that another live session of the project edited too
 				...(await sharedFilesNote(ctx, ctx.actor.sessionId ?? a.sessionId))
 			};
@@ -715,6 +717,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				const owedByKids = await childrenOwed(ctx, kids);
 				if (owedByKids.length) out.childrenOwed = owedByKids;
 			}
+			// The plan's files, as work_start names them (AFB-20261210-1227)
+			Object.assign(out, await fileDigest(ctx, d.item.ref));
 			return out;
 		}
 	);
@@ -1591,7 +1595,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'attach',
-		'Attach a file to an item (private by default, at most 5 MB through this tool). Send the bytes as base64.',
+		'Attach a file to an item (private by default, at most 5 MB, as base64). A file on disk costs no tokens with the bridge: agent-flow-board attach <file> --item <plan> (pasted pictures: --pasted). kind: handover, image or reference. file_list and file_get read files back.',
 		{
 			item: itemName.optional(),
 			filename: z.string(),

@@ -331,12 +331,25 @@ export async function runHook(
 	adapter: Adapter,
 	name: string,
 	payload: Record<string, unknown>,
-	call: (event: HookEvent) => Promise<HookAnswer | null>
+	call: (event: HookEvent) => Promise<HookAnswer | null>,
+	/** A line worked out on this computer for a prompt (the handed-over files, AFB-20261210-1227): shown even when the board is out of reach. */
+	local?: (event: HookEvent, payload: Record<string, unknown>) => string | null
 ): Promise<Record<string, unknown>> {
 	try {
 		const event = adapter.toEvent(name, payload);
 		if (!event) return {};
-		return adapter.toOutput(event.event, await call(event));
+		let line: string | null = null;
+		try {
+			line = event.event === 'prompt' && local ? local(event, payload) : null;
+		} catch {
+			line = null;
+		}
+		const answer = await call(event);
+		if (!line) return adapter.toOutput(event.event, answer);
+		return adapter.toOutput(event.event, {
+			...(answer ?? {}),
+			nudge: [answer?.nudge, line].filter(Boolean).join('\n')
+		});
 	} catch {
 		return {};
 	}

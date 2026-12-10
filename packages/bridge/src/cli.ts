@@ -13,6 +13,8 @@
 // agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
 // agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
+// agent-flow-board attach <file>... --server <url> --org <slug> --item <ref> [--kind <k>] [--caption <text>] [--ref a,b] [--public] [--allow-repo]   save handed-over files on the plan (also --pasted, --clipboard)
+// agent-flow-board files pull --server <url> --org <slug> --item <ref> --dir <folder> [--kind <k>]   save a plan's files into a folder outside any repo
 // (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
@@ -35,6 +37,7 @@ import {
 	lastCommitMessage,
 	uninstallGitHook
 } from './hooks/gitHook.js';
+import { handoverLine } from './hooks/handover.js';
 import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup, type SetupTool } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
@@ -201,22 +204,37 @@ async function main() {
 			// An address with sign in details in it is never used or echoed by a hook
 			if (adapter && server && validServer(server)) {
 				const token = tokenFor(server, orgFlag(false));
-				out = await runHook(adapter, args[2] ?? '', await readStdin(), async (event) => {
-					// A plain read only keeps the session alive: one request every few minutes is enough, the rest cost nothing
-					if (
-						event.event === 'tool' &&
-						event.action?.kind === 'read' &&
-						!readDue(join(configDir(), 'status'), event.externalId)
-					)
-						return null;
-					const asked = Date.now();
-					// A conversation that ends gives its browser tabs back, so a forgotten tab never stays open (AFB-20261128-1126)
-					if (event.event === 'end') tidyBrowser(event.externalId);
-					const answer = await callHook({ server, token, fetch: fetchImpl }, event);
-					// The status goes to this conversation's file, never to the tool. A failed write never fails the hook.
-					applyStatusFile(join(configDir(), 'status'), event, answer, asked);
-					return answer;
-				});
+				out = await runHook(
+					adapter,
+					args[2] ?? '',
+					await readStdin(),
+					async (event) => {
+						// A plain read only keeps the session alive: one request every few minutes is enough, the rest cost nothing
+						if (
+							event.event === 'tool' &&
+							event.action?.kind === 'read' &&
+							!readDue(join(configDir(), 'status'), event.externalId)
+						)
+							return null;
+						const asked = Date.now();
+						// A conversation that ends gives its browser tabs back, so a forgotten tab never stays open (AFB-20261128-1126)
+						if (event.event === 'end') tidyBrowser(event.externalId);
+						const answer = await callHook({ server, token, fetch: fetchImpl }, event);
+						// The status goes to this conversation's file, never to the tool. A failed write never fails the hook.
+						applyStatusFile(join(configDir(), 'status'), event, answer, asked);
+						return answer;
+					},
+					(event, payload) =>
+						// The files a person hands over, found on this computer only; the prompt text is never sent (AFB-20261210-1227)
+						handoverLine(payload, {
+							tool: event.tool,
+							conversation: event.externalId,
+							cwd: event.cwd,
+							server,
+							org: orgFlag(false),
+							configDir: configDir()
+						})
+				);
 			}
 		} catch {
 			out = {};
@@ -362,6 +380,131 @@ async function main() {
 		});
 		process.stdout.write(pushed.markdown + '\n');
 		log(evidenceSummary(pushed));
+		return;
+	}
+	if (cmd === 'attach') {
+		// The files a person hands an agent go on the plan from disk, never through a model's output (AFB-20261210-1227)
+		const { attachPaths } = await import('./attach.js');
+		const files = attachPaths(args.slice(1));
+		const pasted = args.includes('--pasted');
+		const clipboard = args.includes('--clipboard');
+		const item = flag('--item');
+		if (!item || (!files.length && !pasted && !clipboard)) {
+			log(
+				'Usage: agent-flow-board attach <file>... --item <ref> --server <url> --org <slug> [--caption <text>] [--kind handover|image|reference] [--ref <a,b>] [--public] [--allow-repo]\n       agent-flow-board attach --pasted --item <ref> (--session <board session id> | --conversation <id> | --transcript <file.jsonl>) [--all] --server <url> --org <slug>\n       agent-flow-board attach --clipboard --item <ref> --server <url> --org <slug> [--caption <text>]\nPrints one JSON line. A file that looks like a secret, a link or a file inside the current repository is refused.'
+			);
+			process.exit(2);
+		}
+		if ((pasted || clipboard) && (files.length || (pasted && clipboard))) {
+			log('Give file paths, --pasted or --clipboard: one of them per run.');
+			process.exit(2);
+		}
+		const server = serverUrl();
+		const org = orgFlag();
+		if (!org) {
+			log('Say which organisation: --org <slug>.');
+			process.exit(2);
+		}
+		const token = tokenFor(server, org, true) ?? '';
+		const access = await checkOrgAccess({
+			server,
+			org,
+			token,
+			fetch: fetchImpl,
+			fromEnv: Boolean(process.env.AFB_TOKEN)
+		});
+		if (!access.ok) {
+			log(access.message);
+			process.exit(1);
+		}
+		const attach = await import('./attach.js');
+		const target = { server, org, token, fetch: fetchImpl, item };
+		const refs = (flag('--ref') ?? '').split(',').filter(Boolean);
+		const labels = {
+			caption: flag('--caption'),
+			kind: flag('--kind'),
+			refs: refs.length ? refs : undefined,
+			public: args.includes('--public')
+		};
+		try {
+			const results = pasted
+				? await attach.attachPasted({
+						...target,
+						...labels,
+						session: flag('--session'),
+						conversation: flag('--conversation'),
+						transcript: flag('--transcript'),
+						all: args.includes('--all'),
+						configDir: configDir()
+					})
+				: clipboard
+					? await attach.attachClipboard({ ...target, ...labels })
+					: await attach.attachFiles({
+							...target,
+							...labels,
+							files,
+							allowRepo: args.includes('--allow-repo'),
+							configDir: configDir()
+						});
+			process.stdout.write(JSON.stringify({ item, files: results }) + '\n');
+			// exitCode, not exit: a piped stdout keeps its JSON line
+			if (results.some((r) => r.error)) process.exitCode = 1;
+		} catch (e) {
+			process.stdout.write(
+				JSON.stringify({ item, error: e instanceof Error ? e.message : String(e) }) + '\n'
+			);
+			process.exitCode = 1;
+		}
+		return;
+	}
+	if (cmd === 'files') {
+		// The plan's files saved into a scratch folder, so an agent can read a handover, a PDF or a picture (AFB-20261210-1227)
+		const item = flag('--item');
+		const dir = flag('--dir');
+		if (args[1] !== 'pull' || !item || !dir) {
+			log(
+				'Usage: agent-flow-board files pull --item <ref> --dir <scratch folder outside the repo> --server <url> --org <slug> [--kind <kind>]\nPrints one JSON line with the path of each file.'
+			);
+			process.exit(2);
+		}
+		const server = serverUrl();
+		const org = orgFlag();
+		if (!org) {
+			log('Say which organisation: --org <slug>.');
+			process.exit(2);
+		}
+		const token = tokenFor(server, org, true) ?? '';
+		const access = await checkOrgAccess({
+			server,
+			org,
+			token,
+			fetch: fetchImpl,
+			fromEnv: Boolean(process.env.AFB_TOKEN)
+		});
+		if (!access.ok) {
+			log(access.message);
+			process.exit(1);
+		}
+		const { pullFiles, redactLink } = await import('./attach.js');
+		try {
+			const files = await pullFiles({
+				server,
+				org,
+				token,
+				fetch: fetchImpl,
+				item,
+				dir,
+				kind: flag('--kind')
+			});
+			process.stdout.write(JSON.stringify({ item, files }) + '\n');
+			if (files.some((f) => f.error)) process.exitCode = 1;
+		} catch (e) {
+			process.stdout.write(
+				JSON.stringify({ item, error: redactLink(e instanceof Error ? e.message : String(e)) }) +
+					'\n'
+			);
+			process.exitCode = 1;
+		}
 		return;
 	}
 	if (cmd === 'report' || cmd === 'theme') {

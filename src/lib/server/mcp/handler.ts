@@ -12,6 +12,7 @@ import { org } from '../db/schema';
 import { withTenant } from '../db/tenant';
 import { authenticateToken } from '../ops/tokens';
 import { registerCompat } from './compat';
+import { registerFileTools } from './fileTools';
 import { registerMockupTools } from './mockupTools';
 import { registerNoteTools } from './noteTools';
 import { registerScreenTools } from './screenTools';
@@ -113,6 +114,7 @@ export async function handleMcp(
 	registerScreenTools(builder);
 	registerEvidenceTools(builder);
 	registerReviewTools(builder);
+	registerFileTools(builder);
 	// No prompts are registered: the flow skills reach people as a downloaded bundle (the Skills tab on /connect), and the
 	// workflow_get tool still serves the same texts, so the slash list of a harness stays free of this server's workflows
 	const transport = new WebStandardStreamableHTTPServerTransport({
