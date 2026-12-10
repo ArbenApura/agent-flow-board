@@ -4,50 +4,20 @@
 // inside the current repository are refused before anything is read. The same bytes on the same plan are sent once.
 // IMPORTED DEP-MODULES
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createReadStream, lstatSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { createReadStream, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
-import { conversationOfSession, transcriptOf } from './hooks/handover.js';
+import { ATTACH_TYPES, SECRET_FOLDERS, SECRET_NAMES, conversationOfSession, transcriptOf } from './hooks/handover.js';
 import { call, failure, insideRepo } from './mockup.js';
 // -- CONSTANTS -- //
-/** The types the board accepts, by extension (src/lib/server/ops/attachments.ts). */
-export const ATTACH_TYPES = [
-    'png',
-    'jpg',
-    'jpeg',
-    'webp',
-    'gif',
-    'pdf',
-    'xlsx',
-    'csv',
-    'tsv',
-    'json',
-    'txt',
-    'md',
-    'html',
-    'mp4',
-    'webm',
-    'zip'
-];
 /** The board's limit for one file. */
 export const MAX_ATTACH_BYTES = 100 * 1024 * 1024;
 export const MAX_CAPTION = 200;
 const MAX_KIND = 40;
 const MAX_REF = 40;
 const MAX_REFS = 20;
-/** File names that hold secrets. A design document about tokens is fine; a token file is not. */
-const SECRET_NAMES = [
-    /^\.env/i,
-    /secret/i,
-    /credential/i,
-    /passw(or)?d/i,
-    /^id_(rsa|dsa|ecdsa|ed25519)/i,
-    /(^|[._-])(api[._-]?)?tokens?\.(json|txt)$/i,
-    /service[._-]?account/i,
-    /\.(pem|key|p12|pfx|kdbx)$/i
-];
 /** The picture types a pasted image may have, with the extension it is saved under. */
 const PASTED_TYPES = {
     'image/png': 'png',
@@ -55,8 +25,8 @@ const PASTED_TYPES = {
     'image/webp': 'webp',
     'image/gif': 'gif'
 };
-/** Folders whose files are never sent, wherever they are. */
-const SECRET_FOLDERS = new Set(['.git', '.ssh', '.aws', '.gnupg', '.azure', '.kube', 'node_modules']);
+/** One id per run of the command, part of every request id it sends (uploadKey). */
+const RUN = randomBytes(8).toString('hex');
 /** The flags of `attach` that take a value; the other words that do not start with -- are the files. */
 const VALUE_FLAGS = new Set([
     '--item',
@@ -88,15 +58,27 @@ export const extOf = (name) => extname(name).slice(1).toLowerCase();
 export function refusal(path, o) {
     const full = resolve(path);
     const name = basename(full);
-    if (SECRET_NAMES.some((r) => r.test(name)))
-        return `${name} looks like a file that holds a secret, so it is never attached.`;
-    const parts = full.split(/[\\/]+/);
-    if (parts.some((p) => SECRET_FOLDERS.has(p.toLowerCase())))
-        return `${name} is in a folder that is never attached (${parts.find((p) => SECRET_FOLDERS.has(p.toLowerCase()))}).`;
-    if (o.configDir) {
-        const conf = resolve(o.configDir);
-        if (full === conf || full.startsWith(conf + sep))
-            return `${name} is in the bridge's own folder, which is never attached.`;
+    // The path as written and the real path behind any link or junction on it are both checked, case-blind where the disk is
+    let real = full;
+    try {
+        real = realpathSync.native(full);
+    }
+    catch {
+        /* A missing file is reported below */
+    }
+    const fold = (p) => (process.platform === 'linux' ? p : p.toLowerCase());
+    for (const at of new Set([full, real])) {
+        const base = basename(at);
+        if (SECRET_NAMES.some((r) => r.test(base)))
+            return `${name} looks like a file that holds a secret, so it is never attached.`;
+        const secretFolder = at.split(/[\\/]+/).find((p) => SECRET_FOLDERS.has(p.toLowerCase()));
+        if (secretFolder)
+            return `${name} is in a folder that is never attached (${secretFolder}).`;
+        if (o.configDir) {
+            const conf = fold(resolve(o.configDir));
+            if (fold(at) === conf || fold(at).startsWith(conf + sep))
+                return `${name} is in the bridge's own folder, which is never attached.`;
+        }
     }
     if (!ATTACH_TYPES.includes(extOf(name)))
         return `Files of type .${extOf(name) || 'none'} are not accepted. Accepted: ${ATTACH_TYPES.join(', ')}.`;
@@ -121,6 +103,9 @@ export const captionOf = (given, fallback) => (given?.trim() || fallback).slice(
 export function checkLabels(kind, refs) {
     if (kind !== undefined && (!kind.trim() || kind.length > MAX_KIND))
         throw new Error(`--kind takes 1 to ${MAX_KIND} characters.`);
+    // The board keeps kind evidence for annotated screenshots of findings (AFB-20261210-1221-b)
+    if (kind?.trim().toLowerCase() === 'evidence')
+        throw new Error('A screenshot of a finding goes through agent-flow-board evidence push, not attach.');
     if (refs && (refs.length > MAX_REFS || refs.some((r) => !r || r.length > MAX_REF)))
         throw new Error(`--ref takes at most ${MAX_REFS} names of 1 to ${MAX_REF} characters.`);
 }
@@ -129,9 +114,11 @@ const sha256 = (b) => createHash('sha256').update(b).digest('hex');
  * The request id of one upload. It carries the hash of the bytes and of the name and kind, so a retry of the same file never stores
  * it twice and two files of one run never share an id (the server replays a reused id with its first answer).
  */
-export function uploadKey(item, bytes, name, kind) {
+export function uploadKey(item, bytes, name, kind, run = RUN) {
     const plan = item.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 30);
-    return `attach-${plan}-${sha256(bytes).slice(0, 24)}-${sha256(`${name}|${kind}`).slice(0, 8)}`.slice(0, 80);
+    // The run id makes a later run a new request: the board keeps request ids for good, so a file trashed and handed over
+    // again would otherwise get the old answer and not be stored. Within a run the checksum list sends each file once.
+    return `attach-${plan}-${sha256(bytes).slice(0, 20)}-${sha256(`${name}|${kind}|${run}`).slice(0, 10)}`.slice(0, 80);
 }
 /** The checksums of the files the plan already holds, so the same bytes are not sent twice. */
 export async function heldChecksums(t) {
@@ -181,7 +168,11 @@ export async function sendUploads(t, uploads, o) {
             });
         }
         catch (e) {
-            out.push({ source: u.source, name: u.name, error: e instanceof Error ? e.message : String(e) });
+            out.push({
+                source: u.source,
+                name: u.name,
+                error: e instanceof Error ? e.message : String(e)
+            });
         }
     }
     return out;
@@ -227,7 +218,12 @@ export async function pastedImages(transcript) {
                 continue;
             const bytes = new Uint8Array(Buffer.from(b.source.data, 'base64'));
             if (bytes.byteLength)
-                out.push({ ext, bytes, at: typeof rec.timestamp === 'string' ? rec.timestamp : '', prompt });
+                out.push({
+                    ext,
+                    bytes,
+                    at: typeof rec.timestamp === 'string' ? rec.timestamp : '',
+                    prompt
+                });
         }
     }
     return out;
@@ -241,7 +237,7 @@ function transcriptFor(o) {
     }
     const conversation = o.conversation ?? (o.session ? conversationOfSession(o.configDir, o.session) : null);
     if (!conversation)
-        throw new Error('Say which conversation: --session <your board session id>, --conversation <id> or --transcript <file.jsonl>. The board session was not found in this computer\'s status files.');
+        throw new Error("Say which conversation: --session <your board session id>, --conversation <id> or --transcript <file.jsonl>. The board session was not found in this computer's status files.");
     const path = transcriptOf(o.configDir, conversation);
     if (!path)
         throw new Error('This conversation has no recorded transcript yet: the prompt hook records it with the next message, or name it with --transcript <file.jsonl>. Pasted pictures are read from Claude Code transcripts only; elsewhere copy the picture and use attach --clipboard.');
@@ -254,7 +250,7 @@ export async function attachPasted(o) {
     checkLabels(o.kind, o.refs);
     const path = transcriptFor(o);
     const found = await pastedImages(path).catch((e) => {
-        throw new Error(`The transcript could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        throw new Error(`The transcript could not be read: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
     });
     if (!found.length)
         throw new Error('No pasted picture was found in this conversation (or its transcript format is not one this bridge knows).');
@@ -333,7 +329,7 @@ export function readClipboardImage() {
         catch (e) {
             if (e instanceof Error && /not supported/.test(e.message))
                 throw e;
-            throw new Error('No picture on the clipboard. Copy the picture again, then run attach --clipboard.');
+            throw new Error('No picture on the clipboard. Copy the picture again, then run attach --clipboard.', { cause: e });
         }
         const bytes = lstatSync(out, { throwIfNoEntry: false })?.isFile()
             ? new Uint8Array(readFileSync(out))
@@ -351,7 +347,14 @@ export async function attachClipboard(o) {
     checkLabels(o.kind, o.refs);
     const bytes = readClipboardImage();
     const name = `clipboard-${stamp(new Date().toISOString())}.png`;
-    return sendUploads(o, [{ name, bytes, caption: captionOf(o.caption, 'Picture from the clipboard'), source: 'clipboard' }], { kind: o.kind ?? 'image', refs: o.refs, public: o.public });
+    return sendUploads(o, [
+        {
+            name,
+            bytes,
+            caption: captionOf(o.caption, 'Picture from the clipboard'),
+            source: 'clipboard'
+        }
+    ], { kind: o.kind ?? 'image', refs: o.refs, public: o.public });
 }
 /** A signed address with its signature taken out, for an error that may be shown or logged. */
 export const redactLink = (s) => s.replace(/([?&](?:sig|exp|signature|expires|x-amz-[a-z-]+|se|sp|sv|st)=)[^&\s"']+/gi, '$1…');
@@ -383,12 +386,13 @@ export async function pullFiles(t) {
     const res = await call(t, 'GET', `/orgs/${encodeURIComponent(t.org)}/items/${encodeURIComponent(t.item)}/attachments`, undefined, {}, `files-pull-${sha256(`${t.item}|${Date.now()}`).slice(0, 24)}`);
     if (!res.ok)
         throw new Error(await failure(res));
-    const rows = (await res.json())
-        .filter((r) => !t.kind || r.kind === t.kind);
+    const rows = (await res.json()).filter((r) => !t.kind || r.kind === t.kind);
     const out = [];
     for (const r of rows) {
         // The board cleans names already; the bridge does not trust them either
-        const name = `${String(r.id).slice(0, 8)}-${String(r.filename).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '')}`;
+        const name = `${String(r.id).slice(0, 8)}-${String(r.filename)
+            .replace(/[^A-Za-z0-9._-]+/g, '_')
+            .replace(/^\.+/, '')}`;
         const path = join(dir, name);
         try {
             const at = await call(t, 'GET', `/orgs/${encodeURIComponent(t.org)}/attachments/${encodeURIComponent(r.id)}/link`, undefined, {}, `files-link-${sha256(`${r.id}|${Date.now()}`).slice(0, 24)}`);
@@ -437,7 +441,8 @@ export async function attachFiles(o) {
         }
         uploads.push({
             name,
-            bytes: new Uint8Array(readFileSync(resolve(file))),
+            // The real path is read, the one refusal() checked
+            bytes: new Uint8Array(readFileSync(realpathSync.native(resolve(file)))),
             // One caption names one file; with several, each caption also says which file it is
             caption: captionOf(o.caption && o.files.length > 1 ? `${o.caption.trim()}: ${name}` : o.caption, name),
             source: file

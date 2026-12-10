@@ -329,12 +329,27 @@ export const ADAPTERS = {
     codex
 };
 /** Runs one hook: payload in, one JSON object out. Never throws, never blocks. */
-export async function runHook(adapter, name, payload, call) {
+export async function runHook(adapter, name, payload, call, 
+/** A line worked out on this computer for a prompt (the handed-over files, AFB-20261210-1227): shown even when the board is out of reach. */
+local) {
     try {
         const event = adapter.toEvent(name, payload);
         if (!event)
             return {};
-        return adapter.toOutput(event.event, await call(event));
+        let line = null;
+        try {
+            line = event.event === 'prompt' && local ? local(event, payload) : null;
+        }
+        catch {
+            line = null;
+        }
+        const answer = await call(event);
+        if (!line)
+            return adapter.toOutput(event.event, answer);
+        return adapter.toOutput(event.event, {
+            ...(answer ?? {}),
+            nudge: [answer?.nudge, line].filter(Boolean).join('\n')
+        });
     }
     catch {
         return {};

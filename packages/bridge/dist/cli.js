@@ -13,6 +13,8 @@
 // agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
 // agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
+// agent-flow-board attach <file>... --server <url> --org <slug> --item <ref> [--kind <k>] [--caption <text>] [--ref a,b] [--public] [--allow-repo]   save handed-over files on the plan (also --pasted, --clipboard)
+// agent-flow-board files pull --server <url> --org <slug> --item <ref> --dir <folder> [--kind <k>]   save a plan's files into a folder outside any repo
 // (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
@@ -29,6 +31,7 @@ import { runBridge } from './bridge.js';
 import { ADAPTERS, runHook } from './hooks/adapters.js';
 import { callHook } from './hooks/call.js';
 import { checkCommit, installGitHook, lastCommitMessage, uninstallGitHook } from './hooks/gitHook.js';
+import { handoverLine } from './hooks/handover.js';
 import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
@@ -197,7 +200,16 @@ async function main() {
                     // The status goes to this conversation's file, never to the tool. A failed write never fails the hook.
                     applyStatusFile(join(configDir(), 'status'), event, answer, asked);
                     return answer;
-                });
+                }, (event, payload) => 
+                // The files a person hands over, found on this computer only; the prompt text is never sent (AFB-20261210-1227)
+                handoverLine(payload, {
+                    tool: event.tool,
+                    conversation: event.externalId,
+                    cwd: event.cwd,
+                    server,
+                    org: orgFlag(false),
+                    configDir: configDir()
+                }));
             }
         }
         catch {
@@ -336,7 +348,11 @@ async function main() {
             caption,
             marks: repeatedFlag(args, '--mark'),
             redacts: repeatedFlag(args, '--redact'),
-            visibility: args.includes('--private') ? 'private' : args.includes('--public') ? 'public' : undefined
+            visibility: args.includes('--private')
+                ? 'private'
+                : args.includes('--public')
+                    ? 'public'
+                    : undefined
         });
         process.stdout.write(pushed.markdown + '\n');
         log(evidenceSummary(pushed));
@@ -350,7 +366,11 @@ async function main() {
         const clipboard = args.includes('--clipboard');
         const item = flag('--item');
         if (!item || (!files.length && !pasted && !clipboard)) {
-            log('Usage: agent-flow-board attach <file>... --item <ref> --server <url> --org <slug> [--caption <text>] [--kind handover|image|reference|evidence] [--ref <a,b>] [--public] [--allow-repo]\n       agent-flow-board attach --pasted --item <ref> (--session <board session id> | --conversation <id> | --transcript <file.jsonl>) [--all] --server <url> --org <slug>\n       agent-flow-board attach --clipboard --item <ref> --server <url> --org <slug> [--caption <text>]\nPrints one JSON line. A file that looks like a secret, a link or a file inside the current repository is refused.');
+            log('Usage: agent-flow-board attach <file>... --item <ref> --server <url> --org <slug> [--caption <text>] [--kind handover|image|reference] [--ref <a,b>] [--public] [--allow-repo]\n       agent-flow-board attach --pasted --item <ref> (--session <board session id> | --conversation <id> | --transcript <file.jsonl>) [--all] --server <url> --org <slug>\n       agent-flow-board attach --clipboard --item <ref> --server <url> --org <slug> [--caption <text>]\nPrints one JSON line. A file that looks like a secret, a link or a file inside the current repository is refused.');
+            process.exit(2);
+        }
+        if ((pasted || clipboard) && (files.length || (pasted && clipboard))) {
+            log('Give file paths, --pasted or --clipboard: one of them per run.');
             process.exit(2);
         }
         const server = serverUrl();
@@ -401,12 +421,13 @@ async function main() {
                         configDir: configDir()
                     });
             process.stdout.write(JSON.stringify({ item, files: results }) + '\n');
+            // exitCode, not exit: a piped stdout keeps its JSON line
             if (results.some((r) => r.error))
-                process.exit(1);
+                process.exitCode = 1;
         }
         catch (e) {
             process.stdout.write(JSON.stringify({ item, error: e instanceof Error ? e.message : String(e) }) + '\n');
-            process.exit(1);
+            process.exitCode = 1;
         }
         return;
     }
@@ -449,12 +470,12 @@ async function main() {
             });
             process.stdout.write(JSON.stringify({ item, files }) + '\n');
             if (files.some((f) => f.error))
-                process.exit(1);
+                process.exitCode = 1;
         }
         catch (e) {
             process.stdout.write(JSON.stringify({ item, error: redactLink(e instanceof Error ? e.message : String(e)) }) +
                 '\n');
-            process.exit(1);
+            process.exitCode = 1;
         }
         return;
     }

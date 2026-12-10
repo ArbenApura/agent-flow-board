@@ -16,7 +16,11 @@ export const MAX_EVIDENCE_REDACTS = 40;
 export const MAX_EVIDENCE_BYTES = 10 * 1024 * 1024;
 const PICTURE_TYPES = ['.png', '.jpg', '.jpeg', '.webp'];
 /** The capture's kinds and the evidence kinds they become. */
-const SIDECAR_KINDS = { problem: 'bug', change: 'note', look: 'ok' };
+const SIDECAR_KINDS = {
+    problem: 'bug',
+    change: 'note',
+    look: 'ok'
+};
 export const EVIDENCE_USAGE = 'Usage: agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>\n' +
     'Every box (x,y,w,h) is in pixels of the picture file, not CSS pixels. --mark kind is bug, note or ok and may be repeated; its text may hold colons and commas. --redact boxes are burned into the picture before it is stored.\n' +
     'A picture taken with `agent-flow-board browser capture` brings its markers (the .marks.json beside it, converted to picture pixels) with it; --mark flags are added after them.\n' +
