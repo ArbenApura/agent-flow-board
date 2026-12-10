@@ -9,6 +9,7 @@ import { searchBoard } from '../ops/board';
 import type { Capability, Ctx } from '../ops/context';
 import type { TokenAuth } from '../ops/tokens';
 // IMPORTED DEP-MODULES
+import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED MODULES
@@ -25,7 +26,7 @@ import {
 	upsertDecision,
 	upsertSection
 } from '../ops/docs';
-import { addAttachment, fileDigest } from '../ops/attachments';
+import { addAttachment, fileDigest, listAttachments } from '../ops/attachments';
 import { closeLiteItem, createLiteItem, liteInput } from '../ops/lite';
 import { claimMockups } from '../ops/mockups';
 import {
@@ -49,8 +50,10 @@ import { parseLensPack } from '../ops/planRules';
 import {
 	DEFAULT_SCOPE,
 	DEFAULT_STREAM,
+	changesSince,
 	createItem,
 	getItem,
+	getItemAsOf,
 	listItems,
 	restoreItem,
 	trashItem,
@@ -695,7 +698,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'item_get',
-		'Read an item. Short by default; fields adds steps, decisions or sections.',
+		'Read an item. Short by default; fields adds steps, decisions or sections. Answers asOf; pass an earlier asOf as since to get changed: only the sections, decisions, steps and files changed since, plus the current keys.',
 		{
 			item: itemName.optional().describe('Defaults to your claimed item'),
 			fields: z
@@ -703,14 +706,22 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				.optional()
 				.describe(
 					'steps, decisions or sections to add to the short reply; notes gives the resume, blockers and lessons notes at a longer length'
-				)
+				),
+			since: z.iso
+				.datetime({ offset: true })
+				.optional()
+				.describe('The asOf of an earlier read (or the As of line of resume-here)')
 		},
 		{ session: true, readOnly: true },
 		async (a, { ctx, claimed }) => {
 			const name = a.item ?? claimed;
 			if (!name) throw new OpError('INVALID', 'Name an item, or claim one with work_start.');
-			const d = await getItem(ctx, name);
+			const { detail: d, asOf } = await getItemAsOf(ctx, name);
 			const out = summarize(d, a.fields ?? []);
+			// What changed since an earlier read (AFB-20261210-1641); the files come from the caller's own role-filtered list
+			out.asOf = asOf;
+			if (a.since)
+				out.changed = changesSince(d, new Date(a.since), await listAttachments(ctx, d.item.ref));
 			// A master shows what its children still owe, so proof a child owes is not lost when it closes
 			const kids = d.family.kids[d.item.id];
 			if (kids?.length) {
@@ -725,15 +736,25 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'item_doc',
-		'Read one document of an item in pages of about 6000 characters: section:<slug>, phase:<key> or decision:<adr|settled>-<number>.',
-		{ item: itemName, doc: z.string(), offset: z.number().int().min(0).optional() },
+		'Read one document of an item in pages of about 6000 characters: section:<slug>, phase:<key> or decision:<adr|settled>-<number>. Answers hash; pass it back as knownHash to get unchanged with no text.',
+		{
+			item: itemName,
+			doc: z.string(),
+			offset: z.number().int().min(0).optional(),
+			knownHash: z.string().min(1).max(64).optional().describe('The hash of an earlier read')
+		},
 		{ readOnly: true },
 		async (a, { ctx }) => {
 			// Only the requested section, phase or decision is read, not the whole item
 			const { text } = await readItemDoc(ctx, a.item, a.doc);
+			// The hash of the whole document on every page, so a change between two pages shows; compared only after the read
+			// above passed its visibility check (AFB-20261210-1641)
+			const hash = createHash('sha256').update(text).digest('hex').slice(0, 16);
+			if (a.knownHash && a.knownHash === hash) return { doc: a.doc, hash, unchanged: true };
 			const off = a.offset ?? 0;
 			return {
 				doc: a.doc,
+				hash,
 				offset: off,
 				total: text.length,
 				text: text.slice(off, off + DOC_PAGE),

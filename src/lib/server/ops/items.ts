@@ -449,6 +449,80 @@ export async function getItem(ctx: Ctx, nameOrId: string) {
 	});
 }
 
+/**
+ * One item as getItem reads it, with `asOf`: the database's own clock in the same transaction (AFB-20261210-1641). A later
+ * read passes it back as `since` to learn only what changed (see changesSince), so it is never taken from the app's clock.
+ */
+export async function getItemAsOf(ctx: Ctx, nameOrId: string) {
+	return run(ctx, async (tx) => {
+		const it = await findItem(tx, ctx, nameOrId);
+		const { role } = await requireCap(tx, ctx, 'read', it.projectId);
+		if (!canSeeItem(role, it, ctx.actor.userId))
+			throw new OpError('NOT_FOUND', `No item named "${nameOrId}".`);
+		const detail = await loadDetail(tx, ctx, it);
+		const res = await tx.execute(sql`select now() as now`);
+		const now = (res as unknown as { rows: { now: string | Date }[] }).rows[0]?.now;
+		return { detail, asOf: new Date(now ?? Date.now()).toISOString() };
+	});
+}
+
+/**
+ * How far before `since` a change still counts. A row's updated_at is the time its transaction began, so a write that began
+ * before an `asOf` and committed after it carries an earlier time; reading back this far shows it. A repeat is harmless.
+ */
+export const SINCE_OVERLAP_MS = 2 * 60 * 1000;
+
+/**
+ * The parts of an item changed since a moment (minus the overlap), with the current keys of its sections, decisions and steps
+ * so a removal shows by comparing them. Pure: the files come from the caller's role-filtered list.
+ */
+export function changesSince(
+	d: ItemDetail,
+	since: Date,
+	files: {
+		id: string;
+		filename: string;
+		kind: string;
+		mime: string;
+		size: number;
+		createdAt: Date;
+	}[]
+) {
+	const cutoff = new Date(since.getTime() - SINCE_OVERLAP_MS);
+	const after = (t: Date | string | null | undefined) => !!t && new Date(t) > cutoff;
+	const steps = d.phases.flatMap((p) => p.steps.map((s) => ({ ...s, phase: p.key })));
+	return {
+		from: cutoff.toISOString(),
+		phases: d.phases
+			.filter((p) => after(p.updatedAt))
+			.map((p) => ({ key: p.key, title: p.title, updatedAt: p.updatedAt })),
+		sections: d.sections
+			.filter((s) => after(s.updatedAt))
+			.map((s) => ({ slug: s.slug, title: s.title, chars: s.body.length, updatedAt: s.updatedAt })),
+		decisions: d.decisions
+			.filter((x) => after(x.updatedAt))
+			.map((x) => ({ key: `${x.kind}-${x.number}`, title: x.title, updatedAt: x.updatedAt })),
+		steps: steps
+			.filter((s) => after(s.updatedAt))
+			.map((s) => ({ key: s.key, phase: s.phase, state: s.state, updatedAt: s.updatedAt })),
+		files: files
+			.filter((f) => after(f.createdAt))
+			.map((f) => ({
+				id: f.id,
+				filename: f.filename,
+				kind: f.kind,
+				mime: f.mime,
+				size: f.size,
+				at: f.createdAt
+			})),
+		keys: {
+			sections: d.sections.map((s) => s.slug),
+			decisions: d.decisions.map((x) => `${x.kind}-${x.number}`),
+			steps: steps.map((s) => s.key)
+		}
+	};
+}
+
 export const listItemsInput = z.object({
 	project: z.string().min(1),
 	status: z

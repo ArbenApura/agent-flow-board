@@ -7,6 +7,7 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-
 import { z } from 'zod';
 // IMPORTED MODULES
 import { recalcItem } from '../db/calc';
+import { agentCopyKey } from '../files/keys';
 import { undoEvent, type UndoResult } from '../db/events';
 import {
 	attachment,
@@ -566,11 +567,14 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 			items: delItems.length,
 			tasks: delTasks.length,
 			notes: oldNotes.length,
-			keys: [...keys.map((k) => k.key), ...mockupKeys, ...noteKeys, ...screenKeys]
+			keys: [...keys.map((k) => k.key), ...mockupKeys, ...noteKeys, ...screenKeys],
+			// A file's agent copy goes with it (AFB-20261210-1641); deleting a copy that was never made is a no-op
+			copies: keys.map((k) => agentCopyKey(k.key))
 		};
 	});
 	// Files go after the rows, so a failure leaves a stray file and never a row pointing at nothing
-	for (const key of removed.keys) await ctx.services?.storage?.delete(key).catch(() => undefined);
+	for (const key of [...removed.keys, ...removed.copies])
+		await ctx.services?.storage?.delete(key).catch(() => undefined);
 	return {
 		items: removed.items,
 		tasks: removed.tasks,

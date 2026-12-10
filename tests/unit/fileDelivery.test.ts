@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 // IMPORTED MODULES
 import {
 	IMAGE_BASE64_MAX,
-	TEXT_INLINE_MAX,
+	TEXT_READ_MAX,
 	base64Length,
 	chooseDelivery,
-	imageBytesMatch
+	imageBytesMatch,
+	readAs
 } from '../../src/lib/server/mcp/fileDelivery';
 
 // -- CONSTANTS -- //
@@ -20,13 +21,14 @@ const HTML = new TextEncoder().encode('<!doctype html><p>not a picture</p>');
 // -- TESTS -- //
 
 describe('chooseDelivery', () => {
-	it('answers a small text file inline', () => {
+	it('reads a text file in pages, up to the read limit (AFB-20261210-1641)', () => {
 		expect(chooseDelivery('text/markdown', 1200)).toBe('text');
-		expect(chooseDelivery('application/json', TEXT_INLINE_MAX)).toBe('text');
+		expect(chooseDelivery('application/json', 5 * 1024 * 1024)).toBe('text');
+		expect(chooseDelivery('application/json', TEXT_READ_MAX)).toBe('text');
 	});
 
-	it('answers a text file over the limit with a link', () => {
-		expect(chooseDelivery('text/csv', TEXT_INLINE_MAX + 1)).toBe('link');
+	it('answers a text file over the read limit with a link', () => {
+		expect(chooseDelivery('text/csv', TEXT_READ_MAX + 1)).toBe('link');
 	});
 
 	it('shows a picture whose base64 fits, and links a larger one', () => {
@@ -37,10 +39,16 @@ describe('chooseDelivery', () => {
 		expect(chooseDelivery('image/jpeg', fits + 3)).toBe('link');
 	});
 
-	it('links every other type, a PDF or a video included', () => {
-		expect(chooseDelivery('application/pdf', 1000)).toBe('link');
+	it('reads a PDF or Office file as a document, and links a video or a zip', () => {
+		expect(chooseDelivery('application/pdf', 1000)).toBe('document');
+		expect(readAs('application/pdf', 1000)).toBe('pages');
+		expect(readAs('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 1000)).toBe(
+			'sheets'
+		);
+		expect(chooseDelivery('application/pdf', TEXT_READ_MAX + 1)).toBe('link');
 		expect(chooseDelivery('video/mp4', 1000)).toBe('link');
 		expect(chooseDelivery('application/zip', 10)).toBe('link');
+		expect(readAs('image/avif', 10)).toBe('link');
 	});
 });
 

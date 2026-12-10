@@ -24,6 +24,7 @@ import {
 	screen
 } from '../db/schema';
 import { withTenant } from '../db/tenant';
+import { agentCopyKey } from '../files/keys';
 import { ORG_DELETE_GRACE_DAYS, purgeAt } from './deletion';
 
 // -- TYPES -- //
@@ -116,7 +117,8 @@ export async function collectStoredFiles(tx: Tx, projectId?: string): Promise<st
 		.from(screen)
 		.where(only(screen.projectId));
 	return [
-		...files.map((f) => f.key),
+		// A file's agent copy goes with it (AFB-20261210-1641); deleting a copy that was never made is a no-op
+		...files.flatMap((f) => [f.key, agentCopyKey(f.key)]),
 		...mockupFiles.flatMap((f) => (f.shot ? [f.key, f.shot] : [f.key])),
 		...kitFiles.map((f) => f.key),
 		...kitAssets.map((f) => f.key),

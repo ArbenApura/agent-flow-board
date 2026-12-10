@@ -27,7 +27,7 @@ import {
 } from './imageType';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields } from './items';
-import { findItem } from './resolve';
+import { findItem, isUuid } from './resolve';
 
 // -- CONSTANTS -- //
 
@@ -425,6 +425,35 @@ export async function readScreenImage(
 		}
 	}
 	return null;
+}
+
+/**
+ * One screenshot for an agent's read (AFB-20261210-1641): its facts, and its bytes when `withBytes` is set. The same checks as
+ * listScreens: the plan must be one the caller may see (findItem in loadScreen) and the caller must be able to read its
+ * project. Every refusal is NOT_FOUND.
+ */
+export async function readScreenFile(ctx: Ctx, screenId: string, withBytes: boolean) {
+	// A strict check: a malformed id must never reach the uuid cast, which would abort the caller's transaction
+	if (!isUuid(screenId)) throw new OpError('NOT_FOUND', 'No such screenshot.');
+	const row = await run(ctx, async (tx) => {
+		const found = await loadScreen(tx, ctx, screenId, false);
+		await requireCap(tx, ctx, 'read', found.row.projectId);
+		return found.row;
+	});
+	const meta = {
+		id: row.id,
+		filename: `${row.screenKey}-${row.mode}-${row.width}.${SCREEN_EXTENSIONS[row.mime as ScreenMime] ?? 'png'}`,
+		caption: row.caption,
+		mime: row.mime,
+		size: row.size,
+		checksum: row.checksum
+	};
+	if (!withBytes) return { meta, bytes: null };
+	const store = ctx.services?.storage;
+	if (!store) throw new OpError('INVALID', 'File storage is not configured on this server.');
+	const bytes = await store.get(row.storageKey);
+	if (!bytes) throw new OpError('NOT_FOUND', 'No such screenshot.');
+	return { meta, bytes };
 }
 
 // -- HELPERS -- //
