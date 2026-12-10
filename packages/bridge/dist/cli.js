@@ -12,6 +12,7 @@
 // (the browser check commands were removed: agent-flow-board check ... prints one line and exits 1)
 // agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
+// agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
 // (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
@@ -33,6 +34,7 @@ import { runSetup } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
 import { deviceLogin } from './device.js';
 import { checkOrgAccess } from './orgAccess.js';
+import { EVIDENCE_USAGE, evidenceSummary, pushEvidence, repeatedFlag } from './evidence.js';
 import { listParts, pullParts, pushBundle, pushShell } from './bundle.js';
 import { mintMockupUrlCli, pullMockup, pushKit, pushMockup, pushScreen } from './mockup.js';
 import { Queue } from './queue.js';
@@ -289,6 +291,171 @@ async function main() {
             log
         });
         process.stdout.write(JSON.stringify(pushed) + '\n');
+        return;
+    }
+    if (cmd === 'evidence') {
+        // One picture of a finding goes up as one framed body over /api/v1, never queued (AFB-20261210-1221-b)
+        if (args[1] !== 'push' || !args[2] || args[2].startsWith('--')) {
+            log(EVIDENCE_USAGE);
+            process.exit(2);
+        }
+        const server = serverUrl();
+        const org = orgFlag();
+        if (!org) {
+            log('Say which organisation: --org <slug>.');
+            process.exit(2);
+        }
+        const item = flag('--item');
+        const caption = flag('--caption');
+        if (!item || !caption) {
+            log('Say --item <ref> and --caption <text>.');
+            process.exit(2);
+        }
+        if (args.includes('--private') && args.includes('--public')) {
+            log('Say --private or --public, not both.');
+            process.exit(2);
+        }
+        const access = await checkOrgAccess({
+            server,
+            org,
+            token: tokenFor(server, org, true),
+            fetch: fetchImpl,
+            fromEnv: Boolean(process.env.AFB_TOKEN)
+        });
+        if (!access.ok) {
+            log(access.message);
+            process.exit(1);
+        }
+        const pushed = await pushEvidence({
+            server,
+            org,
+            token: tokenFor(server, org, true) ?? '',
+            fetch: fetchImpl,
+            file: args[2],
+            item,
+            caption,
+            marks: repeatedFlag(args, '--mark'),
+            redacts: repeatedFlag(args, '--redact'),
+            visibility: args.includes('--private') ? 'private' : args.includes('--public') ? 'public' : undefined
+        });
+        process.stdout.write(pushed.markdown + '\n');
+        log(evidenceSummary(pushed));
+        return;
+    }
+    if (cmd === 'attach') {
+        // The files a person hands an agent go on the plan from disk, never through a model's output (AFB-20261210-1227)
+        const { attachPaths } = await import('./attach.js');
+        const files = attachPaths(args.slice(1));
+        const pasted = args.includes('--pasted');
+        const clipboard = args.includes('--clipboard');
+        const item = flag('--item');
+        if (!item || (!files.length && !pasted && !clipboard)) {
+            log('Usage: agent-flow-board attach <file>... --item <ref> --server <url> --org <slug> [--caption <text>] [--kind handover|image|reference|evidence] [--ref <a,b>] [--public] [--allow-repo]\n       agent-flow-board attach --pasted --item <ref> (--session <board session id> | --conversation <id> | --transcript <file.jsonl>) [--all] --server <url> --org <slug>\n       agent-flow-board attach --clipboard --item <ref> --server <url> --org <slug> [--caption <text>]\nPrints one JSON line. A file that looks like a secret, a link or a file inside the current repository is refused.');
+            process.exit(2);
+        }
+        const server = serverUrl();
+        const org = orgFlag();
+        if (!org) {
+            log('Say which organisation: --org <slug>.');
+            process.exit(2);
+        }
+        const token = tokenFor(server, org, true) ?? '';
+        const access = await checkOrgAccess({
+            server,
+            org,
+            token,
+            fetch: fetchImpl,
+            fromEnv: Boolean(process.env.AFB_TOKEN)
+        });
+        if (!access.ok) {
+            log(access.message);
+            process.exit(1);
+        }
+        const attach = await import('./attach.js');
+        const target = { server, org, token, fetch: fetchImpl, item };
+        const refs = (flag('--ref') ?? '').split(',').filter(Boolean);
+        const labels = {
+            caption: flag('--caption'),
+            kind: flag('--kind'),
+            refs: refs.length ? refs : undefined,
+            public: args.includes('--public')
+        };
+        try {
+            const results = pasted
+                ? await attach.attachPasted({
+                    ...target,
+                    ...labels,
+                    session: flag('--session'),
+                    conversation: flag('--conversation'),
+                    transcript: flag('--transcript'),
+                    all: args.includes('--all'),
+                    configDir: configDir()
+                })
+                : clipboard
+                    ? await attach.attachClipboard({ ...target, ...labels })
+                    : await attach.attachFiles({
+                        ...target,
+                        ...labels,
+                        files,
+                        allowRepo: args.includes('--allow-repo'),
+                        configDir: configDir()
+                    });
+            process.stdout.write(JSON.stringify({ item, files: results }) + '\n');
+            if (results.some((r) => r.error))
+                process.exit(1);
+        }
+        catch (e) {
+            process.stdout.write(JSON.stringify({ item, error: e instanceof Error ? e.message : String(e) }) + '\n');
+            process.exit(1);
+        }
+        return;
+    }
+    if (cmd === 'files') {
+        // The plan's files saved into a scratch folder, so an agent can read a handover, a PDF or a picture (AFB-20261210-1227)
+        const item = flag('--item');
+        const dir = flag('--dir');
+        if (args[1] !== 'pull' || !item || !dir) {
+            log('Usage: agent-flow-board files pull --item <ref> --dir <scratch folder outside the repo> --server <url> --org <slug> [--kind <kind>]\nPrints one JSON line with the path of each file.');
+            process.exit(2);
+        }
+        const server = serverUrl();
+        const org = orgFlag();
+        if (!org) {
+            log('Say which organisation: --org <slug>.');
+            process.exit(2);
+        }
+        const token = tokenFor(server, org, true) ?? '';
+        const access = await checkOrgAccess({
+            server,
+            org,
+            token,
+            fetch: fetchImpl,
+            fromEnv: Boolean(process.env.AFB_TOKEN)
+        });
+        if (!access.ok) {
+            log(access.message);
+            process.exit(1);
+        }
+        const { pullFiles, redactLink } = await import('./attach.js');
+        try {
+            const files = await pullFiles({
+                server,
+                org,
+                token,
+                fetch: fetchImpl,
+                item,
+                dir,
+                kind: flag('--kind')
+            });
+            process.stdout.write(JSON.stringify({ item, files }) + '\n');
+            if (files.some((f) => f.error))
+                process.exit(1);
+        }
+        catch (e) {
+            process.stdout.write(JSON.stringify({ item, error: redactLink(e instanceof Error ? e.message : String(e)) }) +
+                '\n');
+            process.exit(1);
+        }
         return;
     }
     if (cmd === 'report' || cmd === 'theme') {
