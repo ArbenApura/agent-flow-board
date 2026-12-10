@@ -43,6 +43,8 @@ export const ATTACH_TYPES = [
 	'webp',
 	'gif',
 	'pdf',
+	'docx',
+	'pptx',
 	'xlsx',
 	'csv',
 	'tsv',

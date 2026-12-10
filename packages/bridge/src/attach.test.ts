@@ -78,6 +78,9 @@ describe('attach', () => {
 		expect(refusal(at('service-account.json'), {})).toMatch(/secret/);
 		expect(refusal(at('api-token.txt'), {})).toMatch(/secret/);
 		expect(refusal(at('notes.exe'), {})).toMatch(/not accepted/);
+		// Word and PowerPoint files are read by file_get since AFB-20261210-1641
+		expect(refusal(at('brief.docx'), {})).toBeNull();
+		expect(refusal(at('deck.pptx'), {})).toBeNull();
 		expect(refusal(at('empty.md', ''), {})).toMatch(/empty/);
 		expect(refusal(join(dir, 'missing.md'), {})).toMatch(/no file/);
 		mkdirSync(join(dir, '.ssh'), { recursive: true });
