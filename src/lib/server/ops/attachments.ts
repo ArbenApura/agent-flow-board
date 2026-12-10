@@ -4,6 +4,8 @@
 import type { Role } from '../../shared/roles';
 import type { Tx } from '../db/client';
 import type { Ctx } from './context';
+// IMPORTED CONSTANTS
+import { EVIDENCE_KIND } from '../../shared/evidence';
 // IMPORTED DEP-MODULES
 import { createHash, randomUUID } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -80,7 +82,7 @@ const FORMER_MEMBER = 'Former member';
 // -- FUNCTIONS -- //
 
 /** Private files are seen by owners, admins and members; viewers and guests see public ones only. */
-const mayPrivateFiles = (role: Role | null) =>
+export const mayPrivateFiles = (role: Role | null) =>
 	role === 'owner' || role === 'admin' || role === 'member';
 
 /** Normalizes an uploaded attachment filename consistently for both storage and validation. */
@@ -101,6 +103,12 @@ function storage(ctx: Ctx) {
 /** Stores a file for an item. The type comes from the extension, never from what the sender claims. */
 export async function addAttachment(ctx: Ctx, raw: z.input<typeof attachInput>, bytes: Uint8Array) {
 	const input = attachInput.parse(raw);
+	// Evidence pictures carry marks, a size and a checked type, so only the evidence verb may write that kind
+	if (input.kind.trim().toLowerCase() === EVIDENCE_KIND)
+		throw new OpError(
+			'INVALID',
+			'The kind "evidence" is only written by evidence_add (agent-flow-board evidence push).'
+		);
 	const ext = extOf(input.filename);
 	if (!ALLOWED.has(ext))
 		throw new OpError(
@@ -110,53 +118,100 @@ export async function addAttachment(ctx: Ctx, raw: z.input<typeof attachInput>, 
 	if (bytes.byteLength === 0) throw new OpError('INVALID', 'The file is empty.');
 	if (bytes.byteLength > MAX_ATTACHMENT_BYTES)
 		throw new OpError('INVALID', 'The file is larger than 100 MB.');
-	const store = storage(ctx);
+	// A server with no storage refuses before the database is touched
+	storage(ctx);
 	return run(ctx, (tx) =>
 		idempotent(ctx, tx, async () => {
 			const it = await findItem(tx, ctx, input.item);
 			await requireCap(tx, ctx, 'write', it.projectId);
 			await rateLimit(tx, ctx, 'write');
-			const cleaned = clean(input.filename);
-			const key = `${ctx.orgId}/${it.projectId}/${randomUUID()}-${cleaned}`;
-			const checksum = createHash('sha256').update(bytes).digest('hex');
-			// Write object first; remove it immediately if the database insert or event write fails
-			await store.put(key, bytes, MIME[ext]);
-			try {
-				const [row] = await tx
-					.insert(attachment)
-					.values({
-						orgId: ctx.orgId,
-						projectId: it.projectId,
-						itemId: it.id,
-						visibility: input.visibility,
-						caption: input.caption,
-						kind: input.kind,
-						refs: input.refs,
-						filename: cleaned,
-						mime: MIME[ext],
-						size: bytes.byteLength,
-						checksum,
-						storageKey: key,
-						createdBy: ctx.actor.userId
-					})
-					.returning();
-				await appendEvent(tx, {
-					orgId: ctx.orgId,
-					projectId: it.projectId,
-					itemId: it.id,
-					...actorFields(ctx),
-					verb: 'attachment.create',
-					targetType: 'attachment',
-					targetId: row.id,
-					after: { filename: row.filename, size: row.size, visibility: row.visibility } as never
-				});
-				return { attachment: row };
-			} catch (err) {
-				await store.delete(key).catch(() => undefined);
-				throw err;
-			}
+			const row = await insertAttachmentTx(tx, ctx, {
+				item: it,
+				visibility: input.visibility,
+				caption: input.caption,
+				kind: input.kind,
+				refs: input.refs,
+				filename: clean(input.filename),
+				mime: MIME[ext],
+				bytes
+			});
+			return { attachment: row };
 		})
 	);
+}
+
+/**
+ * Stores one file and its row inside the caller's transaction: one storage put, then the row, an optional step of the caller
+ * (the evidence markers) and the event. If any of them fails the object is deleted again, so no file is left without a row.
+ * The caller has already checked the role, the rate limit and what the file is allowed to be.
+ */
+export async function insertAttachmentTx(
+	tx: Tx,
+	ctx: Ctx,
+	a: {
+		item: { id: string; projectId: string };
+		visibility: 'public' | 'private';
+		caption: string;
+		kind: string;
+		refs?: string[];
+		/** Already cleaned: it goes into the storage key and the row as it is. */
+		filename: string;
+		mime: string;
+		bytes: Uint8Array;
+		pixelWidth?: number;
+		pixelHeight?: number;
+		/** Runs after the row is inserted and before the event, inside the same transaction. */
+		afterInsert?: (row: typeof attachment.$inferSelect) => Promise<void>;
+		/** The event: the default is the plain attachment event. */
+		event?: { verb: string; after: (row: typeof attachment.$inferSelect) => object };
+	}
+) {
+	const store = storage(ctx);
+	const key = `${ctx.orgId}/${a.item.projectId}/${randomUUID()}-${a.filename}`;
+	const checksum = createHash('sha256').update(a.bytes).digest('hex');
+	// Write object first; remove it immediately if the database insert, the markers or the event write fails
+	await store.put(key, a.bytes, a.mime);
+	try {
+		const [row] = await tx
+			.insert(attachment)
+			.values({
+				orgId: ctx.orgId,
+				projectId: a.item.projectId,
+				itemId: a.item.id,
+				visibility: a.visibility,
+				caption: a.caption,
+				kind: a.kind,
+				refs: a.refs ?? [],
+				filename: a.filename,
+				mime: a.mime,
+				size: a.bytes.byteLength,
+				checksum,
+				storageKey: key,
+				createdBy: ctx.actor.userId,
+				pixelWidth: a.pixelWidth ?? null,
+				pixelHeight: a.pixelHeight ?? null
+			})
+			.returning();
+		if (a.afterInsert) await a.afterInsert(row);
+		await appendEvent(tx, {
+			orgId: ctx.orgId,
+			projectId: a.item.projectId,
+			itemId: a.item.id,
+			...actorFields(ctx),
+			verb: a.event?.verb ?? 'attachment.create',
+			targetType: 'attachment',
+			targetId: row.id,
+			after: (a.event?.after(row) ?? {
+				filename: row.filename,
+				size: row.size,
+				visibility: row.visibility
+			}) as never
+		});
+		return row;
+	} catch (err) {
+		await store.delete(key).catch(() => undefined);
+		throw err;
+	}
 }
 
 /** Private files are seen by admins, owners and the uploader's project writers; public ones by anyone who sees the item. */

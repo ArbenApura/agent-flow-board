@@ -2,6 +2,7 @@
 	// IMPORTED DEP-TYPES
 	import type { ItemView, TabEnv } from '#lib/board/item/types.js';
 	// IMPORTED MODULES
+	import { enhanceEvidence } from '#lib/board/evidence/enhance.js';
 	import TabCard from '#lib/board/item/TabCard.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	// IMPORTED DEP-COMPONENTS
@@ -56,6 +57,11 @@
 							</summary>
 							<div
 								class="md mr-4 mb-3 ml-[27px] flex flex-col gap-2 border-l-2 border-line pl-4 max-sm:mr-3.5"
+								use:enhanceEvidence={{
+									html: d.contextHtml + d.decisionHtml + d.alternativesHtml + d.consequencesHtml,
+									evidence: detail.evidence,
+									org: env.org
+								}}
 							>
 								{#if d.context}<h3>Context</h3>
 									<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitised Markdown from the server -->

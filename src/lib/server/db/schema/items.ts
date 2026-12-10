@@ -17,6 +17,7 @@ import {
 	uuid
 } from 'drizzle-orm/pg-core';
 // IMPORTED CONSTANTS
+import { EVIDENCE_MARK_KINDS } from '../../../shared/evidence';
 import { REACTIONS } from '../../../shared/reactions';
 // IMPORTED MODULES
 import { orgId, projectId, user } from './core';
@@ -365,6 +366,9 @@ export const attachment = tenantTable(
 		storageKey: text('storage_key').notNull(),
 		/** Who uploaded the file. Null on files from before it was recorded and after the uploader's account is erased. */
 		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+		/** The picture's size in pixels, read from its bytes. Set for evidence pictures (AFB-20261210-1221-b), null on other files. */
+		pixelWidth: integer('pixel_width'),
+		pixelHeight: integer('pixel_height'),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 		...stamps()
 	},
@@ -372,5 +376,47 @@ export const attachment = tenantTable(
 		index('attachment_item_idx').on(t.itemId),
 		uniqueIndex('attachment_storage_key_uq').on(t.storageKey),
 		oneOf('attachment_visibility_chk', t.visibility, VISIBILITIES)
+	]
+);
+
+// -- ATTACHMENT MARKS -- //
+
+/**
+ * One numbered marker on one evidence picture (AFB-20261210-1221-b): a box around a bug, a note or something checked. The board
+ * draws it over the picture and never burns it in. The box is in pixels of the stored picture. A marker goes with its picture row
+ * (cascade); a soft-deleted picture keeps its markers so a restore brings them back.
+ */
+export const attachmentMark = tenantTable(
+	'attachment_mark',
+	'project',
+	{
+		id: id(),
+		/** Copied from the parent attachment row inside the insert, never taken from the caller. */
+		orgId: orgId(),
+		projectId: projectId(),
+		attachmentId: uuid('attachment_id')
+			.notNull()
+			.references(() => attachment.id, { onDelete: 'cascade' }),
+		/** The number shown on the picture and in the list, from 1. */
+		n: integer('n').notNull(),
+		kind: text('kind', { enum: EVIDENCE_MARK_KINDS }).notNull(),
+		x: integer('x').notNull(),
+		y: integer('y').notNull(),
+		w: integer('w').notNull(),
+		h: integer('h').notNull(),
+		/** Written by the agent, so it is untrusted text and rendered plain. */
+		text: text('text').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		// Also the index of the read path: the markers of one picture, in order
+		uniqueIndex('attachment_mark_n_uq').on(t.attachmentId, t.n),
+		oneOf('attachment_mark_kind_chk', t.kind, EVIDENCE_MARK_KINDS),
+		check('attachment_mark_n_chk', sql`${t.n} between 1 and 40`),
+		check(
+			'attachment_mark_box_chk',
+			sql`${t.x} >= 0 and ${t.y} >= 0 and ${t.w} > 0 and ${t.h} > 0`
+		),
+		check('attachment_mark_text_chk', sql`char_length(${t.text}) between 1 and 200`)
 	]
 );

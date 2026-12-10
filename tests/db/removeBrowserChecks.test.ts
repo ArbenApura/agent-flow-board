@@ -115,6 +115,8 @@ describe('migration 0053_remove_browser_checks', () => {
 		markTables.push('comment_reaction');
 		// And for the project deletion log of 0067 (AFB-20261129-1151)
 		markTables.push('project_deletion_log');
+		// And for the evidence marker table of 0071 (AFB-20261210-1221-b)
+		markTables.push('attachment_mark');
 		for (const t of ['screen', ...lessonTables, ...markTables])
 			await owner.query(
 				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
@@ -165,7 +167,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0067_confused_spirit',
 			'0068_report_themes',
 			'0069_remove_testing',
-			'0070_remove_reports'
+			'0070_remove_reports',
+			'0071_evidence_marks'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

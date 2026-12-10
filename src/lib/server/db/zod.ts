@@ -6,11 +6,18 @@ import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'driz
 import { z } from 'zod';
 // IMPORTED MODULES
 import { MOCKUP_FIDELITIES } from '../../board/mockups';
+import {
+	MAX_EVIDENCE_MARK_TEXT,
+	MAX_EVIDENCE_MARKS,
+	MAX_EVIDENCE_REDACTS,
+	MAX_EVIDENCE_SIDE
+} from '../../shared/evidence';
 import { NOTE_LIMITS, NOTE_PICTURE_TYPES } from '../../shared/notes';
 import { TAB_NAME } from '../../shared/tabName';
 import {
 	apiToken,
 	attachment,
+	attachmentMark,
 	authMethodSetting,
 	comment,
 	connectSetupMark,
@@ -126,6 +133,40 @@ export const screenMarksInput = z.array(screenMarkInput).max(MAX_MARKS_PER_SCREE
 export const screenMarksBody = z.object({
 	checksum: z.string().regex(/^[0-9a-f]{64}$/, 'The checksum is the sha256 of the picture, in hex'),
 	marks: screenMarksInput
+});
+// -- EVIDENCE PICTURES (AFB-20261210-1221-b): THE MARKERS AND THE REDACTION BOXES OF ONE PICTURE, FOR /api/v1, MCP AND THE BRIDGE -- //
+
+/** One numbered box in pixels of the picture. The real bound is the picture's own size, checked in the operation. */
+export const evidenceMarkInput = createInsertSchema(attachmentMark, {
+	n: (s) => s.int().min(1).max(MAX_EVIDENCE_MARKS),
+	x: (s) => s.int().min(0).max(MAX_EVIDENCE_SIDE),
+	y: (s) => s.int().min(0).max(MAX_EVIDENCE_SIDE),
+	w: (s) => s.int().min(1).max(MAX_EVIDENCE_SIDE),
+	h: (s) => s.int().min(1).max(MAX_EVIDENCE_SIDE),
+	text: (s) => s.trim().min(1).max(MAX_EVIDENCE_MARK_TEXT)
+}).pick({ n: true, kind: true, x: true, y: true, w: true, h: true, text: true });
+export const evidenceMarksInput = z
+	.array(evidenceMarkInput)
+	.max(MAX_EVIDENCE_MARKS)
+	.refine((marks) => new Set(marks.map((m) => m.n)).size === marks.length, {
+		message: 'Each marker needs its own number.'
+	});
+/** A box to black out, in pixels of the picture. It is burned into the picture and never stored. */
+export const redactBoxInput = z.object({
+	x: z.number().int().min(0).max(MAX_EVIDENCE_SIDE),
+	y: z.number().int().min(0).max(MAX_EVIDENCE_SIDE),
+	w: z.number().int().min(1).max(MAX_EVIDENCE_SIDE),
+	h: z.number().int().min(1).max(MAX_EVIDENCE_SIDE)
+});
+export const redactBoxesInput = z.array(redactBoxInput).max(MAX_EVIDENCE_REDACTS);
+/** The facts of one evidence upload, beside the picture's bytes. The type comes from the bytes, never from these. */
+export const evidenceInput = z.object({
+	item: z.string().min(1).max(80),
+	// A plain string here: attachmentInsert is defined further down this file
+	caption: z.string().trim().min(1).max(200),
+	marks: evidenceMarksInput.optional(),
+	redact: redactBoxesInput.optional(),
+	visibility: z.enum(['public', 'private']).optional()
 });
 // -- REVIEWS (AFB-20261128-1233): ONE FINISHED REVIEW OF A PLAN, WRITTEN BY THE CRITIC SKILL THROUGH MCP -- //
 

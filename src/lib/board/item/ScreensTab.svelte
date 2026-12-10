@@ -9,6 +9,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	// IMPORTED MODULES
 	import { ago } from '#lib/board/status.js';
+	import MarkLayer from '#lib/board/pictures/MarkLayer.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -72,9 +73,6 @@
 		};
 	// The list reads problems first, then what changed, then what to check
 	const KIND_ORDER: Marker['kind'][] = ['problem', 'change', 'look'];
-	// The outline is as thick as the compare handle's border, and a box is never drawn smaller than its number badge
-	const MARK_LINE = 2;
-	const MARK_MIN = 20;
 	const MARKERS_PREF = 'afb.screens.markers';
 
 	// A very tall full-page capture still fits at this floor
@@ -339,14 +337,23 @@
 		s.pixelWidth && s.pixelHeight ? s.pixelHeight / (s.pixelWidth / s.width) : null;
 
 	/**
-	 * Where a marker sits, in percent of its own picture: the layer it is drawn in has the same box as that picture, so the marker is
-	 * stretched, moved and cut exactly as the picture is. The outline width and the smallest size are divided by the zoom, so they keep
-	 * their size on screen. Null when the picture has no size to place it with.
+	 * The markers of a picture as boxes for the marker layer, in percent of that picture. A marker of a picture with no size to place
+	 * it with is left out.
 	 */
-	function markStyle(s: ScreenView, m: Marker) {
+	function boxesOf(s: ScreenView) {
 		const h = pageHeight(s);
-		if (!h) return null;
-		return `left: ${(m.x / s.width) * 100}%; top: ${(m.y / h) * 100}%; width: ${(m.w / s.width) * 100}%; height: ${(m.h / h) * 100}%; min-width: ${MARK_MIN / zoom}px; min-height: ${MARK_MIN / zoom}px; box-shadow: inset 0 0 0 ${MARK_LINE / zoom}px ${KINDS[m.kind].ring};`;
+		if (!h) return [];
+		return s.markers.map((m) => ({
+			key: `${s.id}-${m.n}`,
+			n: m.n,
+			left: (m.x / s.width) * 100,
+			top: (m.y / h) * 100,
+			width: (m.w / s.width) * 100,
+			height: (m.h / h) * 100,
+			line: KINDS[m.kind].line,
+			ring: KINDS[m.kind].ring,
+			soft: KINDS[m.kind].soft
+		}));
 	}
 
 	function toggleMarkers() {
@@ -400,33 +407,7 @@
 <!-- THE MARKERS OF ONE PICTURE (AFB-20261128-1126): NUMBERED OUTLINES IN A LAYER THAT HAS THE PICTURE'S OWN BOX, SO IT IS MOVED, SCALED, STRETCHED AND CUT WITH IT. -->
 <!-- THE PLACES, THE OUTLINE WIDTH, THE BADGE SCALE AND THE CUT ARE RUNTIME COORDINATES. THE OUTLINES TAKE NO POINTER, SO DRAGGING AND PINCHING WORK THROUGH THEM -->
 {#snippet markLayer(s: ScreenView, cut: string)}
-	<div class="pointer-events-none absolute inset-0" style={cut} data-testid="screen-markers">
-		{#each s.markers as m (m.n)}
-			{@const place = markStyle(s, m)}
-			{@const key = `${s.id}-${m.n}`}
-			{#if place}
-				<div
-					class={cn(
-						'absolute transition-colors duration-150 motion-reduce:transition-none',
-						hot === key && KINDS[m.kind].soft
-					)}
-					style={place}
-				>
-					<!-- THE NUMBER SITS INSIDE THE BOX, SO IT IS NEVER CUT AT THE EDGE OF THE PICTURE, AND KEEPS ITS SIZE AT ANY ZOOM -->
-					<span
-						class={cn(
-							'pointer-events-auto absolute top-0 left-0 origin-top-left rounded-full border bg-surface px-1.5 text-badge font-semibold text-ink [font-variant-numeric:tabular-nums]',
-							KINDS[m.kind].line
-						)}
-						style="transform: scale({1 / zoom});"
-						aria-hidden="true"
-						onpointerenter={() => (hot = key)}
-						onpointerleave={() => (hot = null)}>{m.n}</span
-					>
-				</div>
-			{/if}
-		{/each}
-	</div>
+	<MarkLayer boxes={boxesOf(s)} {zoom} {hot} onhot={(key) => (hot = key)} {cut} />
 {/snippet}
 
 <!-- A resize or a phone turn fits the picture again while the modal is open -->

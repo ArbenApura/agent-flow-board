@@ -1,6 +1,7 @@
 // THE SHAPE OF THE DATA THE ITEM PAGE AND ITS TABS SHARE
 
 // IMPORTED TYPES
+import type { EvidenceView } from '#lib/shared/evidence.js';
 import type { itemCore, itemExtras } from '#lib/server/ops/board.js';
 
 type Core = Awaited<ReturnType<typeof itemCore>>;
@@ -8,6 +9,8 @@ type Extras = Awaited<ReturnType<typeof itemExtras>>;
 
 /** What shows first: the plan, decisions and documents, with their Markdown already rendered to safe HTML. */
 export type ItemView = Omit<Core, 'sections' | 'decisions'> & {
+	/** The evidence pictures of the plan with their markers (AFB-20261210-1221-b). */
+	evidence: EvidenceView[];
 	sections: (Core['sections'][number] & { html: string })[];
 	decisions: (Core['decisions'][number] & {
 		contextHtml: string;

@@ -21,6 +21,7 @@ const TEXT: Record<string, string> = {
 	'comment.update': 'edited a comment',
 	'comment.delete': 'deleted a comment',
 	'attachment.create': 'attached a file',
+	'evidence.create': 'added an evidence picture',
 	'attachment.update': 'changed a file',
 	'attachment.delete': 'removed a file',
 	'task.create': 'added a task',

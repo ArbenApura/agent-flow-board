@@ -4,6 +4,7 @@
 	// IMPORTED DEP-MODULES
 	import { tick } from 'svelte';
 	// IMPORTED MODULES
+	import { enhanceEvidence } from '#lib/board/evidence/enhance.js';
 	import { cn } from '#lib/ui/cn.js';
 	import TabCard from '#lib/board/item/TabCard.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -273,6 +274,7 @@
 					{#snippet heading()}{s.title}{/snippet}
 					<div
 						class="md p-4 max-sm:p-3.5 [&_:is(h2,h3)]:scroll-mt-[139px] 2xl:[&_:is(h2,h3)]:scroll-mt-[81px]"
+						use:enhanceEvidence={{ html: s.html, evidence: detail.evidence, org: env.org }}
 					>
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitised Markdown from the server -->
 						{@html s.html}

@@ -87,7 +87,13 @@ describe('migration 0070_remove_reports', () => {
 	});
 
 	it('drops the report tables and the project report columns, and keeps the plan and the project', async () => {
+		// The evidence marker table of 0071 (AFB-20261210-1221-b) is named by the current security statements, so it is stood in
+		// for while the old database is built, and removed again before the real run creates it
+		await owner.query(
+			`CREATE TABLE IF NOT EXISTS attachment_mark (id text PRIMARY KEY, org_id uuid, project_id uuid)`
+		);
 		await run(oldDir);
+		await owner.query(`DROP TABLE attachment_mark`);
 		await admin.query(`INSERT INTO org (id, name, slug) VALUES ('${ORG}', 'Org A', 'a')`);
 		await admin.query(
 			`INSERT INTO project (id, org_id, key, name, report_byline, report_footer)
@@ -118,7 +124,7 @@ describe('migration 0070_remove_reports', () => {
 			);
 		}
 
-		expect(await run(MIGRATIONS_DIR)).toEqual(['0070_remove_reports']);
+		expect(await run(MIGRATIONS_DIR)).toEqual(['0070_remove_reports', '0071_evidence_marks']);
 
 		const tables = await admin.query<{ table_name: string }>(
 			`select table_name from information_schema.tables where table_schema = 'public'`

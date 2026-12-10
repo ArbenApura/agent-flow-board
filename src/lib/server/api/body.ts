@@ -1,5 +1,7 @@
 // HOW MUCH OF A REQUEST BODY THE API READS, BY ENDPOINT: THE DECLARED SIZE IS CHECKED FIRST AND THE STREAM IS CUT AT THE LIMIT
 
+// IMPORTED CONSTANTS
+import { MAX_EVIDENCE_BYTES } from '../../shared/evidence';
 // IMPORTED MODULES
 import { NOTE_LIMITS } from '../../shared/notes';
 import { MAX_MOCKUP_BYTES, MAX_SCREENSHOT_BYTES } from '../ops/mockups';
@@ -14,6 +16,8 @@ const MOCKUP_JSON_BYTES = 1024 * 1024;
 const LIVE_JSON_BYTES = 2 * 1024 * 1024;
 /** The markers of one screenshot as JSON. */
 export const SCREEN_MARKS_JSON_BYTES = 64 * 1024;
+/** The JSON facts in front of an evidence picture (the frame of evidenceRoutes.ts). */
+const EVIDENCE_JSON_BYTES = 64 * 1024;
 /** A little room over the file cap for the request's own framing. */
 const SLACK = 64 * 1024;
 
@@ -32,6 +36,9 @@ export function bodyLimit(method: string, path: string): number {
 	// A screenshot of a plan goes up as the raw PNG; the cap is read while it streams in (AFB-20261124-0926)
 	if (/^\/orgs\/[^/]+\/screens\/?$/.test(path) && method === 'POST')
 		return MAX_SCREEN_BYTES + SLACK;
+	// An evidence picture goes up framed: its JSON facts, then the picture, so the cap is the picture limit and the JSON room (AFB-20261210-1221-b)
+	if (/^\/orgs\/[^/]+\/evidence\/?$/.test(path) && method === 'POST')
+		return MAX_EVIDENCE_BYTES + EVIDENCE_JSON_BYTES + SLACK;
 	// The markers of a screenshot are a small list: 40 boxes of 200 characters fit many times over (AFB-20261128-1126)
 	if (/^\/orgs\/[^/]+\/screens\/[^/]+\/marks\/?$/.test(path) && method === 'PUT')
 		return SCREEN_MARKS_JSON_BYTES;

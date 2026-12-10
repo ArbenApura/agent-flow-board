@@ -12,6 +12,7 @@
 // (the browser check commands were removed: agent-flow-board check ... prints one line and exits 1)
 // agent-flow-board browser <command> --session <id>   the AFB Browser: one shared visible Chromium with the person's sign-ins (browser help lists the commands)
 // agent-flow-board screen push <file> --server <url> --org <slug> --item <ref> --screen <slug> --mode light|dark --width <px>   upload one screenshot of a changed screen (never queued)
+// agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
 // (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
@@ -39,6 +40,7 @@ import { runSetup, type SetupTool } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
 import { deviceLogin, type Fetch } from './device.js';
 import { checkOrgAccess } from './orgAccess.js';
+import { EVIDENCE_USAGE, evidenceSummary, pushEvidence, repeatedFlag } from './evidence.js';
 import { listParts, pullParts, pushBundle, pushShell } from './bundle.js';
 import { mintMockupUrlCli, pullMockup, pushKit, pushMockup, pushScreen } from './mockup.js';
 import { Queue } from './queue.js';
@@ -307,6 +309,59 @@ async function main() {
 			log
 		});
 		process.stdout.write(JSON.stringify(pushed) + '\n');
+		return;
+	}
+	if (cmd === 'evidence') {
+		// One picture of a finding goes up as one framed body over /api/v1, never queued (AFB-20261210-1221-b)
+		if (args[1] !== 'push' || !args[2] || args[2].startsWith('--')) {
+			log(EVIDENCE_USAGE);
+			process.exit(2);
+		}
+		const server = serverUrl();
+		const org = orgFlag();
+		if (!org) {
+			log('Say which organisation: --org <slug>.');
+			process.exit(2);
+		}
+		const item = flag('--item');
+		const caption = flag('--caption');
+		if (!item || !caption) {
+			log('Say --item <ref> and --caption <text>.');
+			process.exit(2);
+		}
+		if (args.includes('--private') && args.includes('--public')) {
+			log('Say --private or --public, not both.');
+			process.exit(2);
+		}
+		const access = await checkOrgAccess({
+			server,
+			org,
+			token: tokenFor(server, org, true),
+			fetch: fetchImpl,
+			fromEnv: Boolean(process.env.AFB_TOKEN)
+		});
+		if (!access.ok) {
+			log(access.message);
+			process.exit(1);
+		}
+		const pushed = await pushEvidence({
+			server,
+			org,
+			token: tokenFor(server, org, true) ?? '',
+			fetch: fetchImpl,
+			file: args[2],
+			item,
+			caption,
+			marks: repeatedFlag(args, '--mark'),
+			redacts: repeatedFlag(args, '--redact'),
+			visibility: args.includes('--private')
+				? 'private'
+				: args.includes('--public')
+					? 'public'
+					: undefined
+		});
+		process.stdout.write(pushed.markdown + '\n');
+		log(evidenceSummary(pushed));
 		return;
 	}
 	if (cmd === 'report' || cmd === 'theme') {

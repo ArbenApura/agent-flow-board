@@ -131,6 +131,60 @@ describe('markdown board links (a link base)', () => {
 		expect(renderMarkdown('![z](afb:file/' + FILE + ')', { mode: 'note' })).not.toContain('<img');
 	});
 
+	it('shows an afb:attachment picture as an evidence span in trusted text', () => {
+		const html = renderMarkdown('![shot](afb:attachment/' + FILE.toUpperCase() + ')', {
+			linkBase: base
+		});
+		expect(html).toContain(
+			`<span class="afb-evidence" data-evidence="${FILE}"><img src="/acme/attachment/${FILE.toUpperCase()}" alt="shot" loading="lazy" decoding="async"></span>`
+		);
+	});
+
+	it('never shows an afb:attachment picture in untrusted text or a note', () => {
+		const text = '![shot](afb:attachment/' + FILE + ')';
+		for (const opts of [
+			{ linkBase: base, untrusted: true },
+			{ linkBase: base, mode: 'note' as const },
+			{ linkBase: base, mode: 'note' as const, untrusted: true }
+		]) {
+			const html = renderMarkdown(text, opts);
+			expect(html).not.toContain('<img');
+			expect(html).not.toContain('afb-evidence');
+			expect(html).toContain('[image: shot]');
+		}
+	});
+
+	it('gives an afb:attachment picture inside a link a plain img with no span', () => {
+		const html = renderMarkdown('[![shot](afb:attachment/' + FILE + ')](https://example.com)', {
+			linkBase: base
+		});
+		expect(html).toContain(`<img src="/acme/attachment/${FILE}"`);
+		expect(html).not.toContain('afb-evidence');
+		expect(
+			renderMarkdown('[![shot](afb:attachment/' + FILE + ')](https://example.com)', {
+				linkBase: base,
+				untrusted: true
+			})
+		).not.toContain('<img');
+	});
+
+	it('links afb:attachment to the attachment route, and refuses a bad id or no link base', () => {
+		const html = renderMarkdown('[proof](afb:attachment/' + FILE + ')', { linkBase: base });
+		expect(html).toContain(`href="/acme/attachment/${FILE}"`);
+		expect(renderMarkdown('[x](afb:attachment/not-a-uuid)', { linkBase: base })).not.toContain(
+			'href'
+		);
+		expect(renderMarkdown('![x](afb:attachment/not-a-uuid)', { linkBase: base })).not.toContain(
+			'afb-evidence'
+		);
+		const bare = renderMarkdown(
+			'[p](afb:attachment/' + FILE + ') ![s](afb:attachment/' + FILE + ')'
+		);
+		expect(bare).not.toContain('href');
+		expect(bare).not.toContain('<img');
+		expect(bare).not.toContain('afb-evidence');
+	});
+
 	it('renders checklists as disabled tick boxes in note mode only', () => {
 		const html = renderMarkdown('- [ ] open\n- [x] done\n- plain', { mode: 'note' });
 		expect(html).toContain('<input type="checkbox" disabled> open');

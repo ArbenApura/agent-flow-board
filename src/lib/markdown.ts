@@ -3,6 +3,8 @@
 // (untrusted) gets no images at all, so it cannot load a tracking pixel from another site.
 // With a link base (the org and project the text lives in) the renderer also turns afb: links and bare references into
 // board addresses. It is still a pure function: it looks nothing up, it shows the reference as written (AFB-20261111-0035).
+// afb:attachment/<id> is a link to the attachment route, and as a picture (trusted text only, never in a note, an untrusted
+// text or a link) an evidence picture: a span with class afb-evidence and the id, which the page enhances (AFB-20261210-1221).
 
 // IMPORTED TYPES
 import type { Token } from 'markdown-it';
@@ -35,7 +37,7 @@ const CACHE_CHARS = 20_000_000;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** The only afb: forms there are. Each kind has its own id shape, so nothing else can ride along in an address. */
 const AFB_LINK = new RegExp(
-	`^afb:(?:(note)/(N-[1-9][0-9]{0,8}|${UUID})|(task)/(T-[1-9][0-9]{0,8}|${UUID})|(item)/([A-Za-z0-9][A-Za-z0-9-]{0,40})|(mockup)/(${UUID})|(file)/(${UUID}))$`,
+	`^afb:(?:(note)/(N-[1-9][0-9]{0,8}|${UUID})|(task)/(T-[1-9][0-9]{0,8}|${UUID})|(item)/([A-Za-z0-9][A-Za-z0-9-]{0,40})|(mockup)/(${UUID})|(file)/(${UUID})|(attachment)/(${UUID}))$`,
 	'i'
 );
 /**
@@ -61,6 +63,10 @@ export function parseAfbLink(href: string): { kind: string; id: string } | null 
 
 /** The board address of an afb: target inside one project. Nothing is looked up: the id is used as written. */
 function addressOf(base: LinkBase, kind: string, id: string): string {
+	// An attachment lives under the organisation, not a project, and must never fall through to the plan page default
+	if (kind === 'attachment') {
+		return `/${encodeURIComponent(base.org)}/attachment/${encodeURIComponent(id)}`;
+	}
 	const root = `/${encodeURIComponent(base.org)}/${encodeURIComponent(base.project)}`;
 	const seg = encodeURIComponent(id);
 	if (kind === 'note') return `${root}/notes/${seg}`;
@@ -107,6 +113,13 @@ function build(
 		// A picture of the board itself (set by the afb rule from an afb:file address, never from the text's own address)
 		if (t.meta?.afbFile) return tag;
 		const label = `<span>[image${alt ? `: ${alt}` : ''}]</span>`;
+		// An evidence picture (afb:attachment): trusted text only, never in a note, an untrusted text or a link's own span
+		const evidence = t.meta?.afbEvidence as { id: string; inLink: boolean } | undefined;
+		if (evidence) {
+			if (untrusted || note) return label;
+			if (evidence.inLink) return tag;
+			return `<span class="afb-evidence" data-evidence="${md.utils.escapeHtml(evidence.id)}">${tag}</span>`;
+		}
 		if (note) {
 			// A note shows pictures from afb:file only: another address is a plain link the reader chooses to follow
 			const href = src.trim();
@@ -139,6 +152,10 @@ function build(
 						if (hit) {
 							child.attrSet('src', addressOf(base, hit.kind, hit.id));
 							if (hit.kind === 'file') child.meta = { afbFile: true };
+							// Decided in the image renderer, which knows the trust and the mode
+							if (hit.kind === 'attachment') {
+								child.meta = { afbEvidence: { id: hit.id.toLowerCase(), inLink: inLink > 0 } };
+							}
 						}
 					} else if (child.type === 'text' && !inLink && child.content.length >= 3) {
 						linkRefs(child, base, out, state.Token);

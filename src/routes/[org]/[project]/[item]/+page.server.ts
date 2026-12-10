@@ -3,9 +3,11 @@ import type { PageServerLoad } from './$types';
 // IMPORTED DEP-MODULES
 import { error, redirect } from '@sveltejs/kit';
 // IMPORTED MODULES
+import { sizeEvidence } from '#lib/board/evidence/sized.js';
 import { renderMarkdownCached } from '#lib/markdown.js';
 import { itemCore, itemExtras, itemTalkCounts } from '#lib/server/ops/board.js';
 import { OpError } from '#lib/server/ops/context.js';
+import { listEvidence } from '#lib/server/ops/evidence.js';
 import { childContext, pageError } from '#lib/server/web/ctx.js';
 import { itemMockups } from '#lib/server/web/itemMockups.js';
 import { itemScreens } from '#lib/server/web/itemScreens.js';
@@ -32,6 +34,8 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			redirect(307, `/${org.slug}/${d.project.key}/${d.item.ref}`);
 		// Where the texts live, so an afb: link or a bare reference in them becomes an address of this project
 		const linkBase = { org: org.slug, project: d.project.key };
+		// The evidence pictures of this plan, with their markers: the page draws them in the sections and the decisions
+		const evidence = await listEvidence(ctx, d.item.ref);
 		// The mockups of this plan: a count and a list always, the preview and notes when their tab is open
 		const mockups = await itemMockups(
 			ctx,
@@ -63,16 +67,23 @@ export const load: PageServerLoad = async ({ params, parent, locals, depends, ur
 			extras,
 			detail: {
 				...d,
+				evidence,
 				sections: d.sections.map((s) => ({
 					...s,
-					html: renderMarkdownCached(s.body, { linkBase })
+					html: sizeEvidence(renderMarkdownCached(s.body, { linkBase }), evidence)
 				})),
 				decisions: d.decisions.map((x) => ({
 					...x,
-					contextHtml: renderMarkdownCached(x.context, { linkBase }),
-					decisionHtml: renderMarkdownCached(x.decision, { linkBase }),
-					alternativesHtml: renderMarkdownCached(x.alternatives, { linkBase }),
-					consequencesHtml: renderMarkdownCached(x.consequences, { linkBase })
+					contextHtml: sizeEvidence(renderMarkdownCached(x.context, { linkBase }), evidence),
+					decisionHtml: sizeEvidence(renderMarkdownCached(x.decision, { linkBase }), evidence),
+					alternativesHtml: sizeEvidence(
+						renderMarkdownCached(x.alternatives, { linkBase }),
+						evidence
+					),
+					consequencesHtml: sizeEvidence(
+						renderMarkdownCached(x.consequences, { linkBase }),
+						evidence
+					)
 				}))
 			}
 		};
