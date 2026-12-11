@@ -229,6 +229,7 @@ describe('MCP server', () => {
 			'flow',
 			'flow-task',
 			'flow-interview',
+			'flow-brainstorm',
 			'flow-audit',
 			'flow-mockup',
 			'flow-align',

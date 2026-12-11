@@ -925,6 +925,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				'flow',
 				'flow-task',
 				'flow-interview',
+				'flow-brainstorm',
 				'flow-critic',
 				'flow-audit',
 				'flow-mockup',

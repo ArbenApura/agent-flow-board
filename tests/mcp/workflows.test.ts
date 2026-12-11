@@ -217,6 +217,7 @@ describe('workflow text', () => {
 					'flow-audit',
 					'flow-align',
 					'flow-preferences',
+					'flow-brainstorm',
 					'flow-commit',
 					'flow-update-skills'
 				].includes(w.name)

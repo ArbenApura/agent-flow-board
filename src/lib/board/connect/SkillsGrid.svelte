@@ -11,6 +11,7 @@
 	import Compass from '@lucide/svelte/icons/compass';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import GitCommitHorizontal from '@lucide/svelte/icons/git-commit-horizontal';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessagesSquare from '@lucide/svelte/icons/messages-square';
 	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
@@ -42,6 +43,7 @@
 		route: Route,
 		'list-checks': ListChecks,
 		'messages-square': MessagesSquare,
+		lightbulb: Lightbulb,
 		'scan-search': ScanSearch,
 		'pencil-ruler': PencilRuler,
 		compass: Compass,

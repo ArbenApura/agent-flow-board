@@ -37,6 +37,7 @@ const NAMES = [
 	'flow-align',
 	'flow-audit',
 	'flow-autopilot',
+	'flow-brainstorm',
 	'flow-commit',
 	'flow-critic',
 	'flow-decide',

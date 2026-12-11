@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.50.0",
+		"version": "1.52.0",
 		"releasedAt": "2026-12-11"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.33.0",
+			"version": "1.34.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -266,6 +266,10 @@
 				{
 					"version": "1.33.0",
 					"hash": "58955b569fcbf3030a9fd651b357f04935d4b067cd7d039b3017355b06bc60f3"
+				},
+				{
+					"version": "1.34.0",
+					"hash": "c7d0bb0e7637b211d9fb15019b6b661257e4c7b913377471d2e39f2cc003b476"
 				}
 			]
 		},
@@ -901,9 +905,66 @@
 					"hash": "3d5b66c8c32bfe8daef43f0963b545aad67c6349a32a88db76e171626f71bc7f"
 				}
 			]
+		},
+		"flow-brainstorm": {
+			"version": "1.0.0",
+			"history": [
+				{
+					"version": "1.0.0",
+					"hash": "e684aab9b87506722e3d2c1a3f62a81e5c42e984f3446b3277783ce4022f0d56"
+				}
+			]
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.52.0",
+			"date": "2026-12-11",
+			"notes": [
+				"flow: a session that starts again after a compaction or a resume re-anchors from the board before its next action (section 0, step 9), and commands never hang (Work efficiently): no prompts, tests in run mode, servers, watchers and log follows only in the background, an explicit timeout on long commands, nothing interactive, and a hung command is never run again unchanged. reference.md describes the re-anchor brief and the bridge command check (bridge 0.20.0)."
+			],
+			"skills": {
+				"flow": "1.34.0",
+				"flow-audit": "1.5.0",
+				"flow-interview": "1.3.0",
+				"flow-brainstorm": "1.0.0",
+				"flow-mockup": "1.12.1",
+				"flow-task": "1.2.0",
+				"flow-align": "1.12.0",
+				"flow-commit": "1.0.3",
+				"flow-decide": "1.0.2",
+				"flow-update-skills": "1.0.2",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.4.0",
+				"flow-critic": "2.5.0",
+				"flow-preferences": "1.4.0",
+				"flow-orchestrate": "1.1.0"
+			}
+		},
+		{
+			"version": "1.51.0",
+			"date": "2026-12-11",
+			"notes": [
+				"New skill flow-brainstorm: takes the user's context, researches the idea on its own against the requirements, the source code, earlier plans and notes and the internet (official sources first, generic searches only), then reports what exists, references with links, two or three grounded options, one recommendation, the smallest first slice and the open questions with a default each. Read-only: no code, no item, no claim, no board write."
+			],
+			"skills": {
+				"flow": "1.33.0",
+				"flow-audit": "1.5.0",
+				"flow-interview": "1.3.0",
+				"flow-brainstorm": "1.0.0",
+				"flow-mockup": "1.12.1",
+				"flow-task": "1.2.0",
+				"flow-align": "1.12.0",
+				"flow-commit": "1.0.3",
+				"flow-decide": "1.0.2",
+				"flow-update-skills": "1.0.2",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.4.0",
+				"flow-critic": "2.5.0",
+				"flow-preferences": "1.4.0",
+				"flow-orchestrate": "1.1.0"
+			}
+		},
 		{
 			"version": "1.50.0",
 			"date": "2026-12-11",

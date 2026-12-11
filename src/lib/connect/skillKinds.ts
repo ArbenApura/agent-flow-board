@@ -8,6 +8,7 @@ export type SkillIcon =
 	| 'route'
 	| 'list-checks'
 	| 'messages-square'
+	| 'lightbulb'
 	| 'scan-search'
 	| 'pencil-ruler'
 	| 'compass'
@@ -46,6 +47,12 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		icon: 'messages-square',
 		summary:
 			'Asks you plain multiple-choice questions until every gap in a plan is settled, then writes your answers back.'
+	},
+	'flow-brainstorm': {
+		kind: 'Plan',
+		icon: 'lightbulb',
+		summary:
+			'Researches your idea against the requirements, the code, earlier plans and the web, then proposes grounded options and one recommendation. Changes nothing.'
 	},
 	'flow-audit': {
 		kind: 'Check',
