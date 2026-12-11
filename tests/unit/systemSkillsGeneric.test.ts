@@ -539,6 +539,27 @@ describe('the shipped skills carry no repo facts', () => {
 	}
 });
 
+// AFB-20261211-0641: these sentences told agents to run a gate before the end of the whole plan, against the once-at-the-end rule
+const MID_PLAN_GATE_PHRASES: RegExp[] = [
+	/phase gates/i,
+	/its own check passes/i,
+	/full type check runs again/i,
+	/end of the item, once/i,
+	/part of each step's own work/i,
+	/verified against `validation`/i
+];
+
+describe('no skill asks for a gate before the end of the whole plan', () => {
+	for (const [name, files] of Object.entries(sourceFiles())) {
+		for (const file of files) {
+			it(`${name}/${file.path} has no mid-plan gate phrase`, () => {
+				const hits = MID_PLAN_GATE_PHRASES.filter((re) => re.test(file.text)).map(String);
+				expect(hits, `${name}/${file.path}`).toEqual([]);
+			});
+		}
+	}
+});
+
 // The shared rules of the four critic reviews (critic-rules.md), each of which must read them whole
 const CRITIC_SHARED: { rule: string; pattern: RegExp }[] = [
 	{ rule: 'no commit or push', pattern: /Never commit or push as part of a review/ },

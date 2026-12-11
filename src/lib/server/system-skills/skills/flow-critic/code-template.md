@@ -19,7 +19,7 @@ Do not paraphrase the template. Do not paste your conversation history into it; 
 | `{UNTRACKED_FILES}` | Untracked files to read in full, one per line (`none` if none) |
 | `{RENAMES}` | Renamed or renumbered files, e.g. `0005_x.sql -> 0006_x.sql (body identical)` (or `none`) |
 | `{LANE_FILES}` | The files this subagent owns. When the diff is too small to split, all of them |
-| `{GATE_RESULTS}` | Outcomes of the gates the repo rulebook names (type check, linter, formatter check, invariant tests, related tests), e.g. `type check: 0 errors; isolation and access tests pass; full test run: not run (mid-iteration)`. `no gates found` if the repo names none |
+| `{GATE_RESULTS}` | Outcomes of the gates the repo rulebook names (type check, linter, formatter check, invariant tests, related tests), e.g. `type check: 0 errors; isolation and access tests pass; full test run: ok`, or `not run (end-of-plan rhythm)` for a review before the end of the whole plan. `no gates found` if the repo names none |
 | `{KNOWN_UNVERIFIED}` | What the implementer did not or could not verify (screen never opened in a browser, migration never run on a real database, etc.). `none` only if genuinely none |
 | `{LENS_NAME}` | Assigned lens name (e.g. Lens A - Completeness & Silent Omissions Auditor), or combined names when merged |
 | `{LENS_CHECKLIST}` | Verbatim items for this lens from `code-lenses.md` |

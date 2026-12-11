@@ -22,7 +22,7 @@ No plan is needed. This skill claims no item, records no step and writes nothing
 
 ## Before committing: the gates
 
-Run the gates on the files being committed **exactly as the repo rulebook says** (`CLAUDE.md`, `AGENTS.md`, the README, the package scripts). When it says to run none (for example while a plan is being built, or while the person is testing and asking for fixes), run none. Skip them when they already passed in this session for these files, when the commit is docs-only or tests-only, or when the user says they verified. If no rulebook names any gate, say "no gates found" and go on. A gate failing on a file you commit is fixed first; a failure in a file you did not touch is reported in one line and does not block.
+Run the gates on the files being committed **exactly as the repo rulebook says** (`CLAUDE.md`, `AGENTS.md`, the README, the package scripts). When it says to run none (for example while a plan is being built, or while the person is testing and asking for fixes), run none of the others. **The formatter check always runs** on exactly the files being committed, a docs-only or tests-only commit included: a CI format check reads every file, so a skipped one fails after the push. Run the repo's formatter in check mode on those files, never in write mode on the whole repo. Skip the other gates when they already passed in this session for these files, when the commit is docs-only or tests-only, or when the user says they verified. If no rulebook names any gate, say "no gates found" and go on. A gate failing on a file you commit is fixed first; a failure in a file you did not touch is reported in one line and does not block.
 
 ## Parallel sessions
 
@@ -31,7 +31,7 @@ Other sessions may edit and commit in this tree at the same time. Commit only th
 - **Someone else's files are already staged.** Do not unstage them and do not run a plain `git commit` (it would take them too). Build the commit from a temporary index:
   1. `GIT_INDEX_FILE=<scratch folder>/tmp.index git read-tree HEAD`
   2. For each of your files, `git hash-object -w --path=<path> <path>`, then `git update-index --cacheinfo 100644,<blob>,<path>` against the temporary index.
-  3. `git write-tree`, then `git commit-tree <tree> -p HEAD -F <message file>`.
+  3. `git write-tree`, then `git commit-tree <tree> -p HEAD -F <message file>`. `commit-tree` runs no git hook, so a pre-commit check the repo installed never sees this commit: the formatter check of "Before committing" must have passed on your files before this step.
   4. `git update-ref refs/heads/<branch> <new> <old HEAD>`: the old value makes it a compare-and-swap, so a commit that lands in between is never overwritten.
   5. `git reset -q -- <your paths>` so the real index matches the new HEAD for your files only.
 - **A shared file mixes your edits with another session's.** Commit only your hunks: build the blob from `git show HEAD:<path>` plus your changes and stage it as above. Leave their hunks uncommitted. The `sharedFiles` list of the last `work_start` or `step_done` reply names the files another live session of the project also edited: check each of them this way before staging it.
