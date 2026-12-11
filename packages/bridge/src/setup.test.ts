@@ -48,6 +48,32 @@ describe('the setup plan', () => {
 		expect(plan).toMatchObject({ added: 6, replaced: 0, kept: 0, changed: true });
 	});
 
+	it('takes the bridge out of an entry it shares with another hook, so it runs once, and a rerun changes nothing', () => {
+		const bridge = `agent-flow-board hook claude --server ${SERVER} --org arbenger`;
+		const title = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/afb-tab-title.mjs"';
+		const existing = JSON.stringify({
+			hooks: {
+				SessionStart: [
+					{
+						hooks: [
+							{ type: 'command', command: title, timeout: 10 },
+							{ type: 'command', command: bridge, timeout: 10 }
+						]
+					}
+				]
+			}
+		});
+		const plan = planSetup(existing, SERVER, 'arbenger');
+		if (!plan.ok) throw new Error(plan.error);
+		const settings = JSON.parse(plan.text) as Parsed;
+		expect(commands(settings, 'SessionStart')).toEqual([title, bridge]);
+		expect(settings.hooks.SessionStart).toHaveLength(2);
+		expect(settings.hooks.SessionStart[0].hooks.map((h) => h.command)).toEqual([title]);
+		expect(plan).toMatchObject({ changed: true });
+		const again = planSetup(plan.text, SERVER, 'arbenger');
+		expect(again).toMatchObject({ ok: true, changed: false });
+	});
+
 	it('replaces the old close-only PreToolUse entry with the one that also checks shell commands', () => {
 		const bridge = `agent-flow-board hook claude --server ${SERVER} --org arbenger`;
 		const existing = JSON.stringify({

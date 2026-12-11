@@ -57,10 +57,23 @@ const BRIDGE_HOOK: Record<SetupTool, RegExp> = {
 
 // -- FUNCTIONS -- //
 
+const isBridgeCommand = (h: Command, tool: SetupTool) =>
+	typeof h.command === 'string' && BRIDGE_HOOK[tool].test(h.command);
+
 const isBridge = (entry: Entry, tool: SetupTool) =>
 	Array.isArray(entry.hooks) &&
 	entry.hooks.length > 0 &&
-	entry.hooks.every((h) => typeof h.command === 'string' && BRIDGE_HOOK[tool].test(h.command));
+	entry.hooks.every((h) => isBridgeCommand(h, tool));
+
+/**
+ * An entry that runs the bridge beside another hook (a tab title hook, for example) with the bridge's command taken out, or the entry
+ * itself when it holds no bridge command or only bridge commands. Left in, the bridge would run twice beside the entry setup writes.
+ */
+function withoutBridge(entry: Entry, tool: SetupTool): Entry {
+	if (!Array.isArray(entry.hooks) || isBridge(entry, tool)) return entry;
+	const rest = entry.hooks.filter((h) => !isBridgeCommand(h, tool));
+	return rest.length === entry.hooks.length ? entry : { ...entry, hooks: rest };
+}
 
 /** The hooks of a settings file's text, or none when it is missing or not plain JSON. */
 function hooksOf(text: string | null): Record<string, Entry[]> {
@@ -144,7 +157,10 @@ export function planSetup(
 		// What the shared file already runs is left to it
 		const entries = all.filter((e) => !coveredBy(sharedHooks[event], e));
 		covered += all.length - entries.length;
-		const current = Array.isArray(hooks[event]) ? hooks[event] : [];
+		const listed = Array.isArray(hooks[event]) ? hooks[event] : [];
+		// The bridge's command inside an entry shared with another hook is taken out, so it runs once, from the entry written here
+		const current = listed.map((e) => withoutBridge(e, tool));
+		const shared = current.some((e, n) => e !== listed[n]);
 		const others = current.filter((e) => !isBridge(e, tool));
 		const ours = current.filter((e) => isBridge(e, tool));
 		kept += others.length;
@@ -163,8 +179,8 @@ export function planSetup(
 		// An event left with nothing is dropped, so the file holds no empty list
 		if (merged.length > 0) hooks[event] = merged;
 		else delete hooks[event];
-		const same = JSON.stringify(ours) === JSON.stringify(entries);
-		if (ours.length === 0) added += entries.length;
+		const same = !shared && JSON.stringify(ours) === JSON.stringify(entries);
+		if (ours.length === 0 && !shared) added += entries.length;
 		else if (!same) replaced += entries.length;
 	}
 	// Events the file has that the bridge does not use stay as they are
