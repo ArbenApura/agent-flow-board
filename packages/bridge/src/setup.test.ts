@@ -48,6 +48,28 @@ describe('the setup plan', () => {
 		expect(plan).toMatchObject({ added: 6, replaced: 0, kept: 0, changed: true });
 	});
 
+	it('replaces the old close-only PreToolUse entry with the one that also checks shell commands', () => {
+		const bridge = `agent-flow-board hook claude --server ${SERVER} --org arbenger`;
+		const existing = JSON.stringify({
+			hooks: {
+				PreToolUse: [
+					{
+						matcher: '^mcp__.*__(item_status|flow_set_status)$',
+						hooks: [{ type: 'command', command: bridge, timeout: 10 }]
+					}
+				]
+			}
+		});
+		const plan = planSetup(existing, SERVER, 'arbenger');
+		if (!plan.ok) throw new Error(plan.error);
+		const settings = JSON.parse(plan.text) as Parsed;
+		expect(settings.hooks.PreToolUse).toHaveLength(1);
+		const pre = new RegExp(settings.hooks.PreToolUse[0].matcher!);
+		for (const name of ['Bash', 'PowerShell', 'mcp__afb-arbenger__item_status'])
+			expect(pre.test(name), name).toBe(true);
+		expect(pre.test('Edit')).toBe(false);
+	});
+
 	it('keeps other hooks and other keys exactly, and puts the bridge hooks after them', () => {
 		const existing = JSON.stringify({
 			permissions: { allow: ['Bash(yarn test)'] },
@@ -338,6 +360,18 @@ describe('the Codex hooks', () => {
 		for (const name of ['apply_patch', 'Bash', 'exec_command', 'mcp__afb-arbenger__step_done'])
 			expect(post.test(name), name).toBe(true);
 		expect(post.test('mcp__filesystem__read_file')).toBe(false);
+		// One PreToolUse entry covers the close question and the command check of the shell tools
+		expect(parsed.hooks.PreToolUse).toHaveLength(1);
+		const pre = new RegExp(parsed.hooks.PreToolUse[0].matcher!);
+		for (const name of [
+			'Bash',
+			'exec_command',
+			'shell',
+			'local_shell',
+			'mcp__afb-arbenger__item_status'
+		])
+			expect(pre.test(name), name).toBe(true);
+		expect(pre.test('apply_patch')).toBe(false);
 		expect(JSON.stringify(parsed)).not.toContain('command_windows');
 	});
 

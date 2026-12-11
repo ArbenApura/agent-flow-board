@@ -2,8 +2,11 @@
 // Claude Code and Antigravity payloads follow what was captured on real runs. The Gemini CLI and Codex mappings follow their documented
 // hook protocols and have not been captured on a real install. Every adapter prints one JSON object, `{}` when there is nothing to say.
 
-// IMPORTED DEP-MODULES
-import type { HookAnswer, HookEvent } from './call.js';
+// IMPORTED TYPES
+import type { HookAnswer, HookEvent, StartSource } from './call.js';
+// IMPORTED MODULES
+import { START_SOURCES } from './call.js';
+import { checkCommand } from './commandCheck.js';
 
 // -- TYPES -- //
 
@@ -25,6 +28,28 @@ const BOARD_SERVER = /agent[-_]flow[-_]board|^(?:mcp_+)?afb-[a-z0-9]/i;
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const obj = (v: unknown): Record<string, unknown> =>
 	v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+/** The start source of a SessionStart payload as an event field, or nothing for a missing or unknown one. */
+function sourceOf(p: Record<string, unknown>): { startSource?: StartSource } {
+	const s = text(p.source);
+	return (START_SOURCES as readonly string[]).includes(s) ? { startSource: s as StartSource } : {};
+}
+
+/**
+ * The command text of a shell tool input: a string, or an argument list. A list that hands a shell its command (["bash", "-lc",
+ * "yarn dev"], the usual Codex form) is that command; any other list is joined with each argument that holds a space quoted.
+ */
+function commandText(v: unknown): string {
+	if (typeof v === 'string') return v;
+	if (!Array.isArray(v) || !v.every((x): x is string => typeof x === 'string')) return '';
+	if (
+		v.length >= 3 &&
+		/^(.*[\\/])?(bash|sh|zsh|pwsh|powershell)(\.exe)?$/i.test(v[0]) &&
+		/^(-[a-z]*c|-command)$/i.test(v[v.length - 2])
+	)
+		return v[v.length - 1];
+	return v.map((x) => (/\s/.test(x) ? (x.includes('"') ? `'${x}'` : `"${x}"`) : x)).join(' ');
+}
 
 /** The item a close call names, when the call is a close at all. */
 function closingFrom(args: Record<string, unknown>) {
@@ -50,7 +75,8 @@ export const claude: Adapter = {
 		const hook = text(p.hook_event_name);
 		// The editor mod reads the status file, so the events that can change what a conversation works on ask for the status:
 		// the start, each prompt, the stop, and a call of the board's own tools (a claim, a step, a release). Plain edits and reads do not.
-		if (hook === 'SessionStart') return { ...base, event: 'start', status: true };
+		// After a compaction or a resume the source tells the board to answer the re-anchor brief
+		if (hook === 'SessionStart') return { ...base, event: 'start', ...sourceOf(p), status: true };
 		if (hook === 'UserPromptSubmit') return { ...base, event: 'prompt', status: true };
 		// The conversation ended: the server lets go of this session's claim
 		if (hook === 'SessionEnd') return { ...base, event: 'end' };
@@ -62,6 +88,21 @@ export const claude: Adapter = {
 			if (/^mcp__.*__(item_status|flow_set_status)$/.test(tool) && BOARD_SERVER.test(tool)) {
 				const closing = closingFrom(input);
 				return closing.length ? { ...base, event: 'closing', closing } : null;
+			}
+			// A shell call is checked on this computer before it runs (the command check)
+			if (/^(Bash|PowerShell)$/.test(tool)) {
+				const command = commandText(input.command);
+				return command
+					? {
+							...base,
+							event: 'command',
+							shell: {
+								command,
+								background: input.run_in_background === true,
+								timeout: typeof input.timeout === 'number'
+							}
+						}
+					: null;
 			}
 			return null;
 		}
@@ -118,6 +159,18 @@ export const claude: Adapter = {
 					permissionDecisionReason: a.ask
 				}
 			};
+		// A certain hang is refused with the fixed command; a warning is read by the agent. Never allow: that would skip the
+		// person's own permission prompt
+		if (event === 'command' && a.deny)
+			return {
+				hookSpecificOutput: {
+					hookEventName: 'PreToolUse',
+					permissionDecision: 'deny',
+					permissionDecisionReason: a.deny
+				}
+			};
+		if (event === 'command' && a.warn)
+			return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: a.warn } };
 		if (event === 'stop' && a.waiting) return { systemMessage: a.waiting };
 		if (event === 'stop' && a.block) return { decision: 'block', reason: a.block };
 		// Nothing else to say at a stop: the person still hears that the board was out of reach
@@ -192,6 +245,11 @@ export const gemini: Adapter = {
 				const closing = closingFrom(input);
 				return closing.length ? { ...base, event: 'closing', closing } : null;
 			}
+			// Documented, not captured on a real install: the shell tool and its command field
+			if (tool === 'run_shell_command') {
+				const command = commandText(input.command);
+				return command ? { ...base, event: 'command', shell: { command } } : null;
+			}
 			return null;
 		}
 		if (hook !== 'AfterTool') return null;
@@ -217,6 +275,10 @@ export const gemini: Adapter = {
 			return { hookSpecificOutput: { hookEventName: 'AfterTool', additionalContext: a.nudge } };
 		// Gemini cannot ask before a tool call, so the close question is a message, never a block
 		if (event === 'closing' && a.ask) return { systemMessage: a.ask };
+		// Not captured on a real install: BeforeTool takes decision deny and additionalContext in the documented protocol
+		if (event === 'command' && a.deny) return { decision: 'deny', reason: a.deny };
+		if (event === 'command' && a.warn)
+			return { hookSpecificOutput: { hookEventName: 'BeforeTool', additionalContext: a.warn } };
 		if (event === 'stop' && a.waiting) return { systemMessage: a.waiting };
 		if (event === 'stop' && a.block) return { decision: 'deny', reason: a.block };
 		return {};
@@ -261,7 +323,8 @@ export const codex: Adapter = {
 		if (!sessionId) return null;
 		const base = { tool: 'codex' as const, externalId: sessionId, cwd: text(p.cwd) || undefined };
 		const hook = text(p.hook_event_name);
-		if (hook === 'SessionStart') return { ...base, event: 'start' };
+		// The source field is documented for Codex, not captured on a real install yet
+		if (hook === 'SessionStart') return { ...base, event: 'start', ...sourceOf(p) };
 		if (hook === 'UserPromptSubmit') return { ...base, event: 'prompt' };
 		// The conversation ended: the server lets go of this session's claim (Codex gives this hook 1 to 3 seconds)
 		if (hook === 'SessionEnd') return { ...base, event: 'end' };
@@ -272,6 +335,13 @@ export const codex: Adapter = {
 			if (/^mcp__.*__(item_status|flow_set_status)$/.test(tool) && BOARD_SERVER.test(tool)) {
 				const closing = closingFrom(input);
 				return closing.length ? { ...base, event: 'closing', closing } : null;
+			}
+			// A shell call is checked on this computer before it runs. A patch applied through the shell is not a command to check
+			if (CODEX_SHELL.test(tool)) {
+				const command = commandText(input.command) || commandText(input.cmd);
+				return command && !/(?:^|[;&|]\s*|\s)apply_patch\b/.test(command)
+					? { ...base, event: 'command', shell: { command } }
+					: null;
 			}
 			return null;
 		}
@@ -310,6 +380,18 @@ export const codex: Adapter = {
 		// Codex cannot ask before a tool call (ask is unsupported), so the close question reaches the agent as context and never denies
 		if (event === 'closing' && a.ask)
 			return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: a.ask } };
+		// Documented, not captured: Codex takes a deny; the reason also rides as context so the agent hears it if the deny is ignored
+		if (event === 'command' && a.deny)
+			return {
+				hookSpecificOutput: {
+					hookEventName: 'PreToolUse',
+					permissionDecision: 'deny',
+					permissionDecisionReason: a.deny,
+					additionalContext: a.deny
+				}
+			};
+		if (event === 'command' && a.warn)
+			return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: a.warn } };
 		if (event === 'stop' && a.waiting) return { systemMessage: a.waiting };
 		// A Stop block continues the turn; the reason becomes the next prompt. The server sends at most one per distinct code change.
 		if (event === 'stop' && a.block) return { decision: 'block', reason: a.block };
@@ -333,11 +415,19 @@ export async function runHook(
 	payload: Record<string, unknown>,
 	call: (event: HookEvent) => Promise<HookAnswer | null>,
 	/** A line worked out on this computer for a prompt (the handed-over files, AFB-20261210-1227): shown even when the board is out of reach. */
-	local?: (event: HookEvent, payload: Record<string, unknown>) => string | null
+	local?: (event: HookEvent, payload: Record<string, unknown>) => string | null,
+	/** The command check with this computer's files (the repeat log, the lock file). Without it the plain check runs. */
+	command?: (event: HookEvent) => HookAnswer | null
 ): Promise<Record<string, unknown>> {
 	try {
 		const event = adapter.toEvent(name, payload);
 		if (!event) return {};
+		// A shell call is answered here and never sent to the board, so it works with no sign-in and costs no request
+		if (event.event === 'command') {
+			if (!event.shell) return {};
+			const answer = command ? command(event) : checkCommand(event.shell);
+			return adapter.toOutput('command', answer);
+		}
 		let line: string | null = null;
 		try {
 			line = event.event === 'prompt' && local ? local(event, payload) : null;

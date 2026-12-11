@@ -7,6 +7,8 @@ import { configDir } from '../tokenStore.js';
 import { installedModVersion } from './modVersion.js';
 import { purgeStatus, statusName } from './statusFile.js';
 // -- CONSTANTS -- //
+/** The SessionStart sources Claude Code and Codex name. Anything else is left out of the event. */
+export const START_SOURCES = ['startup', 'resume', 'clear', 'compact', 'fork'];
 const TIMEOUT_MS = 4000;
 /** The whole budget of an end event (the organisation lookup and the post), inside the 3 seconds Codex allows a SessionEnd hook. */
 const END_TIMEOUT_MS = 2000;

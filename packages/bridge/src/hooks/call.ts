@@ -5,15 +5,20 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Fetch } from '../device.js';
+import type { ShellCall } from './commandCheck.js';
 import { configDir } from '../tokenStore.js';
 import { installedModVersion } from './modVersion.js';
 import { purgeStatus, statusName } from './statusFile.js';
 
 // -- TYPES -- //
 
+export type StartSource = (typeof START_SOURCES)[number];
 export type HookEvent = {
 	tool: 'claude-code' | 'antigravity' | 'gemini' | 'codex';
-	event: 'start' | 'prompt' | 'tool' | 'closing' | 'stop' | 'end';
+	/** command is answered on this computer by the command check and never sent to the board. */
+	event: 'start' | 'prompt' | 'tool' | 'closing' | 'stop' | 'end' | 'command';
+	/** The shell call a command event is about. */
+	shell?: ShellCall;
 	externalId: string;
 	cwd?: string;
 	subagent?: boolean;
@@ -25,6 +30,8 @@ export type HookEvent = {
 		| { kind: 'board'; name: string }
 		| { kind: 'read' };
 	closing?: { item: string; status: string }[];
+	/** Why a session (re)started: after a compaction or a resume the board answers the re-anchor brief (AFB-20261211-0608). */
+	startSource?: StartSource;
 	/** Asks the board to put the status of this conversation's session in the answer. */
 	status?: boolean;
 };
@@ -41,12 +48,18 @@ export type HookAnswer = {
 	status?: unknown;
 	/** A line for the person: a newer editor status mod is available. Claude Code shows it at the start of a conversation. */
 	notice?: string;
+	/** Set by the command check on this computer: the shell call certainly hangs, refused with the fixed command. */
+	deny?: string;
+	/** Set by the command check on this computer: what the shell call might get wrong, read by the agent before it runs. */
+	warn?: string;
 	/** Set by the bridge itself, never by the server: the board could not be reached earlier in this conversation. Shown once. */
 	outage?: string;
 };
 
 // -- CONSTANTS -- //
 
+/** The SessionStart sources Claude Code and Codex name. Anything else is left out of the event. */
+export const START_SOURCES = ['startup', 'resume', 'clear', 'compact', 'fork'] as const;
 const TIMEOUT_MS = 4000;
 /** The whole budget of an end event (the organisation lookup and the post), inside the 3 seconds Codex allows a SessionEnd hook. */
 const END_TIMEOUT_MS = 2000;

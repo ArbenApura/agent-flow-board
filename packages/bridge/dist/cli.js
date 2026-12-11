@@ -31,6 +31,7 @@ import { runBridge } from './bridge.js';
 import { ADAPTERS, runHook } from './hooks/adapters.js';
 import { callHook } from './hooks/call.js';
 import { checkCommit, installGitHook, lastCommitMessage, uninstallGitHook } from './hooks/gitHook.js';
+import { commandAnswer } from './hooks/commandCheck.js';
 import { handoverLine } from './hooks/handover.js';
 import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup } from './hooks/setup.js';
@@ -209,7 +210,15 @@ async function main() {
                     server,
                     org: orgFlag(false),
                     configDir: configDir()
-                }));
+                }), (event) => 
+                // The command check: a certain hang is refused before it runs, on this computer only (AFB-20261211-0608)
+                event.shell
+                    ? commandAnswer(event.shell, {
+                        conversation: event.externalId,
+                        cwd: event.cwd,
+                        logDir: join(configDir(), 'commands')
+                    })
+                    : null);
             }
         }
         catch {

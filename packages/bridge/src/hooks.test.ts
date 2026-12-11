@@ -26,6 +26,13 @@ describe('the Claude Code adapter', () => {
 		expect(
 			claude.toEvent('', { hook_event_name: 'SessionStart', session_id: sid, cwd: '/repo' })
 		).toMatchObject({ event: 'start', externalId: sid, cwd: '/repo' });
+		// After a compaction the source tells the board to answer the re-anchor brief; an unknown source is left out
+		expect(
+			claude.toEvent('', { hook_event_name: 'SessionStart', session_id: sid, source: 'compact' })
+		).toMatchObject({ event: 'start', startSource: 'compact' });
+		expect(
+			claude.toEvent('', { hook_event_name: 'SessionStart', session_id: sid, source: 'warp' })
+		).not.toHaveProperty('startSource');
 		expect(
 			claude.toEvent('', { hook_event_name: 'UserPromptSubmit', session_id: sid })
 		).toMatchObject({ event: 'prompt' });
@@ -315,6 +322,10 @@ describe('the Codex adapter', () => {
 			codex.toEvent('', { hook_event_name: 'SessionEnd', session_id: sid, reason: 'other' })
 		).toMatchObject({ event: 'end' });
 		expect(codex.toEvent('', { hook_event_name: 'SessionStart' })).toBeNull();
+		// The start source rides along when it is one the board knows (documented for Codex, not captured)
+		expect(
+			codex.toEvent('', { hook_event_name: 'SessionStart', session_id: sid, source: 'compact' })
+		).toMatchObject({ event: 'start', startSource: 'compact' });
 		expect(codex.toEvent('', { hook_event_name: 'PreCompact', session_id: sid })).toBeNull();
 	});
 

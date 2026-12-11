@@ -19,6 +19,7 @@ import { notifyChange } from '../realtime/notify';
 import { SESSION_PREFIX, displayTitle } from '../mcp/sessions';
 import { requireCap, run } from './context';
 import { findItem, mayView } from './resolve';
+import { reanchorBrief, reanchorRules } from './reanchor';
 import { logSessionEvent } from './sessionEvents';
 import { recordSessionFile } from './sharedFiles';
 import { sessionStatusForRow } from './sessionStatus';
@@ -53,7 +54,9 @@ export const hookInput = z.object({
 	/** Ask for the status of this conversation's own session in the answer (the bridge writes it for an editor status line). */
 	status: z.boolean().optional(),
 	/** The version of the editor status mod the person has installed, sent on a start. Anything that is not a plain version is ignored. */
-	modVersion: z.string().max(20).optional()
+	modVersion: z.string().max(20).optional(),
+	/** Why the session started. compact and resume answer the re-anchor brief; an unknown value is dropped, never refused. */
+	startSource: z.enum(['startup', 'resume', 'clear', 'compact', 'fork']).optional().catch(undefined)
 });
 export type HookInput = z.infer<typeof hookInput>;
 export type HookOutput = {
@@ -237,6 +240,23 @@ async function brief(ctx: Ctx, s: typeof session.$inferSelect): Promise<string> 
 	].join('\n');
 }
 
+/**
+ * The brief of a session that starts again after a compaction or a resume: the re-anchor brief when it holds a claim, else the
+ * open-items brief with the re-anchor rules. New code on the start event never costs the brief (AFB-20261108-0856).
+ */
+async function reanchorOrBrief(ctx: Ctx, s: typeof session.$inferSelect): Promise<string> {
+	try {
+		const again = await reanchorBrief(ctx, s);
+		if (again) return again;
+	} catch (e) {
+		console.error('reanchorBrief failed', e instanceof Error ? e.message : 'unknown error');
+	}
+	const plain = await brief(ctx, s);
+	return [plain, ...reanchorRules(s.id, null).filter((l) => !l.startsWith('Your session id'))].join(
+		'\n'
+	);
+}
+
 /** The title this session should show, when it has not been sent yet or the item changed. */
 async function titleFor(
 	ctx: Ctx,
@@ -330,7 +350,13 @@ async function handleEvent(
 	const s = await sessionFor(ctx, input);
 	held.s = s;
 	if (input.event === 'start') {
-		const [context, title] = await Promise.all([brief(ctx, s), titleFor(ctx, s, true)]);
+		// After a compaction or a resume the session hears what it was doing instead of the open-items list. The title is not
+		// forced again on a compaction (Claude Code ignores it there), and any failure falls back to the plain brief
+		const again = input.startSource === 'compact' || input.startSource === 'resume';
+		const [context, title] = await Promise.all([
+			again ? reanchorOrBrief(ctx, s) : brief(ctx, s),
+			titleFor(ctx, s, input.startSource !== 'compact')
+		]);
 		// Only Claude Code has the mod, and only a start says so: one line per conversation
 		// The line is a courtesy: it is looked up only when the bridge sent a version, and a problem with it never costs the brief
 		let notice: string | null = null;

@@ -29,7 +29,13 @@ export function hookSettings(tool, server, org) {
             hooks: {
                 SessionStart: [{ hooks: command(15) }],
                 UserPromptSubmit: [{ hooks: command(10) }],
-                PreToolUse: [{ matcher: '^mcp__.*__(item_status|flow_set_status)$', hooks: command(10) }],
+                // One entry: the close question of the board tools and the command check of the shell tools (AFB-20261211-0608)
+                PreToolUse: [
+                    {
+                        matcher: '^(mcp__.*__(item_status|flow_set_status)|Bash|PowerShell)$',
+                        hooks: command(10)
+                    }
+                ],
                 PostToolUse: [{ matcher: '.*', hooks: command(10) }],
                 Stop: [{ hooks: command(20) }],
                 // The conversation ended: the server lets go of this session's claim
@@ -60,7 +66,13 @@ export function hookSettings(tool, server, org) {
             hooks: {
                 SessionStart: [{ hooks: command(15) }],
                 UserPromptSubmit: [{ hooks: command(10) }],
-                PreToolUse: [{ matcher: '^mcp__.*__(item_status|flow_set_status)$', hooks: command(10) }],
+                // One entry: the close question and the command check of the shell tools (documented, not captured)
+                PreToolUse: [
+                    {
+                        matcher: '^(mcp__.*__(item_status|flow_set_status)|Bash|exec_command|shell|local_shell)$',
+                        hooks: command(10)
+                    }
+                ],
                 PostToolUse: [
                     {
                         matcher: '^(apply_patch|Edit|Write|Bash|exec_command|mcp__(afb-|agent-flow-board).*)$',
@@ -79,7 +91,13 @@ export function hookSettings(tool, server, org) {
             hooks: {
                 SessionStart: [{ hooks: command(15000) }],
                 BeforeAgent: [{ hooks: command(10000) }],
-                BeforeTool: [{ matcher: 'mcp_.*(item_status|flow_set_status)', hooks: command(10000) }],
+                // The close question and the command check of the shell tool (documented, not captured)
+                BeforeTool: [
+                    {
+                        matcher: 'mcp_.*(item_status|flow_set_status)|^run_shell_command$',
+                        hooks: command(10000)
+                    }
+                ],
                 AfterTool: [{ matcher: '.*', hooks: command(10000) }],
                 AfterAgent: [{ hooks: command(20000) }]
             }
