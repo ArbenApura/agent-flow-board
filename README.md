@@ -71,6 +71,8 @@ An imported plan takes the date and time of its HAPR Board id (the Board wrote i
 
 CI (`.github/workflows/ci.yml`) runs check, check:packages, lint, format check, test and build on every push to `main`.
 
+`yarn install` also installs a pre-commit hook (`scripts/git-hooks.ts`, skipped in CI and outside a git checkout) that runs `prettier --check` on the staged files only, so a commit never carries formatting the CI format check would refuse. It never rewrites a file, and a `pre-commit` hook of your own is kept. A person may skip it once with `git commit --no-verify`; an agent never does.
+
 ## Run it for real
 
 | You want                                          | Read                                           |

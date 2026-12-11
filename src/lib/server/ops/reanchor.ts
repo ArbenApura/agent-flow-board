@@ -72,7 +72,7 @@ export function reanchorRules(sessionId: string, asOf: string | null): string[] 
 			? `Before acting, read the plan again (item_get with since ${asOf}, or work_start) and treat the summary's step state as unverified: never repeat or skip a step on its word.`
 			: "Before acting, read the plan again (item_get or work_start for the item the user named) and treat the summary's step state as unverified.",
 		'Before you run a command again, check the background tasks of your tool: one may still be running. A command that hung is stopped by its id and never rerun unchanged.',
-		'Gates run once, at the end of the whole plan. Record each finished step with step_done the moment it is done.'
+		'Gates run once, at the end of the whole plan, on the files you changed: no type check, lint or test after an edit, a step or a phase, however strong the habit; re-read your code instead. Record each finished step with step_done the moment it is done.'
 	];
 }
 

@@ -21,7 +21,6 @@ function runHook(command: string) {
 // The hook lives in .claude/, which is gitignored, so a clean checkout (CI) does not have it and these cases only run on a machine that does
 describe.skipIf(!existsSync(SCRIPT))('block-db-reset hook', () => {
 	it.each([
-		'yarn db:local:reset',
 		'docker compose down -v',
 		'docker-compose down --volumes',
 		'docker volume rm afb_pgdata',
@@ -32,12 +31,16 @@ describe.skipIf(!existsSync(SCRIPT))('block-db-reset hook', () => {
 		expect(out.stderr).toContain('Docker PostgreSQL');
 	});
 
-	it.each(['yarn db:up', 'docker compose up -d', 'docker compose down', 'yarn vitest run'])(
-		'allows %s',
-		(command) => {
-			expect(runHook(command).status).toBe(0);
-		}
-	);
+	// The local Docker PostgreSQL is throwaway (owner, 2026-11-29), so its sanctioned reset is allowed (AFB-20261211-0641)
+	it.each([
+		'yarn db:local:reset',
+		'yarn db:up',
+		'docker compose up -d',
+		'docker compose down',
+		'yarn vitest run'
+	])('allows %s', (command) => {
+		expect(runHook(command).status).toBe(0);
+	});
 
 	it('ignores a payload that is not JSON', () => {
 		const out = spawnSync(process.execPath, [SCRIPT], { input: 'nope', encoding: 'utf8' });
