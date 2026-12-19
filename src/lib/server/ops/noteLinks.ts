@@ -36,7 +36,7 @@ const texts = (xs: string[]) =>
 	);
 
 /**
- * The rows of one project that exist and that a name points at: a reference or an id for a plan, T-n or an id for a task,
+ * The rows of one project that exist and that a name points at: a reference or an id for a plan,
  * N-n or an id for a note, an id for a mockup. A target in the trash still exists (it comes back with a restore); reads leave
  * it out. Nothing here looks at who is asking.
  */
@@ -59,31 +59,28 @@ export async function findLinkTargets(
 				or ${byId.length ? sql`id in (${uuids(byId)})` : sql`false`})`);
 		for (const r of rowsOf<{ id: string }>(res)) found.push({ kind: 'item', id: r.id });
 	}
-	// -- tasks and notes (T-n, N-n or an id) -- //
-	for (const [kind, table] of [
-		['task', 'task'],
-		['note', 'note']
-	] as const) {
-		const list = of(kind);
-		if (!list.length) continue;
-		const byId = ids(list);
-		const numbers = list
+	// -- notes (N-n or an id) -- //
+	const noteRefs = of('note');
+	if (noteRefs.length) {
+		const byId = ids(noteRefs);
+		const numbers = noteRefs
 			.filter((r) => !isUuid(r))
-			.map((r) => (kind === 'note' ? noteNumberOf(r) : Number(/^T-([1-9]\d{0,8})$/i.exec(r)?.[1])))
+			.map((r) => noteNumberOf(r))
 			.filter((n): n is number => !!n && Number.isInteger(n));
-		if (!numbers.length && !byId.length) continue;
-		const res = await tx.execute(sql`
-			select id from ${sql.raw(table)} where project_id = ${projectId}::uuid and (
-				${
-					numbers.length
-						? sql`number in (${sql.join(
-								numbers.map((n) => sql`${n}`),
-								sql`, `
-							)})`
-						: sql`false`
-				}
-				or ${byId.length ? sql`id in (${uuids(byId)})` : sql`false`})`);
-		for (const r of rowsOf<{ id: string }>(res)) found.push({ kind, id: r.id });
+		if (numbers.length || byId.length) {
+			const res = await tx.execute(sql`
+				select id from note where project_id = ${projectId}::uuid and (
+					${
+						numbers.length
+							? sql`number in (${sql.join(
+									numbers.map((n) => sql`${n}`),
+									sql`, `
+								)})`
+							: sql`false`
+					}
+					or ${byId.length ? sql`id in (${uuids(byId)})` : sql`false`})`);
+			for (const r of rowsOf<{ id: string }>(res)) found.push({ kind: 'note', id: r.id });
+		}
 	}
 	// -- mockups -- //
 	const mockups = ids(of('mockup'));
@@ -143,7 +140,7 @@ export async function syncNoteTextLinks(
 
 /**
  * The targets, out of the ones given, that this reader may see now: a plan that is not in the trash and is shared or the
- * reader's own, a task that is not in the trash, a mockup that is not in the trash and follows its plan (the plan's creator
+ * reader's own, a mockup that is not in the trash and follows its plan (the plan's creator
  * when it has one), a note the reader may see under the note rules.
  */
 export async function seeTargets(
@@ -164,14 +161,6 @@ export async function seeTargets(
 				where id in (${uuids(items)}) and deleted_at is null and (visibility = 'public' or created_by = ${userId})`)
 		))
 			put({ kind: 'item', id: r.id, ref: r.ref, title: r.title });
-	const tasks = of('task');
-	if (tasks.length)
-		for (const r of rowsOf<{ id: string; number: number; title: string }>(
-			await tx.execute(
-				sql`select id, number, title from task where id in (${uuids(tasks)}) and deleted_at is null`
-			)
-		))
-			put({ kind: 'task', id: r.id, ref: `T-${r.number}`, title: r.title });
 	const mockups = of('mockup');
 	if (mockups.length)
 		for (const r of rowsOf<{ id: string; title: string }>(
@@ -191,9 +180,9 @@ export async function seeTargets(
 	return out;
 }
 
-const KIND_ORDER: NoteLinkKind[] = ['item', 'task', 'mockup', 'note'];
+const KIND_ORDER: NoteLinkKind[] = ['item', 'mockup', 'note'];
 
-/** A plan, task or mockup a note links to, as a search hit shows it. Only what the reader may see; status is a plan's. */
+/** A plan or mockup a note links to, as a search hit shows it. Only what the reader may see; status is a plan's. */
 export type NoteHitLink = {
 	kind: NoteLinkKind;
 	ref: string | null;
@@ -205,7 +194,7 @@ export type NoteHitLink = {
 const HIT_LINKS_MAX = 5;
 
 /**
- * The plans, tasks and mockups that each of the given notes links to, for the reader, in a fixed number of queries whatever
+ * The plans and mockups that each of the given notes links to, for the reader, in a fixed number of queries whatever
  * the number of notes. What a reader may not see never comes back: the targets pass seeTargets first, and the status of a
  * plan is read only for the plans it let through. `exceptItemId` (the plan the reader works on) is left out of the lists.
  */
@@ -221,10 +210,7 @@ export async function readNoteHitLinks(
 		.select({ noteId: noteLink.noteId, kind: noteLink.targetKind, target: noteLink.targetId })
 		.from(noteLink)
 		.where(
-			and(
-				inArray(noteLink.noteId, noteIds),
-				inArray(noteLink.targetKind, ['item', 'task', 'mockup'])
-			)
+			and(inArray(noteLink.noteId, noteIds), inArray(noteLink.targetKind, ['item', 'mockup']))
 		);
 	if (!rows.length) return out;
 	const seen = await seeTargets(
@@ -306,7 +292,7 @@ export async function readNoteLinks(tx: Tx, noteId: string, userId: string) {
 	return { links, mentionedBy, counts: { links: links.length, mentionedBy: mentionedBy.length } };
 }
 
-/** The notes that link to one plan, task, mockup or note, among those this reader may see, newest change first. */
+/** The notes that link to one plan, mockup or note, among those this reader may see, newest change first. */
 export async function readNotesLinkedTo(
 	tx: Tx,
 	kind: NoteLinkKind,

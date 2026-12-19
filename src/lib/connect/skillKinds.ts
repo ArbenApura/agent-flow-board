@@ -36,12 +36,6 @@ export const SKILL_INFO: Record<string, SkillInfo> = {
 		summary:
 			'Plans, builds and tracks a feature, fix or refactor on the board, phase by phase, with a gate before any code.'
 	},
-	'flow-task': {
-		kind: 'Plan',
-		icon: 'list-checks',
-		summary:
-			'Turns a one-line to-do or a pasted list into tasks on the board. It only records and never starts the work.'
-	},
 	'flow-interview': {
 		kind: 'Plan',
 		icon: 'messages-square',

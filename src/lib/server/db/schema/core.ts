@@ -229,8 +229,6 @@ export const projectCounter = tenantTable('project_counter', 'project', {
 		.references((): AnyPgColumn => project.id, { onDelete: 'cascade' }),
 	orgId: orgId(),
 	next: integer('next').notNull().default(1),
-	/** The same counter for tasks, so T-04 style numbers never repeat. */
-	nextTask: integer('next_task').notNull().default(1),
 	/** The same counter for notes (N-12). */
 	nextNote: integer('next_note').notNull().default(1)
 });

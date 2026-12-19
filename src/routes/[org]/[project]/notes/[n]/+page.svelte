@@ -43,7 +43,6 @@
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import FileClock from '@lucide/svelte/icons/file-clock';
 	import FolderInput from '@lucide/svelte/icons/folder-input';
-	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Share2 from '@lucide/svelte/icons/share-2';
@@ -85,7 +84,7 @@
 	let historyOpen = $state(false);
 	let shareOpen = $state(false);
 	let turnOpen = $state(false);
-	/** Which hand-over the dialog shows: a plan or tasks made from this note. It stays while the dialog slides out. */
+	/** Which hand-over the dialog shows: a plan made from this note. It stays while the dialog slides out. */
 	let turnKind = $state<CreateKind>('plan');
 	let busy = $state(false);
 	// The editing session and what it holds live here, apart from the page data, so reading the page data again never rewrites the screen
@@ -437,11 +436,6 @@
 				icon: ClipboardList,
 				onselect: () => turnInto('plan')
 			});
-			items.push({
-				label: 'Turn into tasks',
-				icon: ListChecks,
-				onselect: () => turnInto('task')
-			});
 		}
 		if (data.canDelete)
 			items.push({ label: 'Move to the trash', icon: Trash, danger: true, onselect: trash });
@@ -750,7 +744,7 @@
 	onchange={refresh}
 />
 
-<!-- TURN INTO A PLAN OR TASKS: THE SAME HAND-OFF AS NEW PLAN AND NEW TASK, STARTED FROM THIS NOTE -->
+<!-- TURN INTO A PLAN: THE SAME HAND-OFF AS NEW PLAN, STARTED FROM THIS NOTE -->
 <ContinueDialog
 	open={turnOpen}
 	onclose={() => (turnOpen = false)}

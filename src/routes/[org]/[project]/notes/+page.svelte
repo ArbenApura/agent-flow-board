@@ -411,7 +411,7 @@
 			</aside>
 
 			<section class="flex min-w-0 flex-col gap-4" aria-label={heading}>
-				<!-- ONE TOOLBAR CARD, AS ON THE TASKS AND MOCKUPS PAGES: FOLDERS, SEARCH AND THE LIST OR CARDS SWITCH -->
+				<!-- ONE TOOLBAR CARD, AS ON THE MOCKUPS PAGE: FOLDERS, SEARCH AND THE LIST OR CARDS SWITCH -->
 				<div
 					class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2.5"
 				>

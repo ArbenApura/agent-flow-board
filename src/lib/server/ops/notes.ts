@@ -587,18 +587,18 @@ export async function setFavourite(ctx: Ctx, raw: z.input<typeof noteFavouriteIn
 const linkKind = z.enum(NOTE_LINK_KINDS);
 export const noteLinkVerbInput = noteName.extend({
 	targetKind: linkKind,
-	/** A reference (AFB-20261107-0346, T-4, N-12) or an id. A mockup is named by its id. */
+	/** A reference (AFB-20261107-0346, N-12) or an id. A mockup is named by its id. */
 	target: z.string().trim().min(1).max(200)
 });
 export const noteLinksOfInput = noteName;
 export const notesLinkedToInput = z.object({
 	project: z.string().min(1),
-	targetKind: z.enum(['item', 'task', 'mockup']),
+	targetKind: z.enum(['item', 'mockup']),
 	target: z.string().trim().min(1).max(200)
 });
 export const noteLinkCountsInput = z.object({
 	project: z.string().min(1),
-	targetKind: z.enum(['item', 'task', 'mockup']),
+	targetKind: z.enum(['item', 'mockup']),
 	/** Row ids, at most 200 at a time. */
 	targets: z.array(z.string().uuid()).max(200)
 });
@@ -611,8 +611,7 @@ async function visibleTarget(
 	kind: NoteLinkKind,
 	name: string
 ) {
-	const gone = () =>
-		new OpError('NOT_FOUND', 'No such plan, task, mockup or note in this project.');
+	const gone = () => new OpError('NOT_FOUND', 'No such plan, mockup or note in this project.');
 	const [hit] = await findLinkTargets(tx, projectId, [{ kind, ref: name }]);
 	if (!hit) throw gone();
 	const seen = await seeTargets(tx, ctx.actor.userId, [hit]);
@@ -621,7 +620,7 @@ async function visibleTarget(
 	return target;
 }
 
-/** Adds a panel link from a note to a plan, task, mockup or another note of the same project. Linking twice changes nothing. */
+/** Adds a panel link from a note to a plan, mockup or another note of the same project. Linking twice changes nothing. */
 export async function linkNote(ctx: Ctx, raw: z.input<typeof noteLinkVerbInput>) {
 	const input = noteLinkVerbInput.parse(raw);
 	return run(ctx, (tx) =>
@@ -695,7 +694,7 @@ export async function unlinkNote(ctx: Ctx, raw: z.input<typeof noteLinkVerbInput
 	);
 }
 
-/** What a note links to (plans, tasks, mockups, notes) and which notes mention it, for the caller, with counts. */
+/** What a note links to (plans, mockups, notes) and which notes mention it, for the caller, with counts. */
 export async function getNoteLinks(ctx: Ctx, raw: z.input<typeof noteLinksOfInput>) {
 	const input = noteLinksOfInput.parse(raw);
 	return run(ctx, async (tx) => {
@@ -706,7 +705,7 @@ export async function getNoteLinks(ctx: Ctx, raw: z.input<typeof noteLinksOfInpu
 	});
 }
 
-/** The notes the caller may see that link to a plan, task or mockup. A guest, who sees no notes, gets none. */
+/** The notes the caller may see that link to a plan or mockup. A guest, who sees no notes, gets none. */
 export async function listNotesLinkedTo(ctx: Ctx, raw: z.input<typeof notesLinkedToInput>) {
 	const input = notesLinkedToInput.parse(raw);
 	return run(ctx, async (tx) => {
@@ -721,7 +720,7 @@ export async function listNotesLinkedTo(ctx: Ctx, raw: z.input<typeof notesLinke
 	});
 }
 
-/** Counts of the notes the caller may see per plan, task or mockup, for badges on lists. Targets with none are left out. */
+/** Counts of the notes the caller may see per plan or mockup, for badges on lists. Targets with none are left out. */
 export async function countLinkedNotes(ctx: Ctx, raw: z.input<typeof noteLinkCountsInput>) {
 	const input = noteLinkCountsInput.parse(raw);
 	return run(ctx, async (tx) => {
@@ -752,18 +751,18 @@ export const linkTargetsInput = z.object({
 export const LINK_TARGET_LIMIT = 10;
 
 export type LinkTarget = {
-	kind: 'item' | 'task' | 'mockup' | 'note';
+	kind: 'item' | 'mockup' | 'note';
 	/** The row id. */
 	id: string;
-	/** N-12, T-12 or the plan reference; null for a mockup, which has no number. */
+	/** N-12 or the plan reference; null for a mockup, which has no number. */
 	ref: string | null;
 	title: string;
 };
 
 /**
- * Titles in one project that a note can link to: plans, tasks, mockups and notes, each kind filtered by what the caller may
+ * Titles in one project that a note can link to: plans, mockups and notes, each kind filtered by what the caller may
  * see (a private plan or note of someone else is never offered, a mockup follows its plan). Guests, who see no notes, get
- * nothing at all. At most LINK_TARGET_LIMIT in all, taken from the four kinds in turn so no kind crowds out the others.
+ * nothing at all. At most LINK_TARGET_LIMIT in all, taken from the three kinds in turn so no kind crowds out the others.
  */
 export async function searchLinkTargets(
 	ctx: Ctx,
@@ -779,15 +778,11 @@ export async function searchLinkTargets(
 		const like = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 		const lim = LINK_TARGET_LIMIT;
 		const rows = <T>(res: unknown) => (res as { rows: T[] }).rows;
-		const [plans, tasks, mockups, notes] = await Promise.all([
+		const [plans, mockups, notes] = await Promise.all([
 			tx.execute(sql`
 				select id, ref, title from item
 				where project_id = ${proj.id}::uuid and deleted_at is null and title ilike ${like}
 					and (visibility = 'public' or created_by = ${me})
-				order by updated_at desc limit ${lim}`),
-			tx.execute(sql`
-				select id, number, title from task
-				where project_id = ${proj.id}::uuid and deleted_at is null and title ilike ${like}
 				order by updated_at desc limit ${lim}`),
 			// A mockup on a plan follows the plan's creator, a standalone one its own
 			tx.execute(sql`
@@ -810,12 +805,6 @@ export async function searchLinkTargets(
 				kind: 'item' as const,
 				id: r.id,
 				ref: r.ref,
-				title: r.title
-			})),
-			rows<{ id: string; number: number; title: string }>(tasks).map((r) => ({
-				kind: 'task' as const,
-				id: r.id,
-				ref: `T-${r.number}`,
 				title: r.title
 			})),
 			rows<{ id: string; title: string }>(mockups).map((r) => ({

@@ -46,7 +46,6 @@
 		item: 'Item',
 		section: 'Document',
 		decision: 'Decision',
-		task: 'Task',
 		note: 'Note'
 	};
 	const uid = $props.id();
@@ -76,13 +75,11 @@
 					label: h.title,
 					hint: `${KIND[h.kind] ?? h.kind}, ${h.projectKey}`,
 					href:
-						h.kind === 'task'
-							? `/${org}/${h.projectKey}/tasks`
-							: h.kind === 'note' && h.noteRef
-								? `/${org}/${h.projectKey}/notes/${h.noteRef}`
-								: h.itemRef
-									? `/${org}/${h.projectKey}/${h.itemRef}`
-									: `/${org}/${h.projectKey}`
+						h.kind === 'note' && h.noteRef
+							? `/${org}/${h.projectKey}/notes/${h.noteRef}`
+							: h.itemRef
+								? `/${org}/${h.projectKey}/${h.itemRef}`
+								: `/${org}/${h.projectKey}`
 				}))
 			: pages.map((p) => ({ key: p.href, label: p.label, hint: 'Page', href: p.href }))
 	);
@@ -171,8 +168,8 @@
 				aria-expanded="true"
 				aria-controls={`${uid}-list`}
 				aria-activedescendant={entries[active] ? `${uid}-${active}` : undefined}
-				aria-label="Search items, documents, decisions and tasks"
-				placeholder="Search items, documents, decisions and tasks"
+				aria-label="Search items, documents, decisions and notes"
+				placeholder="Search items, documents, decisions and notes"
 				class="h-11 w-full rounded-lg border border-line bg-surface pr-3 pl-10 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
 				data-testid="palette-input"
 			/>

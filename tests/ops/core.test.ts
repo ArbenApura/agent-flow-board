@@ -4,7 +4,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // IMPORTED MODULES
-import { event, item, task } from '../../src/lib/server/db/schema';
+import { event, item } from '../../src/lib/server/db/schema';
 import { LIMITS, OpError } from '../../src/lib/server/ops/context';
 import {
 	createItem,
@@ -440,30 +440,6 @@ describe('operations', () => {
 				confirmed: true
 			})
 		).resolves.toMatchObject({ already: false });
-	});
-
-	it('linked tasks follow progress but are never set DONE', async () => {
-		const made = await create('member', {
-			phases: [{ key: '1', title: 'One', steps: [{ text: 'a' }, { text: 'b' }] }]
-		});
-		await db.admin.exec(
-			`insert into task (org_id, project_id, number, title, status, linked_item_ids) values ('${w.orgId}', '${w.projectId}', ${900 + Math.floor(Math.random() * 90000)}, 'Linked task', 'TODO', array['${made.id}']::uuid[])`
-		);
-		await recordSteps(w.ctx('member'), { item: made.ref, marks: [{ key: '1.1', mark: 'done' }] });
-		let [t] = await withTenant(db, { orgId: w.orgId }, (tx) =>
-			tx.select().from(task).where(eq(task.title, 'Linked task'))
-		);
-		expect(t.status).toBe('IN PROGRESS');
-		await recordSteps(w.ctx('member'), { item: made.ref, marks: [{ key: '1.2', mark: 'done' }] });
-		await setStatus(w.ctx('member'), {
-			item: made.ref,
-			status: 'COMPLETED',
-			note: 'All done and signed off'
-		});
-		[t] = await withTenant(db, { orgId: w.orgId }, (tx) =>
-			tx.select().from(task).where(eq(task.title, 'Linked task'))
-		);
-		expect(t.status).toBe('IN PROGRESS');
 	});
 
 	it('trash hides an item, restore brings it back, and the event can be undone', async () => {

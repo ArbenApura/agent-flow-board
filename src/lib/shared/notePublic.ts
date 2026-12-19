@@ -1,6 +1,6 @@
 // THE READ VIEW OF A PUBLIC NOTE: BOARD ADDRESSES OUT, PICTURES SERVED UNDER THE SAME ADDRESS (AFB-20261111-0035, 7.2)
 // The note is rendered with a placeholder link base, so every board address in the result starts with the placeholder. A reader
-// of a public link has no board: links to plans, tasks and notes become plain text, and a picture is read from /n/<address>/file/.
+// of a public link has no board: links to plans and notes become plain text, and a picture is read from /n/<address>/file/.
 
 // -- CONSTANTS -- //
 

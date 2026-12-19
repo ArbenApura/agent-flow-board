@@ -1,4 +1,4 @@
-// M6: the registry, item page, tasks and activity work at desktop and phone widths with their empty, error and
+// M6: the registry, item page and activity work at desktop and phone widths with their empty, error and
 // permission-denied states, undo restores a deleted item from the trash, a change appears on another open page within
 // 1 second, and a page that reconnects after a drop shows the missed change.
 // M7: the performance budgets hold on the 5,000 item load project (first load JavaScript, page response, registry open
@@ -222,10 +222,7 @@ test('M6 undo restores a deleted item from the trash and from the activity log',
 	await ctx.close();
 });
 
-test('M6 tasks: add one, change its status, and the empty state shows first', async ({
-	browser,
-	baseURL
-}) => {
+test('M6 an empty project shows what to do first', async ({ browser, baseURL }) => {
 	const owner = await as(browser, baseURL!, 'owner@acme.example');
 	const key = `T${Date.now().toString(36).toUpperCase().slice(-6)}`;
 	expect(
@@ -233,25 +230,9 @@ test('M6 tasks: add one, change its status, and the empty state shows first', as
 			await owner.page.request.post(`${ACME}/projects`, { data: { key, name: `Empty ${key}` } })
 		).status()
 	).toBe(200);
-	// An empty project shows what to do first, on the registry and on tasks
+	// An empty project shows what to do first on the registry
 	await owner.page.goto(`/acme/${key}`);
 	await expect(owner.page.getByText('No items in this project yet')).toBeVisible();
-	await owner.page.goto(`/acme/${key}/tasks`);
-	await expect(owner.page.getByText('No tasks yet')).toBeVisible();
-	// New task hands over to the agent, so the task is made through the API as the agent's tool does
-	expect(
-		(
-			await owner.page.request.post(`${ACME}/projects/${key}/tasks`, {
-				data: { title: 'Write the launch note' }
-			})
-		).status()
-	).toBe(200);
-	await owner.page.reload();
-	await expect(owner.page.getByTestId('task')).toContainText('Write the launch note');
-	await expect(owner.page.getByTestId('task')).toContainText('T-1');
-	await owner.page.getByRole('button', { name: /Status of T-1/ }).click();
-	await owner.page.getByRole('option', { name: 'done' }).click();
-	await expect(owner.page.getByTestId('task').locator('span.line-through')).toBeVisible();
 	await owner.ctx.close();
 });
 
@@ -304,7 +285,6 @@ test('M6 the pages work on a phone: no sideways scroll, a menu drawer, big tap t
 		'/acme/CKT',
 		'/acme/CKT?view=list',
 		'/acme/CKT/CKT-1',
-		'/acme/CKT/tasks',
 		'/acme/CKT/settings?tab=activity'
 	]) {
 		await page.goto(path);
@@ -316,8 +296,6 @@ test('M6 the pages work on a phone: no sideways scroll, a menu drawer, big tap t
 	await page.getByTestId('menu-button').click();
 	const drawer = page.getByRole('dialog', { name: 'Menu' });
 	await expect(drawer.getByRole('link', { name: /Checkout rebuild/ })).toBeVisible();
-	await drawer.getByRole('link', { name: 'Tasks' }).click();
-	await expect(page).toHaveURL(/\/acme\/CKT\/tasks/);
 	// The step marks are read-only since AFB-20261210-1221, so they are no longer a tap target to measure
 	await ctx.close();
 });
@@ -468,14 +446,12 @@ test('M7 first load JavaScript and the server response of the board pages stay i
 		'/acme/CKT/CKT-1',
 		'/acme/CKT/CKT-1?tab=checks',
 		'/acme/CKT/CKT-1?tab=ui',
-		'/acme/CKT/tasks',
 		'/acme/CKT/settings?tab=activity',
 		'/acme/CKT/ui',
 		'/acme/CKT/settings',
 		'/acme/settings',
 		'/acme/LOAD',
 		'/acme/LOAD?view=areas',
-		'/acme/LOAD/tasks',
 		'/acme/LOAD/settings?tab=activity',
 		'/acme/LOAD/ui'
 	];

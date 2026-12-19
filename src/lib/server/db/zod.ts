@@ -57,8 +57,7 @@ import {
 	SETUP_STATES,
 	section,
 	session,
-	step,
-	task
+	step
 } from './schema';
 
 // -- CONSTANTS -- //
@@ -78,7 +77,6 @@ export const phaseSelect = createSelectSchema(phase);
 export const stepSelect = createSelectSchema(step);
 export const decisionSelect = createSelectSchema(decision);
 export const sectionSelect = createSelectSchema(section);
-export const taskSelect = createSelectSchema(task);
 export const commentSelect = createSelectSchema(comment);
 export const attachmentSelect = createSelectSchema(attachment);
 export const sessionSelect = createSelectSchema(session);
@@ -277,7 +275,6 @@ export const phaseInsert = createInsertSchema(phase);
 export const stepInsert = createInsertSchema(step);
 export const decisionInsert = createInsertSchema(decision);
 export const sectionInsert = createInsertSchema(section);
-export const taskInsert = createInsertSchema(task);
 export const commentInsert = createInsertSchema(comment);
 export const attachmentInsert = createInsertSchema(attachment, {
 	caption: (s) => s.min(1).max(200)

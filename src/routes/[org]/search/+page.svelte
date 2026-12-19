@@ -23,7 +23,6 @@
 		item: 'Item',
 		section: 'Document',
 		decision: 'Decision',
-		task: 'Task',
 		note: 'Note'
 	};
 
@@ -31,7 +30,6 @@
 
 	function href(h: (typeof data.hits)[number]) {
 		const base = `/${data.org.slug}/${h.projectKey}`;
-		if (h.kind === 'task') return `${base}/tasks`;
 		if (h.kind === 'note' && h.noteRef) return `${base}/notes/${h.noteRef}`;
 		return h.itemRef ? `${base}/${h.itemRef}` : base;
 	}
@@ -43,11 +41,11 @@
 	<PageHeader
 		class="mb-2!"
 		title="Search"
-		context="Items, documents, decisions, tasks and notes across the organisation."
+		context="Items, documents, decisions and notes across the organisation."
 	/>
 	<form method="GET" class="flex items-end gap-2">
 		<TextField
-			label="Search items, documents, decisions and tasks"
+			label="Search items, documents, decisions and notes"
 			name="q"
 			type="search"
 			bind:value={q}
@@ -64,7 +62,7 @@
 		<EmptyState
 			kind="search"
 			title="Nothing found"
-			text={`No item, document, decision or task matches "${data.q}". Try fewer or different words.`}
+			text={`No item, document, decision or note matches "${data.q}". Try fewer or different words.`}
 		/>
 	{:else}
 		<ul

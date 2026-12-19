@@ -1,4 +1,4 @@
-// DOCUMENT VERBS: DECISIONS, SECTIONS, TASKS AND COMMENTS (SPEC 5)
+// DOCUMENT VERBS: DECISIONS, SECTIONS AND COMMENTS (SPEC 5)
 
 // IMPORTED TYPES
 import type { ReactionSummary } from '../../shared/reactions';
@@ -10,7 +10,6 @@ import { REACTIONS } from '../../shared/reactions';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 // IMPORTED MODULES
-import { allocateTaskNumber } from '../db/numbering';
 import { appendEvent } from '../db/events';
 import {
 	comment,
@@ -20,7 +19,6 @@ import {
 	mockup,
 	mockupVersion,
 	section,
-	task,
 	user
 } from '../db/schema';
 import { commentInsert } from '../db/zod';
@@ -29,9 +27,9 @@ import {
 	verifyDesignBriefHookCitations,
 	type MockupDerivedAssets
 } from '../mockups/derived';
-import { OpError, idempotent, rateLimit, requireCap, requireOrgMember, run } from './context';
+import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, canSeeItem, checkVersion } from './items';
-import { findItem, findProject } from './resolve';
+import { findItem } from './resolve';
 
 // -- CONSTANTS -- //
 
@@ -65,49 +63,6 @@ export const sectionInput = z.object({
 		.max(40),
 	title: z.string().min(1).max(120),
 	body: z.string().max(200_000),
-	expectVersion: z.number().int().optional()
-});
-
-const hasControl = (s: string) =>
-	[...s].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
-
-/** A group name or a priority: trimmed, blank means none, no control characters or line breaks. */
-const taskLabel = (max: number) =>
-	z
-		.string()
-		.max(max)
-		.refine((v) => !hasControl(v), 'Use plain text on one line.')
-		.transform((v) => v.trim() || null);
-
-const TASK_STATUS = z.enum(['TODO', 'IN PROGRESS', 'DONE', 'DROPPED', 'FUTURE']);
-
-export const taskInput = z.object({
-	project: z.string().min(1),
-	title: z.string().min(3).max(200),
-	status: TASK_STATUS.default('TODO'),
-	assigneeId: z.string().nullish(),
-	linkedItems: z.array(z.string().min(1)).max(20).default([]),
-	/** What the task asks, as Markdown. Always rendered as untrusted text. */
-	body: z.string().max(20_000).default(''),
-	groupName: taskLabel(120).nullish(),
-	priority: taskLabel(20).nullish()
-});
-
-export const taskUpdateInput = z.object({
-	task: z.string().uuid(),
-	expectVersion: z.number().int().optional(),
-	title: z.string().min(3).max(200).optional(),
-	status: TASK_STATUS.optional(),
-	/** Null unassigns. Leaving a field out leaves it alone. */
-	assigneeId: z.string().nullable().optional(),
-	linkedItems: z.array(z.string().min(1)).max(20).optional(),
-	body: z.string().max(20_000).optional(),
-	groupName: taskLabel(120).nullable().optional(),
-	priority: taskLabel(20).nullable().optional()
-});
-
-export const taskDeleteInput = z.object({
-	task: z.string().uuid(),
 	expectVersion: z.number().int().optional()
 });
 
@@ -393,179 +348,6 @@ export async function upsertSection(ctx: Ctx, raw: z.input<typeof sectionInput>)
 			return { section: row, changed: true };
 		})
 	);
-}
-
-// -- TASKS -- //
-
-async function linkIds(
-	ctx: Ctx,
-	tx: Parameters<Parameters<typeof run>[1]>[0],
-	names: string[]
-): Promise<string[]> {
-	const ids: string[] = [];
-	for (const n of names) ids.push((await findItem(tx, ctx, n)).id);
-	return ids;
-}
-
-export async function createTask(ctx: Ctx, raw: z.input<typeof taskInput>) {
-	const input = taskInput.parse(raw);
-	return run(ctx, (tx) =>
-		idempotent(ctx, tx, async () => {
-			const proj = await findProject(tx, ctx, input.project);
-			await requireCap(tx, ctx, 'write', proj.id);
-			await rateLimit(tx, ctx, 'write');
-			await requireOrgMember(tx, ctx, input.assigneeId);
-			const number = await allocateTaskNumber(tx, ctx.orgId, proj.id);
-			const [row] = await tx
-				.insert(task)
-				.values({
-					orgId: ctx.orgId,
-					projectId: proj.id,
-					number,
-					title: input.title,
-					status: input.status,
-					assigneeId: input.assigneeId ?? null,
-					body: input.body,
-					groupName: input.groupName ?? null,
-					priority: input.priority ?? null,
-					linkedItemIds: await linkIds(ctx, tx, input.linkedItems)
-				})
-				.returning();
-			await appendEvent(tx, {
-				orgId: ctx.orgId,
-				projectId: proj.id,
-				...actorFields(ctx),
-				verb: 'task.create',
-				targetType: 'task',
-				targetId: row.id,
-				after: { title: row.title } as never
-			});
-			return { task: row, ref: `T-${number}` };
-		})
-	);
-}
-
-export async function updateTask(ctx: Ctx, raw: z.input<typeof taskUpdateInput>) {
-	const input = taskUpdateInput.parse(raw);
-	return run(ctx, (tx) =>
-		idempotent(ctx, tx, async () => {
-			const [t] = await tx
-				.select()
-				.from(task)
-				.where(and(eq(task.id, input.task), sql`${task.deletedAt} is null`))
-				.for('update');
-			if (!t) throw new OpError('NOT_FOUND', 'No such task.');
-			await requireCap(tx, ctx, 'write', t.projectId);
-			await rateLimit(tx, ctx, 'write');
-			checkVersion(t, input.expectVersion);
-			await requireOrgMember(tx, ctx, input.assigneeId);
-			const set: Record<string, unknown> = {};
-			const before: Record<string, unknown> = {};
-			for (const k of ['title', 'status', 'assigneeId', 'body', 'groupName', 'priority'] as const) {
-				if (input[k] !== undefined && input[k] !== t[k]) {
-					before[k] = t[k];
-					set[k] = input[k];
-				}
-			}
-			if (input.linkedItems) {
-				before.linkedItemIds = t.linkedItemIds;
-				set.linkedItemIds = await linkIds(ctx, tx, input.linkedItems);
-			}
-			if (Object.keys(set).length === 0) return { task: t, changed: false };
-			const [row] = await tx
-				.update(task)
-				.set({ ...set, updatedAt: sql`now()`, version: sql`${task.version} + 1` })
-				.where(eq(task.id, t.id))
-				.returning();
-			await appendEvent(tx, {
-				orgId: ctx.orgId,
-				projectId: t.projectId,
-				...actorFields(ctx),
-				verb: 'task.update',
-				targetType: 'task',
-				targetId: t.id,
-				before: before as never,
-				after: set as never
-			});
-			return { task: row, changed: true };
-		})
-	);
-}
-
-/** Moves a task to the trash. The delete right is needed, as for an item, and the caller's version may be checked. */
-export async function deleteTask(ctx: Ctx, raw: z.input<typeof taskDeleteInput>) {
-	const input = taskDeleteInput.parse(raw);
-	return run(ctx, (tx) =>
-		idempotent(ctx, tx, async () => {
-			const [t] = await tx.select().from(task).where(eq(task.id, input.task)).for('update');
-			if (!t) throw new OpError('NOT_FOUND', 'No such task.');
-			// The right is checked before anything about the task is said, so a refused caller learns nothing
-			await requireCap(tx, ctx, 'delete', t.projectId);
-			await rateLimit(tx, ctx, 'write');
-			if (t.deletedAt) return { task: t, deleted: true, changed: false };
-			checkVersion(t, input.expectVersion);
-			const [row] = await tx
-				.update(task)
-				.set({ deletedAt: sql`now()`, updatedAt: sql`now()`, version: sql`${task.version} + 1` })
-				.where(eq(task.id, t.id))
-				.returning();
-			// Not undoable through the generic undo: restoreTask is the one way back, so the right and the version are checked
-			await appendEvent(tx, {
-				orgId: ctx.orgId,
-				projectId: t.projectId,
-				...actorFields(ctx),
-				verb: 'task.delete',
-				targetType: 'task',
-				targetId: t.id,
-				before: { title: t.title, status: t.status } as never,
-				after: { deleted: true } as never,
-				undoable: false
-			});
-			return { task: row, deleted: true, changed: true };
-		})
-	);
-}
-
-/** Brings a task back from the trash. */
-export async function restoreTask(ctx: Ctx, taskId: string) {
-	const id = z.string().uuid().parse(taskId);
-	return run(ctx, (tx) =>
-		idempotent(ctx, tx, async () => {
-			const [t] = await tx.select().from(task).where(eq(task.id, id)).for('update');
-			if (!t) throw new OpError('NOT_FOUND', 'No such task.');
-			await requireCap(tx, ctx, 'delete', t.projectId);
-			await rateLimit(tx, ctx, 'write');
-			if (!t.deletedAt) return { task: t, deleted: false, changed: false };
-			const [row] = await tx
-				.update(task)
-				.set({ deletedAt: null, updatedAt: sql`now()`, version: sql`${task.version} + 1` })
-				.where(eq(task.id, t.id))
-				.returning();
-			await appendEvent(tx, {
-				orgId: ctx.orgId,
-				projectId: t.projectId,
-				...actorFields(ctx),
-				verb: 'task.restore',
-				targetType: 'task',
-				targetId: t.id,
-				after: { title: t.title, status: t.status } as never,
-				undoable: false
-			});
-			return { task: row, deleted: false, changed: true };
-		})
-	);
-}
-
-export async function listTasks(ctx: Ctx, projectKey: string) {
-	return run(ctx, async (tx) => {
-		const proj = await findProject(tx, ctx, projectKey);
-		await requireCap(tx, ctx, 'read', proj.id);
-		return tx
-			.select()
-			.from(task)
-			.where(and(eq(task.projectId, proj.id), sql`${task.deletedAt} is null`))
-			.orderBy(asc(task.number));
-	});
 }
 
 // -- COMMENTS -- //

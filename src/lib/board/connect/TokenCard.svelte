@@ -47,7 +47,7 @@
 	const DAY_MS = 86_400_000;
 	// A hint for each capability, in plain words, and the two that deserve a second look
 	const HINTS: Record<string, string> = {
-		read: 'See plans, tasks and notes',
+		read: 'See plans and notes',
 		comment: 'Add comments',
 		write: 'Create and edit items',
 		complete: 'Mark steps and items done',

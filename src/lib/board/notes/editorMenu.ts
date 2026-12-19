@@ -40,9 +40,9 @@ export interface SlashItem {
 
 /** One thing a note can link to, as the link-targets endpoint answers it. */
 export interface LinkTarget {
-	kind: 'item' | 'task' | 'mockup' | 'note';
+	kind: 'item' | 'mockup' | 'note';
 	id: string;
-	/** N-12, T-12 or the plan reference; null for a mockup. */
+	/** N-12 or the plan reference; null for a mockup. */
 	ref: string | null;
 	title: string;
 }
@@ -166,8 +166,6 @@ export function hrefOf(target: LinkTarget): string {
 	switch (target.kind) {
 		case 'note':
 			return `afb:note/${key}`;
-		case 'task':
-			return `afb:task/${key}`;
 		case 'mockup':
 			return `afb:mockup/${target.id}`;
 		default:
@@ -188,7 +186,6 @@ export function linkMarkdown(target: LinkTarget): string {
 /** The plain name of a kind, for the tag on a result row. */
 export const KIND_NAME: Record<LinkTarget['kind'], string> = {
 	item: 'Plan',
-	task: 'Task',
 	mockup: 'Mockup',
 	note: 'Note'
 };

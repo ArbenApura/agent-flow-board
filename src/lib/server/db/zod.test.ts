@@ -104,8 +104,8 @@ describe('notes', () => {
 			expect(noteFolderInput.safeParse({ name: bad }).success, bad).toBe(false);
 		expect(noteFolderInput.safeParse({ name: 'ok', parentId: 'not-a-uuid' }).success).toBe(false);
 	});
-	it('a link names one of the four kinds and an id', () => {
-		expect(noteLinkInput.safeParse({ targetKind: 'task', targetId: ids.projectId }).success).toBe(
+	it('a link names one of the three kinds and an id', () => {
+		expect(noteLinkInput.safeParse({ targetKind: 'note', targetId: ids.projectId }).success).toBe(
 			true
 		);
 		expect(noteLinkInput.safeParse({ targetKind: 'user', targetId: ids.projectId }).success).toBe(

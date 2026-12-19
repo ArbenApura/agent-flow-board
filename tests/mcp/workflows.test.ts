@@ -210,10 +210,9 @@ describe('workflow text', () => {
 
 	it('shares the rule with every workflow through the common rules', () => {
 		for (const w of WORKFLOWS) {
-			// flow-align and flow-preferences claim no item and have no steps, like flow-task, so they have their own short rules
+			// flow-align and flow-preferences claim no item and have no steps, so they have their own short rules
 			if (
 				[
-					'flow-task',
 					'flow-audit',
 					'flow-align',
 					'flow-preferences',

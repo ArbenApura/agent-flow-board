@@ -254,7 +254,7 @@ describe('bridge', () => {
 		state.offline = true;
 		const read = await b.rpc('tools/call', { name: 'item_get', arguments: { item: 'X-1' } });
 		expect(read.error.message).toContain('offline');
-		const write = await b.tool('task_new', {
+		const write = await b.tool('note_new', {
 			sessionId: 's_x',
 			project: w.projectKey,
 			title: 'Queued while offline'
@@ -569,7 +569,7 @@ describe('bridge hang guards', () => {
 				init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
 			});
 		const b = mini(hang, { postTimeoutMs: 60 });
-		const reply = await b.rpc('tools/call', { name: 'task_new', arguments: { title: 'x' } });
+		const reply = await b.rpc('tools/call', { name: 'note_new', arguments: { title: 'x' } });
 		expect(reply.error.message).toContain('did not answer');
 		expect(reply.error.message).toContain('may or may not');
 		expect(b.queue.list()).toHaveLength(0);
@@ -645,7 +645,7 @@ describe('the offline queue lock', () => {
 		const old = new Date(Date.now() - 60_000);
 		utimesSync(`${file}.lock`, old, old);
 		const q = new Queue(file);
-		const e = q.enqueue('task_new', { title: 'a' });
+		const e = q.enqueue('note_new', { title: 'a' });
 		expect(q.list().map((x) => x.id)).toEqual([e.id]);
 		expect(existsSync(`${file}.lock`)).toBe(false);
 	});
@@ -655,7 +655,7 @@ describe('the offline queue lock', () => {
 		writeFileSync(`${file}.lock`, '99999');
 		const q = new Queue(file, { staleMs: 60_000, waitMs: 120 });
 		const started = Date.now();
-		q.enqueue('task_new', { title: 'a' });
+		q.enqueue('note_new', { title: 'a' });
 		expect(Date.now() - started).toBeGreaterThanOrEqual(100);
 		expect(q.list()).toHaveLength(1);
 		expect(existsSync(`${file}.lock`)).toBe(false);
@@ -664,10 +664,10 @@ describe('the offline queue lock', () => {
 	it('keeps a write that is queued while a replay is sending', async () => {
 		const file = fresh();
 		const q = new Queue(file);
-		q.enqueue('task_new', { title: 'first', item: 'A' });
+		q.enqueue('note_new', { title: 'first', item: 'A' });
 		const r = await q.replay(async () => {
 			// A second bridge queues a write while this one is in the middle of sending
-			new Queue(file).enqueue('task_new', { title: 'second', item: 'B' });
+			new Queue(file).enqueue('note_new', { title: 'second', item: 'B' });
 			return { kind: 'ok' };
 		});
 		expect(r.sent).toBe(1);

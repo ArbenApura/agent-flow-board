@@ -118,7 +118,7 @@
 			</EmptyState>
 		</div>
 	{:else}
-		<!-- ONE TOOLBAR CARD. THE SEARCH AND THE FILTERS, WITH THE VIEW SWITCH ON THE RIGHT, AS ON THE TASKS PAGE -->
+		<!-- ONE TOOLBAR CARD. THE SEARCH AND THE FILTERS, WITH THE VIEW SWITCH ON THE RIGHT, AS ON THE FORMER TASKS PAGE -->
 		<div class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
 			<div class="min-w-56 flex-1 sm:max-w-80">
 				<TextField

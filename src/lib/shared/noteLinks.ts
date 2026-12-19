@@ -7,15 +7,15 @@ import { BARE_REF, parseAfbLink } from '../markdown';
 
 // -- TYPES -- //
 
-export type NoteRefKind = 'item' | 'task' | 'mockup' | 'note';
-/** One thing a body names, as written: a reference (N-12, T-4, AFB-20261107-0346) or an id. */
+export type NoteRefKind = 'item' | 'mockup' | 'note';
+/** One thing a body names, as written: a reference (N-12, AFB-20261107-0346) or an id. */
 export type NoteRef = { kind: NoteRefKind; ref: string };
 
 // -- CONSTANTS -- //
 
 /** The most distinct references one body is worked out for, so a huge body cannot make a huge lookup. */
 export const MAX_TEXT_LINKS = 200;
-const AFB_ADDRESS = /afb:(?:note|task|item|mockup)\/[A-Za-z0-9][A-Za-z0-9-]*/gi;
+const AFB_ADDRESS = /afb:(?:note|item|mockup)\/[A-Za-z0-9][A-Za-z0-9-]*/gi;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 // -- FUNCTIONS -- //
@@ -61,7 +61,7 @@ export function extractNoteRefs(body: string): NoteRef[] {
 	const bare = text.replace(AFB_ADDRESS, ' ');
 	for (const m of bare.matchAll(new RegExp(BARE_REF.source, 'g'))) {
 		const ref = m[0];
-		add(ref.startsWith('N-') ? 'note' : ref.startsWith('T-') ? 'task' : 'item', ref);
+		add(ref.startsWith('N-') ? 'note' : 'item', ref);
 	}
 	return out;
 }

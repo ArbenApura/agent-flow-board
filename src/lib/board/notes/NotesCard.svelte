@@ -28,8 +28,8 @@
 	}: {
 		org: string;
 		project: string;
-		/** The plan, task or mockup the card belongs to. A plan and a task have a reference, a mockup is named by its id. */
-		target: { kind: 'item' | 'task' | 'mockup'; id: string; ref: string | null };
+		/** The plan or mockup the card belongs to. A plan has a reference, a mockup is named by its id. */
+		target: { kind: 'item' | 'mockup'; id: string; ref: string | null };
 		/** The person's role in the project. A guest sees no card. */
 		role: string | null | undefined;
 		canWrite: boolean;
@@ -50,7 +50,7 @@
 
 	// -- REACTIVE STATEMENTS -- //
 
-	// Another plan, task or mockup starts again from the skeleton
+	// Another plan or mockup starts again from the skeleton
 	$effect(() => {
 		const id = `${target.kind}:${target.id}`;
 		// A guest, or a role not known yet, sends no request. The effect runs again when the role arrives

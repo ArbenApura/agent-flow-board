@@ -168,7 +168,8 @@ describe('migration 0053_remove_browser_checks', () => {
 			'0068_report_themes',
 			'0069_remove_testing',
 			'0070_remove_reports',
-			'0071_evidence_marks'
+			'0071_evidence_marks',
+			'0072_remove_tasks'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

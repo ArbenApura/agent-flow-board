@@ -13,7 +13,6 @@ import { parsePlanRules, planViolations } from '../ops/planRules';
 import { mayView } from '../ops/resolve';
 import { addAttachment } from '../ops/attachments';
 import { OpError, run } from '../ops/context';
-import { createTask, listTasks, updateTask } from '../ops/docs';
 import { createItem, getItem } from '../ops/items';
 import { claimMockups } from '../ops/mockups';
 import { briefPitfalls } from '../ops/pitfalls';
@@ -62,7 +61,7 @@ export function registerCompat({ tool }: ToolBuilder) {
 
 	tool(
 		'board_brief',
-		'Open items and open tasks of every project you can see, at most 25 rows each.',
+		'Open items of every project you can see, at most 25 rows each.',
 		{},
 		ro,
 		async (_a, { ctx }) => {
@@ -75,18 +74,11 @@ export function registerCompat({ tool }: ToolBuilder) {
 				percent: i.percent,
 				project: i.project
 			}));
-			const tasks = brief.tasks.map((t) => ({
-				ref: `T-${t.number}`,
-				title: t.title.slice(0, 70),
-				status: t.status
-			}));
 			const notRecorded = brief.notRecorded;
 			return {
 				items: items.slice(0, 25),
 				notRecorded,
 				openItems: items.length,
-				tasks: tasks.slice(0, 25),
-				openTasks: tasks.length,
 				// The known pitfalls of the projects the caller reads, marked as data (AFB-20261125-1527)
 				...(await briefPitfalls(ctx)),
 				// The first call of most sessions, so the offer to install the skills reaches the agent even when it skipped the instructions
@@ -240,14 +232,13 @@ export function registerCompat({ tool }: ToolBuilder) {
 						'open',
 						'blockers',
 						'resume',
-						'tasks',
 						'attachments',
 						'log',
 						'history',
 						'related'
 					])
 				)
-				.max(9)
+				.max(8)
 				.optional(),
 			logLines: z.number().int().min(1).max(20).optional()
 		},
@@ -347,7 +338,7 @@ export function registerCompat({ tool }: ToolBuilder) {
 
 	tool(
 		'flow_search',
-		'Search items, sections, decisions and tasks.',
+		'Search items, sections, decisions and notes.',
 		{ query: z.string().min(1) },
 		ro,
 		async (a, { ctx }) => ({ hits: await searchBoard(ctx, a.query, { limit: 15 }) })
@@ -494,122 +485,6 @@ export function registerCompat({ tool }: ToolBuilder) {
 				bytes
 			);
 			return { id: r.attachment.id, visibility: r.attachment.visibility };
-		}
-	);
-
-	tool(
-		'tasks_list',
-		'Tasks with their linked item status.',
-		{ project: z.string().optional() },
-		ro,
-		async (a, { ctx }) => {
-			const projects = a.project ? [{ key: a.project }] : await listProjects(ctx);
-			const out: { ref: string; title: string; status: string; linked: string[] }[] = [];
-			for (const p of projects) {
-				for (const t of await listTasks(ctx, p.key)) {
-					const linked = t.linkedItemIds.length
-						? await run(ctx, async (tx) => {
-								const rows = await tx.select().from(item).where(inArray(item.id, t.linkedItemIds));
-								// A private item that is not the caller's stays out of the task's links
-								const seen: typeof rows = [];
-								for (const row of rows) if (await mayView(tx, ctx, row)) seen.push(row);
-								return seen;
-							})
-						: [];
-					out.push({
-						ref: `T-${t.number}`,
-						title: t.title,
-						status: t.status,
-						linked: linked.map((l) => `${l.ref} ${l.status}`)
-					});
-				}
-			}
-			return { tasks: out, rev: out.length };
-		}
-	);
-
-	tool(
-		'tasks_add',
-		'Add a task, optionally linked to items.',
-		{
-			title: z.string().min(3),
-			project: z.string().optional(),
-			link: z.array(z.string()).optional(),
-			body: z.string().max(20_000).optional(),
-			group: z.string().max(120).optional(),
-			priority: z.string().max(20).optional()
-		},
-		{},
-		async (a, { ctx }) => {
-			const projects = await listProjects(ctx);
-			const key = a.project ?? projects[0]?.key;
-			if (!key) throw new OpError('NOT_FOUND', 'No project to put the task in. Pass project.');
-			const t = await createTask(ctx, {
-				project: key,
-				title: a.title,
-				linkedItems: a.link ?? [],
-				body: a.body,
-				groupName: a.group,
-				priority: a.priority
-			} as never);
-			return { id: t.task.id, ref: t.ref };
-		}
-	);
-
-	tool(
-		'tasks_update',
-		'Change a task: status, title or linked items. DONE needs arbenConfirmed in the old tool; here any person with write access may set it.',
-		{
-			id: z.string(),
-			status: z.enum(['TODO', 'IN PROGRESS', 'DONE', 'DROPPED', 'FUTURE']).optional(),
-			title: z.string().optional(),
-			link: z.array(z.string()).optional(),
-			body: z.string().max(20_000).optional(),
-			group: z.string().max(120).nullable().optional(),
-			priority: z.string().max(20).nullable().optional(),
-			expectRev: z.number().int().optional()
-		},
-		{},
-		async (a, { ctx }) => {
-			const projects = await listProjects(ctx);
-			let id = a.id;
-			if (/^T-\d+$/i.test(a.id)) {
-				const n = Number(a.id.slice(2));
-				const rows = await run(ctx, async (tx) =>
-					tx
-						.select({ id: project.id })
-						.from(project)
-						.where(
-							inArray(
-								project.id,
-								projects.map((p) => p.id)
-							)
-						)
-				);
-				const found = await Promise.all(
-					rows.map((r) =>
-						run(ctx, (tx) =>
-							tx.execute(
-								sql`select id from task where project_id = ${r.id} and number = ${n} and deleted_at is null`
-							)
-						)
-					)
-				);
-				const hit = found.flatMap((f) => (f as unknown as { rows: { id: string }[] }).rows)[0];
-				if (!hit) throw new OpError('NOT_FOUND', `No task ${a.id}.`);
-				id = hit.id;
-			}
-			const r = await updateTask(ctx, {
-				task: id,
-				status: a.status,
-				title: a.title,
-				linkedItems: a.link,
-				body: a.body,
-				groupName: a.group,
-				priority: a.priority,
-				expectVersion: a.expectRev
-			});
-			return { changed: r.changed, status: r.task.status };
 		}
 	);
 }

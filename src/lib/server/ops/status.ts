@@ -9,7 +9,7 @@ import { z } from 'zod';
 // IMPORTED MODULES
 import { computeHealthForItem, countsFor } from '../db/calc';
 import { appendEvent } from '../db/events';
-import { event, item, step, task } from '../db/schema';
+import { event, item, step } from '../db/schema';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, checkVersion, type ItemRow } from './items';
 import { findItem, visibleItemSql } from './resolve';
@@ -62,29 +62,7 @@ export function automaticMoves(input: {
 	return moves;
 }
 
-/** Linked tasks follow an item's progress, but a task is never set DONE by the board. */
-export async function syncLinkedTasks(tx: Tx, itemId: string, status: Status) {
-	const to =
-		status === 'PLANNED'
-			? 'TODO'
-			: status === 'IN PROGRESS' || status === 'IN REVIEW'
-				? 'IN PROGRESS'
-				: null;
-	if (!to) return;
-	const from = to === 'TODO' ? 'IN PROGRESS' : 'TODO';
-	await tx
-		.update(task)
-		.set({ status: to, updatedAt: sql`now()`, version: sql`${task.version} + 1` })
-		.where(
-			and(
-				sql`${itemId}::uuid = any(${task.linkedItemIds})`,
-				eq(task.status, from),
-				sql`${task.deletedAt} is null`
-			)
-		);
-}
-
-/** Writes one status change as an event and syncs tasks. Returns the change for the reply. */
+/** Writes one status change as an event. Returns the change for the reply. */
 export async function applyStatus(
 	tx: Tx,
 	ctx: Ctx,
@@ -117,7 +95,6 @@ export async function applyStatus(
 		after: { status: to, note } as never,
 		undoable: false
 	});
-	await syncLinkedTasks(tx, it.id, to);
 	// A closed item lets go of every claim on it in this same transaction (SPEC 9.2)
 	if (CLOSING.includes(to)) {
 		const ref =

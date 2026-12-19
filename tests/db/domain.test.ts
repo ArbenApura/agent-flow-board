@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // IMPORTED MODULES
 import { percentOf, recalcItem, driftFlags } from '../../src/lib/server/db/calc';
 import { appendEvent, undoEvent } from '../../src/lib/server/db/events';
-import { allocateItemNumber, allocateTaskNumber } from '../../src/lib/server/db/numbering';
+import { allocateItemNumber } from '../../src/lib/server/db/numbering';
 import { searchAll } from '../../src/lib/server/db/search';
-import { decision, event, item, phase, section, step, task } from '../../src/lib/server/db/schema';
+import { decision, event, item, phase, section, step } from '../../src/lib/server/db/schema';
 import { withTenant } from '../../src/lib/server/db/tenant';
 import { makePostgres, seedTwoOrgs, type Seed, type TestDb } from '../support/db';
 
@@ -74,12 +74,6 @@ describe('database domain helpers', () => {
 		const c = await newItem('Third numbered item');
 		expect(c.number).toBe(b.number + 1);
 		expect(c.ref).toBe(`AAA-${c.number}`);
-	});
-
-	it('numbers tasks on their own counter', async () => {
-		const n1 = await withTenant(db, tenant(), (tx) => allocateTaskNumber(tx, s.orgA, s.projectA));
-		const n2 = await withTenant(db, tenant(), (tx) => allocateTaskNumber(tx, s.orgA, s.projectA));
-		expect(n2).toBe(n1 + 1);
 	});
 
 	it('40 concurrent creates never share a number', async () => {
@@ -263,7 +257,7 @@ describe('database domain helpers', () => {
 		});
 	});
 
-	it('searches items, sections, decisions and tasks inside the tenant only', async () => {
+	it('searches items, sections and decisions inside the tenant only', async () => {
 		const it = await newItem('Quarterly invoicing overhaul');
 		await withTenant(db, tenant(), async (tx) => {
 			await tx.insert(section).values({
@@ -282,18 +276,12 @@ describe('database domain helpers', () => {
 				title: 'Ledger vendor',
 				decision: 'Use the in-house ledger'
 			});
-			await tx.insert(task).values({
-				orgId: s.orgA,
-				projectId: s.projectA,
-				number: 900,
-				title: 'Reconcile ledger exports'
-			});
 		});
 		await db.admin.exec(
 			`insert into item (org_id, project_id, number, ref, title) values ('${s.orgB}', '${s.projectB}', 50, 'BBB-50', 'Secret ledger plan of the other org')`
 		);
 		const hits = await withTenant(db, { orgId: s.orgA }, (tx) => searchAll(tx, 'ledger'));
-		expect(new Set(hits.map((h) => h.kind))).toEqual(new Set(['section', 'decision', 'task']));
+		expect(new Set(hits.map((h) => h.kind))).toEqual(new Set(['section', 'decision']));
 		expect(hits.some((h) => h.title.includes('Secret'))).toBe(false);
 		const byRef = await withTenant(db, { orgId: s.orgA }, (tx) => searchAll(tx, it.ref));
 		expect(byRef[0]).toMatchObject({ kind: 'item', id: it.id });

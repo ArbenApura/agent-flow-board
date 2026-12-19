@@ -93,7 +93,7 @@ export const noteRoutes: Route[] = [
 		method: 'GET',
 		path: `${NOTES}/link-targets`,
 		summary:
-			'Plans, tasks, mockups and notes of the project whose title contains q (at most 10 in all), each only if you may see it. Guests get an empty list',
+			'Plans, mockups and notes of the project whose title contains q (at most 10 in all), each only if you may see it. Guests get an empty list',
 		tag: 'Notes',
 		handler: ({ ctx, params, query }) =>
 			searchLinkTargets(ctx, { project: params.project, q: query.q ?? '' })
@@ -103,7 +103,7 @@ export const noteRoutes: Route[] = [
 		method: 'GET',
 		path: `${NOTES}/linked-to`,
 		summary:
-			'The notes you may see that link to a plan, task or mockup: kind is item, task or mockup, target its reference (AFB-20261107-0346, T-4) or id. Guests get an empty list',
+			'The notes you may see that link to a plan or mockup: kind is item or mockup, target its reference (AFB-20261107-0346) or id. Guests get an empty list',
 		tag: 'Notes',
 		handler: ({ ctx, params, query }) =>
 			listNotesLinkedTo(ctx, {
@@ -116,7 +116,7 @@ export const noteRoutes: Route[] = [
 		method: 'GET',
 		path: `${NOTES}/{note}/links`,
 		summary:
-			'What a note links to (plans, tasks, mockups, notes; from the Links panel or its text) and the notes that mention it, each only if you may see it, with counts',
+			'What a note links to (plans, mockups, notes; from the Links panel or its text) and the notes that mention it, each only if you may see it, with counts',
 		tag: 'Notes',
 		handler: ({ ctx, params }) => getNoteLinks(ctx, { project: params.project, note: params.note })
 	},
@@ -124,7 +124,7 @@ export const noteRoutes: Route[] = [
 		method: 'POST',
 		path: `${NOTES}/{note}/links`,
 		summary:
-			'Link a note to a plan, task, mockup or another note of the same project (targetKind item, task, mockup or note; target a reference or id). Linking twice changes nothing',
+			'Link a note to a plan, mockup or another note of the same project (targetKind item, mockup or note; target a reference or id). Linking twice changes nothing',
 		tag: 'Notes',
 		body: linkBody,
 		handler: ({ ctx, params, body }) =>

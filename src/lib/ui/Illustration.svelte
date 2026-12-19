@@ -15,7 +15,6 @@
 		| 'trash'
 		| 'unplugged'
 		| 'repo'
-		| 'tasks'
 		| 'projects'
 		| 'org'
 		| 'locked'
@@ -630,71 +629,6 @@
 		{@render bar(56, 90, 18)}
 		{@render spark(142, 30)}
 		{@render speck(18, 84)}
-	{:else if kind === 'tasks'}
-		<!-- A NOTEPAD WITH EMPTY TICK BOXES AND A PENCIL -->
-		{@render sheet(32, 16, 84, 84)}
-		<circle cx="48" cy="16" r="3" fill="var(--bg)" stroke="var(--line)" stroke-width="2" />
-		<circle cx="74" cy="16" r="3" fill="var(--bg)" stroke="var(--line)" stroke-width="2" />
-		<circle cx="100" cy="16" r="3" fill="var(--bg)" stroke="var(--line)" stroke-width="2" />
-		<rect
-			x="44"
-			y="34"
-			width="11"
-			height="11"
-			rx="3.5"
-			fill="var(--bg)"
-			stroke="var(--line)"
-			stroke-width="2"
-		/>
-		{@render bar(62, 37, 40)}
-		<rect
-			x="44"
-			y="54"
-			width="11"
-			height="11"
-			rx="3.5"
-			fill="var(--bg)"
-			stroke="var(--line)"
-			stroke-width="2"
-		/>
-		{@render bar(62, 57, 28)}
-		<rect
-			x="44"
-			y="74"
-			width="11"
-			height="11"
-			rx="3.5"
-			fill="var(--accent-soft)"
-			stroke="var(--accent)"
-			stroke-width="2"
-			stroke-dasharray="3 2"
-		/>
-		<path
-			d="M49.5 77v6M46.5 80h6"
-			stroke="var(--accent)"
-			stroke-width="1.6"
-			stroke-linecap="round"
-		/>
-		<g transform="rotate(35 130 66)">
-			<rect
-				x="124"
-				y="32"
-				width="12"
-				height="44"
-				rx="3"
-				fill="var(--accent-soft)"
-				stroke="var(--accent)"
-				stroke-width="2"
-			/>
-			<path
-				d="M124 76l6 12 6-12z"
-				fill="var(--surface)"
-				stroke="var(--accent)"
-				stroke-width="2"
-				stroke-linejoin="round"
-			/>
-		</g>
-		{@render spark(20, 32)}
 	{:else if kind === 'projects'}
 		<!-- A GREY FOLDER BEHIND, A NEW FOLDER WAITING IN FRONT -->
 		<path

@@ -1,5 +1,5 @@
 // THE PAGES OF A PROJECT, IN THE ORDER THE SIDEBAR, THE PHONE MENU AND THE COMMAND PALETTE SHOW THEM
-// One list, read by all three, so they always agree. Four main pages, then Project settings (DESIGN.md, App shell).
+// One list, read by all three, so they always agree. Three main pages, then Project settings (DESIGN.md, App shell).
 // Activity and Trash live inside Project settings as sections (AFB-20261115-1355).
 
 // -- TYPES -- //
@@ -9,13 +9,7 @@ export type ProjectTab = { href: string; label: string; exact?: boolean };
 // -- CONSTANTS -- //
 
 /** Every label a project page can have. The sidebar keeps one icon for each of these. */
-export const PROJECT_TAB_LABELS = [
-	'Registry',
-	'Tasks',
-	'Notes',
-	'Mockups',
-	'Project settings'
-] as const;
+export const PROJECT_TAB_LABELS = ['Registry', 'Notes', 'Mockups', 'Project settings'] as const;
 
 // -- FUNCTIONS -- //
 
@@ -31,7 +25,6 @@ export function projectTabs(
 	const at = (path: string) => `${base}/${key}${path}`;
 	const primary: ProjectTab[] = [
 		{ href: at(''), label: 'Registry', exact: true },
-		{ href: at('/tasks'), label: 'Tasks' },
 		{ href: at('/notes'), label: 'Notes' },
 		{ href: at('/mockups'), label: 'Mockups' }
 	];

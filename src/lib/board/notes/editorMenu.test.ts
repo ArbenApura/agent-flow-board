@@ -148,7 +148,6 @@ describe('keys', () => {
 describe('link text', () => {
 	it('writes the address of each kind in the form the renderer knows', () => {
 		expect(hrefOf(target())).toBe('afb:note/N-12');
-		expect(hrefOf(target({ kind: 'task', ref: 'T-4' }))).toBe('afb:task/T-4');
 		expect(hrefOf(target({ kind: 'item', ref: 'AFB-20261111-0035' }))).toBe(
 			'afb:item/AFB-20261111-0035'
 		);
@@ -248,7 +247,6 @@ describe('picking', () => {
 
 	it('writes each kind', () => {
 		const cases: [LinkTarget, string][] = [
-			[target({ kind: 'task', ref: 'T-4', title: 'Fix it' }), '[Fix it](afb:task/T-4)'],
 			[
 				target({ kind: 'item', ref: 'AFB-20261111-0035', title: 'The plan' }),
 				'[The plan](afb:item/AFB-20261111-0035)'

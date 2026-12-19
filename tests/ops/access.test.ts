@@ -6,7 +6,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // IMPORTED MODULES
 import { searchBoard } from '../../src/lib/server/ops/board';
-import { createTask, updateTask } from '../../src/lib/server/ops/docs';
 import { createItem, getItem, trashItem, updateItem } from '../../src/lib/server/ops/items';
 import { listProjects } from '../../src/lib/server/ops/projects';
 import { setStatus } from '../../src/lib/server/ops/status';
@@ -239,21 +238,6 @@ describe('access rules', () => {
 				title: 'Held by a stranger',
 				assigneeId: w.other.userId
 			})
-		).rejects.toMatchObject({ code: 'INVALID' });
-		await expect(
-			createTask(w.ctx('member'), {
-				project: w.projectKey,
-				title: 'Task',
-				assigneeId: w.other.userId
-			})
-		).rejects.toMatchObject({ code: 'INVALID' });
-		const t = await createTask(w.ctx('member'), {
-			project: w.projectKey,
-			title: 'Task for two',
-			assigneeId: second
-		});
-		await expect(
-			updateTask(w.ctx('member'), { task: t.task.id, assigneeId: w.other.userId })
 		).rejects.toMatchObject({ code: 'INVALID' });
 	});
 

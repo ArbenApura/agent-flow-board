@@ -206,7 +206,7 @@
 		title="Add a link"
 		{org}
 		{project}
-		label="Which plan, task, mockup or note should it link to?"
+		label="Which plan, mockup or note should it link to?"
 		selfId={note.id}
 		{linked}
 		onpick={add}

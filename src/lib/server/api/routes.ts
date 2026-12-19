@@ -14,22 +14,14 @@ import {
 	addComment,
 	commentEditInput,
 	commentInput,
-	createTask,
 	decisionInput,
 	deleteComment,
 	deleteDecision,
-	deleteTask,
 	editComment,
 	listComments,
-	listTasks,
 	reactionInput,
-	restoreTask,
 	sectionInput,
-	taskDeleteInput,
-	taskInput,
-	taskUpdateInput,
 	toggleReaction,
-	updateTask,
 	upsertDecision,
 	upsertSection
 } from '../ops/docs';
@@ -454,49 +446,6 @@ export const routes: Route[] = [
 			toggleReaction(ctx, { ...(body as object), comment: params.id } as never)
 	},
 
-	// -- tasks -- //
-	{
-		method: 'GET',
-		path: '/orgs/{org}/projects/{project}/tasks',
-		summary: 'List tasks',
-		tag: 'Tasks',
-		handler: ({ ctx, params }) => listTasks(ctx, params.project)
-	},
-	{
-		method: 'POST',
-		path: '/orgs/{org}/projects/{project}/tasks',
-		summary: 'Create a task',
-		tag: 'Tasks',
-		body: strip(taskInput, 'project'),
-		handler: ({ ctx, params, body }) =>
-			createTask(ctx, { ...(body as object), project: params.project } as never)
-	},
-	{
-		method: 'PATCH',
-		path: '/orgs/{org}/tasks/{id}',
-		summary: 'Change a task',
-		tag: 'Tasks',
-		body: strip(taskUpdateInput, 'task'),
-		handler: ({ ctx, params, body }) =>
-			updateTask(ctx, { ...(body as object), task: params.id } as never)
-	},
-	{
-		method: 'DELETE',
-		path: '/orgs/{org}/tasks/{id}',
-		summary: 'Move a task to the trash for 30 days',
-		tag: 'Tasks',
-		query: strip(taskDeleteInput, 'task'),
-		handler: ({ ctx, params, query }) =>
-			deleteTask(ctx, { task: params.id, expectVersion: num(query.expectVersion) })
-	},
-	{
-		method: 'POST',
-		path: '/orgs/{org}/tasks/{id}/restore',
-		summary: 'Restore a task from the trash',
-		tag: 'Tasks',
-		handler: ({ ctx, params }) => restoreTask(ctx, params.id)
-	},
-
 	// -- attachments -- //
 	{
 		method: 'GET',
@@ -762,7 +711,7 @@ export const routes: Route[] = [
 	{
 		method: 'GET',
 		path: '/orgs/{org}/search',
-		summary: 'Search items, sections, decisions and tasks',
+		summary: 'Search items, sections, decisions and notes',
 		tag: 'Search',
 		query: z.object({ q: z.string().min(1), limit: z.number().optional() }),
 		handler: ({ ctx, query }) => searchBoard(ctx, query.q ?? '', { limit: num(query.limit) })

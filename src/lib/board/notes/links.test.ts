@@ -34,7 +34,7 @@ const link = (over: Partial<NoteLink>): NoteLink => ({
 // -- FUNCTIONS -- //
 
 describe('groupLinks', () => {
-	it('orders the sections plans, tasks, mockups, notes and leaves empty ones out', () => {
+	it('orders the sections plans, mockups, notes and leaves empty ones out', () => {
 		const groups = groupLinks([
 			link({ kind: 'note', id: 'n1', ref: 'N-1' }),
 			link({ kind: 'mockup', id: 'm1', ref: null }),
@@ -70,9 +70,6 @@ describe('linkHref', () => {
 	it('points each kind at its page', () => {
 		const base = '/arbenger/AFB';
 		expect(linkHref(base, link({}))).toBe('/arbenger/AFB/AFB-1');
-		expect(linkHref(base, link({ kind: 'task', id: 't-id', ref: 'T-4' }))).toBe(
-			'/arbenger/AFB/tasks?task=t-id'
-		);
 		expect(linkHref(base, link({ kind: 'mockup', id: 'm-id', ref: null }))).toBe(
 			'/arbenger/AFB/mockups/m-id'
 		);
@@ -87,13 +84,12 @@ describe('offerTargets', () => {
 	const targets: Target[] = [
 		{ kind: 'item', id: 'i1', ref: 'AFB-1', title: 'Plan' },
 		{ kind: 'note', id: 'n1', ref: 'N-1', title: 'Self' },
-		{ kind: 'note', id: 'n2', ref: 'N-2', title: 'Other' },
-		{ kind: 'task', id: 't1', ref: 'T-1', title: 'Task' }
+		{ kind: 'note', id: 'n2', ref: 'N-2', title: 'Other' }
 	];
 
 	it('drops the note itself and what is already linked', () => {
 		const got = offerTargets(targets, { selfId: 'n1', linked: [{ kind: 'item', id: 'i1' }] });
-		expect(got.map((t) => t.id)).toEqual(['n2', 't1']);
+		expect(got.map((t) => t.id)).toEqual(['n2']);
 	});
 
 	it('keeps only the kinds asked for, in the order of the search', () => {
@@ -101,8 +97,8 @@ describe('offerTargets', () => {
 	});
 
 	it('does not mistake an id of another kind for a linked one', () => {
-		const got = offerTargets(targets, { linked: [{ kind: 'task', id: 'n2' }] });
-		expect(got).toHaveLength(4);
+		const got = offerTargets(targets, { linked: [{ kind: 'item', id: 'n2' }] });
+		expect(got).toHaveLength(3);
 	});
 });
 
@@ -122,10 +118,10 @@ describe('calls', () => {
 
 	it('adds a link by reference, and a mockup by id', async () => {
 		const { fn, call } = fake();
-		await addLink(call, 'o', 'AFB', 'N-1', { kind: 'task', id: 'x', ref: 'T-4', title: 't' });
+		await addLink(call, 'o', 'AFB', 'N-1', { kind: 'note', id: 'x', ref: 'N-4', title: 't' });
 		expect(fn).toHaveBeenLastCalledWith('o', '/projects/AFB/notes/N-1/links', {
 			method: 'POST',
-			body: { targetKind: 'task', target: 'T-4' }
+			body: { targetKind: 'note', target: 'N-4' }
 		});
 		await addLink(call, 'o', 'AFB', 'N-1', { kind: 'mockup', id: 'mid', ref: null, title: 'm' });
 		expect(fn).toHaveBeenLastCalledWith('o', '/projects/AFB/notes/N-1/links', {

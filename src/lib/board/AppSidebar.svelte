@@ -18,7 +18,6 @@
 	import Plug from '@lucide/svelte/icons/plug';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Settings2 from '@lucide/svelte/icons/settings-2';
-	import SquareCheckBig from '@lucide/svelte/icons/square-check-big';
 
 	// -- TYPES -- //
 
@@ -42,7 +41,7 @@
 		}[];
 		current?: { key: string };
 		me: { id?: string; name: string; email: string; imageV?: number | null };
-		/** The pages of the open project: the four main ones (three for a guest, who has no Notes), then Project settings. */
+		/** The pages of the open project: the three main ones (two for a guest, who has no Notes), then Project settings. */
 		tabs: Tab[];
 		base: string;
 	} = $props();
@@ -52,7 +51,6 @@
 	// One icon for each page of a project, the label is what the layout names it
 	const TAB_ICON: Record<string, Icon> = {
 		Registry: LayoutList,
-		Tasks: SquareCheckBig,
 		Notes: NotebookText,
 		Mockups: PanelsTopLeft,
 		'Project settings': Settings2

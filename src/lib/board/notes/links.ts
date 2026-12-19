@@ -4,14 +4,14 @@
 
 // -- TYPES -- //
 
-export type LinkKind = 'item' | 'task' | 'mockup' | 'note';
+export type LinkKind = 'item' | 'mockup' | 'note';
 export type LinkSource = 'panel' | 'text';
 
 /** One thing a note links to, as the links endpoint answers it. */
 export interface NoteLink {
 	kind: LinkKind;
 	id: string;
-	/** N-12, T-12 or the plan reference; null for a mockup. */
+	/** N-12 or the plan reference; null for a mockup. */
 	ref: string | null;
 	title: string;
 	/** Where the link is written: the Links panel, the text of the note, or both. */
@@ -29,7 +29,7 @@ export interface NoteLinks {
 	mentionedBy: NoteRef[];
 }
 
-/** A note that links to a plan, task or mockup. */
+/** A note that links to a plan or mockup. */
 export interface LinkedNote extends NoteRef {
 	folderId: string | null;
 	updatedAt: string;
@@ -61,21 +61,19 @@ export type Call = <T>(
 /** The order of the sections of the panel, and the words over each. */
 export const GROUPS: { kind: LinkKind; label: string }[] = [
 	{ kind: 'item', label: 'Plans' },
-	{ kind: 'task', label: 'Tasks' },
 	{ kind: 'mockup', label: 'Mockups' },
 	{ kind: 'note', label: 'Notes it links to' }
 ];
 
 export const KIND_NAME: Record<LinkKind, string> = {
 	item: 'Plan',
-	task: 'Task',
 	mockup: 'Mockup',
 	note: 'Note'
 };
 
 // -- FUNCTIONS -- //
 
-/** The links in the four sections, in order. A section with no link is left out. */
+/** The links in the three sections, in order. A section with no link is left out. */
 export function groupLinks(links: NoteLink[]): LinkGroup[] {
 	return GROUPS.map((g) => ({
 		...g,
@@ -101,8 +99,6 @@ export function linkHref(
 	switch (link.kind) {
 		case 'item':
 			return `${base}/${link.ref ?? link.id}`;
-		case 'task':
-			return `${base}/tasks?task=${encodeURIComponent(link.id)}`;
 		case 'mockup':
 			return `${base}/mockups/${link.id}`;
 		case 'note':
@@ -173,12 +169,12 @@ export function removeLink(
 	return call(org, notePath(project, note, `/links?${q}`), { method: 'DELETE' });
 }
 
-/** The notes that link to a plan, task or mockup. */
+/** The notes that link to a plan or mockup. */
 export async function fetchLinkedNotes(
 	call: Call,
 	org: string,
 	project: string,
-	target: { kind: 'item' | 'task' | 'mockup'; name: string }
+	target: { kind: 'item' | 'mockup'; name: string }
 ): Promise<LinkedNote[]> {
 	const q = `kind=${target.kind}&target=${encodeURIComponent(target.name)}`;
 	const got = await call<{ notes: LinkedNote[] }>(org, `/projects/${project}/notes/linked-to?${q}`);

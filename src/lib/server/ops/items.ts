@@ -14,7 +14,7 @@ import { RefSuffixesTaken, freeRefs, insertItemWithFreshRef } from '../db/flowId
 import { recalcItem } from '../db/calc';
 import { appendEvent } from '../db/events';
 import { syncMockupsOfItem } from '../db/mockupSync';
-import { decision, item, itemAlias, member, phase, section, step, task, user } from '../db/schema';
+import { decision, item, itemAlias, member, phase, section, step, user } from '../db/schema';
 import { tabNameSchema } from '../db/zod';
 import { tabNameFromTitle } from '../../shared/tabName';
 import { OpError, idempotent, rateLimit, requireCap, requireOrgMember, run } from './context';
@@ -915,10 +915,6 @@ export async function trashItem(
 				})
 				.where(eq(item.id, it.id));
 			await syncMockupsOfItem(tx, it.id, { trashed: true });
-			await tx
-				.update(task)
-				.set({ linkedItemIds: sql`array_remove(${task.linkedItemIds}, ${it.id}::uuid)` })
-				.where(sql`${it.id}::uuid = any(${task.linkedItemIds})`);
 			await appendEvent(tx, {
 				orgId: ctx.orgId,
 				projectId: it.projectId,

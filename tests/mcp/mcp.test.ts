@@ -175,8 +175,6 @@ describe('MCP server', () => {
 			'item_status',
 			'search',
 			'related_plans',
-			'task_new',
-			'task_delete',
 			'attach',
 			'undo',
 			'project_rules',
@@ -227,7 +225,6 @@ describe('MCP server', () => {
 		// Every workflow name the tool accepts answers with its own text (AFB-20261123-1205)
 		for (const name of [
 			'flow',
-			'flow-task',
 			'flow-interview',
 			'flow-brainstorm',
 			'flow-audit',
@@ -269,11 +266,6 @@ describe('MCP server', () => {
 		expect(gone).toMatch(/invalid|enum/i);
 		const wrongFile = await call(client, 'workflow_get', { name: 'flow', file: 'plan-lenses' });
 		expect(wrongFile.error ?? wrongFile.code).toBeTruthy();
-		// The task workflow is readable, and never tells the agent to claim an item
-		const taskWf = await call(client, 'workflow_get', { name: 'flow-task' });
-		expect(taskWf.text).toContain('task_new');
-		expect(taskWf.text).toContain('Do not call work_start');
-		expect(taskWf.text).not.toContain('Claim the named item at once');
 		await client.close();
 	});
 
@@ -694,28 +686,6 @@ describe('MCP server', () => {
 		});
 		expect(other.sessionId).not.toBe('s_nobody');
 		expect(other.sessionId).not.toBe(first.sessionId);
-		await client.close();
-	});
-
-	it('task_new keeps a description, task_list never returns it, and task_delete moves the task to the trash', async () => {
-		const client = await connect(deps, token);
-		const s = await call(client, 'session_start', { tool: 'claude-code' });
-		const made = await call(client, 'task_new', {
-			sessionId: s.sessionId,
-			project: w.projectKey,
-			title: 'Task with a description',
-			body: 'Secret plan text for the agent',
-			groupName: 'Ops',
-			priority: 'P2'
-		});
-		const listed = await call(client, 'task_list', { project: w.projectKey });
-		const row = listed.tasks.find((t: { id: string }) => t.id === made.id);
-		expect(row).toBeTruthy();
-		expect(JSON.stringify(listed)).not.toContain('Secret plan text');
-		const gone = await call(client, 'task_delete', { sessionId: s.sessionId, task: made.id });
-		expect(gone).toMatchObject({ deleted: true, changed: true });
-		const after = await call(client, 'task_list', { project: w.projectKey, all: true });
-		expect(after.tasks.some((t: { id: string }) => t.id === made.id)).toBe(false);
 		await client.close();
 	});
 
@@ -1296,15 +1266,6 @@ describe('MCP server', () => {
 		expect(brief.items.some((i: any) => i.ref === made.ref)).toBe(true);
 		const validate = await call(client, 'board_validate', { ids: [made.ref] });
 		expect(validate.errors).toEqual([]);
-		const added = await call(client, 'tasks_add', {
-			title: 'A task from the old tool',
-			link: [made.ref]
-		});
-		expect(added.ref).toMatch(/^T-\d+$/);
-		const listed = await call(client, 'tasks_list', {});
-		expect(listed.tasks.some((t: any) => t.ref === added.ref)).toBe(true);
-		const upd = await call(client, 'tasks_update', { id: added.ref, status: 'IN PROGRESS' });
-		expect(upd.status).toBe('IN PROGRESS');
 		const created = await call(client, 'flow_new', {
 			path: 'features/core/from-the-old-tool',
 			title: 'Created through flow_new',

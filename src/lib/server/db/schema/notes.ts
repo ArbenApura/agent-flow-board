@@ -26,7 +26,7 @@ import { VISIBILITIES, id, oneOf, stamps, tenantTable, tsvector, version } from 
 export const NOTE_CAUSES = ['typing', 'agent', 'api', 'restore'] as const;
 export type NoteCause = (typeof NOTE_CAUSES)[number];
 /** What a note can link to. */
-export const NOTE_LINK_KINDS = ['item', 'task', 'mockup', 'note'] as const;
+export const NOTE_LINK_KINDS = ['item', 'mockup', 'note'] as const;
 export type NoteLinkKind = (typeof NOTE_LINK_KINDS)[number];
 /** Where a link came from: a Links panel (or the note_link tool), or a reference typed in the note's text. */
 export const NOTE_LINK_SOURCES = ['panel', 'text'] as const;

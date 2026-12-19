@@ -36,9 +36,9 @@ const uid = (n: number) => `00000000-0000-4000-b000-${String(n).padStart(12, '0'
 describe('the reference extractor', () => {
 	it('finds afb addresses and bare references, once each, and skips code', () => {
 		const body = [
-			'See afb:item/AFB-20261107-0346 and [x](afb:task/T-4) and AFB-20261107-0346 again, plus N-12 and T-4.',
+			'See afb:item/AFB-20261107-0346 and AFB-20261107-0346 again, plus N-12 and T-4 (a task address, no longer a link).',
 			'A mockup afb:mockup/' + uid(1) + ' and a picture ![](afb:file/' + uid(2) + ').',
-			'Inline `N-99` and ``T-98`` are code.',
+			'Inline `N-99` and ``N-98`` are code.',
 			'```',
 			'N-97 AFB-20261107-0001',
 			'```',
@@ -49,7 +49,6 @@ describe('the reference extractor', () => {
 		].join('\n');
 		expect(extractNoteRefs(body).map((r) => `${r.kind}:${r.ref}`)).toEqual([
 			'item:AFB-20261107-0346',
-			'task:T-4',
 			'mockup:' + uid(1),
 			'note:N-12'
 		]);
@@ -71,8 +70,6 @@ describe('note links', () => {
 		privItem: uid(11),
 		trashedItem: uid(12),
 		foreignItem: uid(13),
-		task1: uid(20),
-		task2Trashed: uid(21),
 		mockupPub: uid(30),
 		mockupOnPriv: uid(31),
 		otherProject: uid(40)
@@ -103,11 +100,6 @@ describe('note links', () => {
 			('${ids.foreignItem}', '${w.orgId}', '${ids.otherProject}', 1, 'SECOND-20261111-0001', 'Plan of the second project', 'public', '${w.people.member}', null)`
 		);
 		await a.exec(
-			`INSERT INTO task (id, org_id, project_id, number, title, deleted_at) VALUES
-			('${ids.task1}', ${base}, 1, 'A task', null),
-			('${ids.task2Trashed}', ${base}, 2, 'A trashed task', now())`
-		);
-		await a.exec(
 			`INSERT INTO mockup (id, org_id, project_id, item_id, title, visibility, created_by) VALUES
 			('${ids.mockupPub}', ${base}, null, 'Standalone mockup', 'public', '${w.people.member}'),
 			('${ids.mockupOnPriv}', ${base}, '${ids.privItem}', 'Mockup of the private plan', 'private', '${w.people.member}')`
@@ -121,7 +113,7 @@ describe('note links', () => {
 		const n = await createNote(w.ctx('member'), {
 			project: P(),
 			title: 'Kinds',
-			body: `Plan afb:item/${ref(1)}, task T-1, mockup afb:mockup/${ids.mockupPub}, and bare ${ref(1)} again. Note afb:note/N-1 is itself.`
+			body: `Plan afb:item/${ref(1)}, mockup afb:mockup/${ids.mockupPub}, and bare ${ref(1)} again. Note afb:note/N-1 is itself.`
 		});
 		expect(n.ref).toBe('N-1');
 		const other = await createNote(w.ctx('member'), {
@@ -129,14 +121,10 @@ describe('note links', () => {
 			title: 'Other',
 			body: 'Look at N-1 and afb:note/N-1.'
 		});
-		expect(await linksOf('member', n.ref)).toEqual([
-			`item:${ref(1)}`,
-			'task:T-1',
-			'mockup:Standalone mockup'
-		]);
+		expect(await linksOf('member', n.ref)).toEqual([`item:${ref(1)}`, 'mockup:Standalone mockup']);
 		const links = await getNoteLinks(w.ctx('viewer'), { project: P(), note: n.ref });
 		expect(links.links.every((l) => l.sources.join() === 'text')).toBe(true);
-		expect(links.counts).toEqual({ links: 3, mentionedBy: 1 });
+		expect(links.counts).toEqual({ links: 2, mentionedBy: 1 });
 		expect(links.mentionedBy.map((m) => m.ref)).toEqual([other.ref]);
 		expect(await linksOf('member', other.ref)).toEqual(['note:N-1']);
 	});
@@ -147,10 +135,10 @@ describe('note links', () => {
 			title: 'Nothing',
 			body: [
 				'Other project SECOND-20261111-0001 and afb:item/SECOND-20261111-0001.',
-				'Nothing: N-9999, T-999, afb:mockup/' + uid(99) + ', ' + ref(77) + '.',
+				'Nothing: N-9999, afb:mockup/' + uid(99) + ', ' + ref(77) + '.',
 				'Code `' + ref(1) + '` and',
 				'```',
-				'T-1 N-1',
+				'N-1',
 				'```'
 			].join('\n')
 		});
@@ -162,11 +150,11 @@ describe('note links', () => {
 		const n = await createNote(w.ctx('member'), {
 			project: P(),
 			title: 'Diff',
-			body: `One ${ref(1)} and T-1.`
+			body: `One ${ref(1)} and N-1.`
 		});
 		const before = await rowsOf(n.ref);
-		expect(before.map((r) => r.target_kind)).toEqual(['item', 'task']);
-		// Body changed: the task goes, the mockup comes, the plan row is left alone (same row, not rewritten)
+		expect(before.map((r) => r.target_kind)).toEqual(['item', 'note']);
+		// Body changed: the note link goes, the mockup comes, the plan row is left alone (same row, not rewritten)
 		await updateNote(w.ctx('member'), {
 			project: P(),
 			note: n.ref,
@@ -251,14 +239,14 @@ describe('note links', () => {
 		const n = await createNote(w.ctx('member'), {
 			project: P(),
 			title: 'Trash ends',
-			body: `Gone ${ref(3)} and T-2 and live T-1.`
+			body: `Gone ${ref(3)} and live ${ref(1)}.`
 		});
-		expect(await linksOf('member', n.ref)).toEqual(['task:T-1']);
+		expect(await linksOf('member', n.ref)).toEqual([`item:${ref(1)}`]);
 		// The rows exist, so a restore would show them
-		expect((await rowsOf(n.ref)).length).toBe(3);
-		await db.admin.exec(`UPDATE task SET deleted_at = null WHERE id = '${ids.task2Trashed}'`);
-		expect(await linksOf('member', n.ref)).toEqual(['task:T-1', 'task:T-2']);
-		await db.admin.exec(`UPDATE task SET deleted_at = now() WHERE id = '${ids.task2Trashed}'`);
+		expect((await rowsOf(n.ref)).length).toBe(2);
+		await db.admin.exec(`UPDATE item SET deleted_at = null WHERE id = '${ids.trashedItem}'`);
+		expect(await linksOf('member', n.ref)).toEqual([`item:${ref(1)}`, `item:${ref(3)}`]);
+		await db.admin.exec(`UPDATE item SET deleted_at = now() WHERE id = '${ids.trashedItem}'`);
 		// A trashed note neither shows in Mentioned by nor in the notes of a plan
 		const target = await createNote(w.ctx('member'), { project: P(), title: 'Target', body: '' });
 		const src = await createNote(w.ctx('member'), {
@@ -308,13 +296,10 @@ describe('note links', () => {
 		const n = await createNote(w.ctx('member'), {
 			project: P(),
 			title: 'Panel',
-			body: 'T-1 in text.'
+			body: `${ref(1)} in text.`
 		});
-		const add = (
-			who: keyof World['people'],
-			kind: 'item' | 'task' | 'mockup' | 'note',
-			target: string
-		) => linkNote(w.ctx(who), { project: P(), note: n.ref, targetKind: kind, target });
+		const add = (who: keyof World['people'], kind: 'item' | 'mockup' | 'note', target: string) =>
+			linkNote(w.ctx(who), { project: P(), note: n.ref, targetKind: kind, target });
 		const r = await add('member', 'item', ref(1));
 		expect(r.linked).toMatchObject({ kind: 'item', ref: ref(1), title: 'Public plan' });
 		await add('member', 'item', ref(1));
@@ -327,28 +312,27 @@ describe('note links', () => {
 		expect(await codeOf(add('member', 'item', 'SECOND-20261111-0001'))).toBe('NOT_FOUND');
 		expect(await codeOf(add('member', 'item', ref(3)))).toBe('NOT_FOUND');
 		expect(await codeOf(add('member', 'note', n.ref))).toBe('INVALID');
-		expect(await codeOf(add('viewer', 'task', 'T-1'))).toBe('FORBIDDEN');
-		// A task linked by hand and in the text shows once with both sources
-		await add('member', 'task', 'T-1');
+		expect(await codeOf(add('viewer', 'item', ref(1)))).toBe('FORBIDDEN');
+		// A plan linked by hand and in the text shows once with both sources
 		const links = await getNoteLinks(w.ctx('member'), { project: P(), note: n.ref });
-		expect(links.links.find((l) => l.ref === 'T-1')?.sources).toEqual(['panel', 'text']);
+		expect(links.links.find((l) => l.ref === ref(1))?.sources).toEqual(['panel', 'text']);
 		// Removing the panel link leaves the text link
-		const gone = { project: P(), note: n.ref, targetKind: 'task' as const, target: 'T-1' };
+		const gone = { project: P(), note: n.ref, targetKind: 'item' as const, target: ref(1) };
 		expect((await unlinkNote(w.ctx('member'), gone)).unlinked).toBe(true);
 		expect((await unlinkNote(w.ctx('member'), gone)).unlinked).toBe(true);
 		expect(
 			(await getNoteLinks(w.ctx('member'), { project: P(), note: n.ref })).links.find(
-				(l) => l.ref === 'T-1'
+				(l) => l.ref === ref(1)
 			)?.sources
 		).toEqual(['text']);
 		expect(await codeOf(unlinkNote(w.ctx('viewer'), gone))).toBe('FORBIDDEN');
 	});
 
-	it('the notes of a plan, task or mockup, and the counts, are what the reader may see; guests see none', async () => {
-		const shared = await createNote(w.ctx('member'), {
+	it('the notes of a plan or mockup, and the counts, are what the reader may see; guests see none', async () => {
+		await createNote(w.ctx('member'), {
 			project: P(),
 			title: 'Count shared',
-			body: `About ${ref(1)} and T-1.`
+			body: `About ${ref(1)}.`
 		});
 		await createNote(w.ctx('member'), {
 			project: P(),
@@ -365,12 +349,6 @@ describe('note links', () => {
 				.sort();
 		expect(await titles('member')).toEqual(['Count private', 'Count shared']);
 		expect(await titles('viewer')).toEqual(['Count shared']);
-		const task = await listNotesLinkedTo(w.ctx('viewer'), {
-			project: P(),
-			targetKind: 'task',
-			target: 'T-1'
-		});
-		expect(task.notes.map((x) => x.ref)).toContain(shared.ref);
 		const counts = (who: keyof World['people']) =>
 			countLinkedNotes(w.ctx(who), {
 				project: P(),

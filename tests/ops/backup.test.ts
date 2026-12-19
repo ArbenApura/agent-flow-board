@@ -42,7 +42,7 @@ import { backupRun, event } from '../../src/lib/server/db/schema';
 import { withTenant } from '../../src/lib/server/db/tenant';
 import type { Mail, Mailer } from '../../src/lib/server/email/mailer';
 import { addAttachment } from '../../src/lib/server/ops/attachments';
-import { createTask, upsertDecision, upsertSection } from '../../src/lib/server/ops/docs';
+import { upsertDecision, upsertSection } from '../../src/lib/server/ops/docs';
 import { createItem } from '../../src/lib/server/ops/items';
 import { recordSteps } from '../../src/lib/server/ops/steps';
 import { makePostgres, type TestDb } from '../support/db';
@@ -326,7 +326,6 @@ describe('backup and restore', () => {
 			source: 'tests'
 		});
 		await upsertSection(ctx(), { item: ref, slug: 'spec', title: 'Spec', body: '# Spec' });
-		await createTask(ctx(), { project: w.projectKey, title: 'A task to restore' });
 		await addAttachment(
 			ctx(),
 			{
@@ -359,7 +358,6 @@ describe('backup and restore', () => {
 		expect(order.indexOf('item')).toBeLessThan(order.indexOf('step'));
 		const everything = JSON.stringify(tables);
 		expect(everything).toContain('Backed up item');
-		expect(everything).toContain('A task to restore');
 		expect(everything).not.toContain('The other org item');
 		expect(everything).not.toContain(w2.orgId);
 		// Members' user rows are there, other orgs' people are not
@@ -459,10 +457,9 @@ describe('backup and restore', () => {
 		const target = adminFromExecutor(dst.admin);
 		await expect(restoreOrg(archive, KEY, target)).rejects.toThrow(/already exists/);
 		// Damage the org in the target, then replace it from the backup
-		await target.query(`delete from "task" where "org_id" = $1`, [w.orgId]);
 		await target.query(`update "item" set "title" = 'Vandalised' where "org_id" = $1`, [w.orgId]);
 		const restored = await restoreOrg(archive, KEY, target, { replace: true });
-		expect(restored.tables.task).toBe(1);
+		expect(restored.tables.item).toBeGreaterThanOrEqual(1);
 		const titles = await target.query<{ title: string }>(
 			`select "title" from "item" where "org_id" = $1 order by "title"`,
 			[w.orgId]

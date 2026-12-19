@@ -69,7 +69,7 @@ describe('markdown board links (a link base)', () => {
 
 	it('turns afb: links into board addresses and afb:file into the picture route', () => {
 		const html = renderMarkdown(
-			'[n](afb:note/N-12) [t](afb:task/T-3) [i](afb:item/AFB-20261107-0346) [m](afb:mockup/' +
+			'[n](afb:note/N-12) [i](afb:item/AFB-20261107-0346) [m](afb:mockup/' +
 				FILE +
 				') ![p](afb:file/' +
 				FILE +
@@ -77,7 +77,6 @@ describe('markdown board links (a link base)', () => {
 			{ linkBase: base }
 		);
 		expect(html).toContain('href="/acme/AFB/notes/N-12"');
-		expect(html).toContain('href="/acme/AFB/tasks?task=T-3"');
 		expect(html).toContain('href="/acme/AFB/AFB-20261107-0346"');
 		expect(html).toContain(`href="/acme/AFB/mockups/${FILE}"`);
 		expect(html).toContain(`<img src="/api/v1/orgs/acme/notes/files/${FILE}"`);
@@ -98,6 +97,7 @@ describe('markdown board links (a link base)', () => {
 			'[x](afb:note/../../admin)',
 			'[x](afb:file/not-a-uuid)',
 			'[x](afb:evil/N-1)',
+			'[x](afb:task/T-3)',
 			'[x](afb:note/N-0)',
 			'[x](javascript:alert(1))',
 			'[x](afb:item/a/b)'
@@ -109,7 +109,7 @@ describe('markdown board links (a link base)', () => {
 	});
 
 	it('gives the same text two addresses for two organisations or projects', () => {
-		const text = 'See N-12 and [t](afb:task/T-1)';
+		const text = 'See N-12 and [i](afb:item/AFB-20261107-0346)';
 		const a = renderMarkdownCached(text, { linkBase: { org: 'acme', project: 'AFB' } });
 		const b = renderMarkdownCached(text, { linkBase: { org: 'other', project: 'ZZ' } });
 		expect(a).toContain('/acme/AFB/notes/N-12');
@@ -197,10 +197,11 @@ describe('markdown board links (a link base)', () => {
 describe('bare references', () => {
 	const base = { org: 'acme', project: 'AFB' };
 
-	it('links N-12, T-12 and a plan reference as written', () => {
+	it('links N-12 and a plan reference as written, and leaves T-7 as text', () => {
 		const html = renderMarkdown('Read N-12, then T-7 and AFB-20261107-0346.', { linkBase: base });
 		expect(html).toContain('<a href="/acme/AFB/notes/N-12">N-12</a>,');
-		expect(html).toContain('<a href="/acme/AFB/tasks?task=T-7">T-7</a>');
+		expect(html).not.toContain('tasks');
+		expect(html).toContain('then T-7 and');
 		expect(html).toContain('<a href="/acme/AFB/AFB-20261107-0346">AFB-20261107-0346</a>.');
 	});
 

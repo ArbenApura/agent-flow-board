@@ -98,7 +98,7 @@ describe('migration 0069_remove_testing', () => {
 		}
 	});
 
-	it('drops the test tables and the cut-off column, and keeps the defect task, the sections and the history', async () => {
+	it('drops the test tables and the cut-off column, and keeps the sections and the history', async () => {
 		// The evidence marker table of 0071 (AFB-20261210-1221-b) is named by the current security statements, so it is stood in
 		// for while the old database is built, and removed again before the real run creates it
 		await owner.query(
@@ -160,7 +160,8 @@ describe('migration 0069_remove_testing', () => {
 		expect(await run(MIGRATIONS_DIR)).toEqual([
 			'0069_remove_testing',
 			'0070_remove_reports',
-			'0071_evidence_marks'
+			'0071_evidence_marks',
+			'0072_remove_tasks'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(
@@ -172,10 +173,15 @@ describe('migration 0069_remove_testing', () => {
 			`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'project' and column_name = 'testing_since'`
 		);
 		expect(column.rows).toEqual([]);
-		for (const t of ['task', 'section', 'event']) {
+		for (const t of ['section', 'event']) {
 			const rows = await admin.query<{ n: number }>(`select count(*)::int as n from ${t}`);
 			expect(rows.rows[0].n, t).toBe(1);
 		}
+		// The defect task went with the tasks of 0072 (the table is gone, its other rows are not counted here)
+		const taskTable = await admin.query(
+			`select 1 from information_schema.tables where table_schema = 'public' and table_name = 'task'`
+		);
+		expect(taskTable.rows).toEqual([]);
 		// A second run finds nothing to do
 		expect(await run(MIGRATIONS_DIR)).toEqual([]);
 	}, 120_000);

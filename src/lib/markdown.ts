@@ -37,15 +37,15 @@ const CACHE_CHARS = 20_000_000;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** The only afb: forms there are. Each kind has its own id shape, so nothing else can ride along in an address. */
 const AFB_LINK = new RegExp(
-	`^afb:(?:(note)/(N-[1-9][0-9]{0,8}|${UUID})|(task)/(T-[1-9][0-9]{0,8}|${UUID})|(item)/([A-Za-z0-9][A-Za-z0-9-]{0,40})|(mockup)/(${UUID})|(file)/(${UUID})|(attachment)/(${UUID}))$`,
+	`^afb:(?:(note)/(N-[1-9][0-9]{0,8}|${UUID})|(item)/([A-Za-z0-9][A-Za-z0-9-]{0,40})|(mockup)/(${UUID})|(file)/(${UUID})|(attachment)/(${UUID}))$`,
 	'i'
 );
 /**
- * A bare reference in running text: N-12, T-12 or a plan reference such as AFB-20261107-0346. Bounded on both sides so it
+ * A bare reference in running text: N-12 or a plan reference such as AFB-20261107-0346. Bounded on both sides so it
  * never matches inside a longer word, number or address, and every quantifier is bounded so it cannot run away.
  */
 export const BARE_REF =
-	/(?<![A-Za-z0-9_\-/.@#:])(?:N-[1-9][0-9]{0,8}|T-[1-9][0-9]{0,8}|[A-Z][A-Z0-9]{1,9}-[0-9]{8}-[0-9]{4}(?:-[a-z])?)(?![A-Za-z0-9_-])/g;
+	/(?<![A-Za-z0-9_\-/.@#:])(?:N-[1-9][0-9]{0,8}|[A-Z][A-Z0-9]{1,9}-[0-9]{8}-[0-9]{4}(?:-[a-z])?)(?![A-Za-z0-9_-])/g;
 const CHECKBOX = /^\[([ xX])\](?=\s|$)\s?/;
 
 const cache = new Map<string, string>();
@@ -70,16 +70,14 @@ function addressOf(base: LinkBase, kind: string, id: string): string {
 	const root = `/${encodeURIComponent(base.org)}/${encodeURIComponent(base.project)}`;
 	const seg = encodeURIComponent(id);
 	if (kind === 'note') return `${root}/notes/${seg}`;
-	if (kind === 'task') return `${root}/tasks?task=${seg}`;
 	if (kind === 'mockup') return `${root}/mockups/${seg}`;
 	if (kind === 'file') return noteFileUrl(base.org, id);
 	return `${root}/${seg}`;
 }
 
-/** The address a bare reference points at: N-12 a note, T-12 a task, anything else a plan. */
+/** The address a bare reference points at: N-12 a note, anything else a plan. */
 function bareAddress(base: LinkBase, ref: string): string {
 	if (ref.startsWith('N-')) return addressOf(base, 'note', ref);
-	if (ref.startsWith('T-')) return addressOf(base, 'task', ref);
 	return addressOf(base, 'item', ref);
 }
 

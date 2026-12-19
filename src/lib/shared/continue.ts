@@ -1,4 +1,4 @@
-// CONTINUE WITH A CODING TOOL: THE PROMPT THAT HANDS AN ITEM, A NEW PLAN OR A NEW TASK TO THE PERSON'S TOOL (FLOW-20261017-0916)
+// CONTINUE WITH A CODING TOOL: THE PROMPT THAT HANDS AN ITEM, OR A NEW PLAN TO THE PERSON'S TOOL (FLOW-20261017-0916)
 // The only way out is Copy prompt, so every prompt is the slash command of the /flow skills. Nothing here is put into a shell command.
 
 // IMPORTED MODULES
@@ -7,8 +7,8 @@ import { isItemRef } from './ref';
 // -- TYPES -- //
 
 export type ContinueAction = 'resume' | 'ask' | 'audit' | 'critic' | 'interview';
-/** What the person starts from the New plan and New task buttons: nothing exists yet, so there is no reference, only an idea. */
-export type CreateKind = 'plan' | 'task';
+/** What the person starts from the New plan button: nothing exists yet, so there is no reference, only an idea. */
+export type CreateKind = 'plan';
 
 // -- CONSTANTS -- //
 
@@ -47,14 +47,13 @@ const WORKFLOW: Record<ContinueAction, string> = {
 /** The longest idea the create prompt carries. */
 export const IDEA_LIMIT = 2000;
 /** How the dialog names a create action in its title and above the idea box. */
-export const CREATE_TITLE: Record<CreateKind, string> = { plan: 'New plan', task: 'New task' };
+export const CREATE_TITLE: Record<CreateKind, string> = { plan: 'New plan' };
 export const CREATE_QUESTION: Record<CreateKind, string> = {
-	plan: 'What do you want to build?',
-	task: 'What needs doing?'
+	plan: 'What do you want to build?'
 };
 /** A project key as the app writes it: 2 to 10 capitals or digits, the first a capital. */
 const PROJECT_KEY = /^[A-Z][A-Z0-9]{1,9}$/;
-/** The idea the Turn into a plan and Turn into tasks actions of a note start from: `from note N-12`. */
+/** The idea the Turn into a plan action of a note starts from: `from note N-12`. */
 const NOTE_IDEA = /^from note N-[1-9][0-9]{0,8}$/;
 
 // -- FUNCTIONS -- //
@@ -102,7 +101,7 @@ export const buildPrompt = (input: {
 export const isProjectKey = (value: string) => PROJECT_KEY.test(value);
 
 /**
- * Cleans the idea for a prompt. Line breaks stay, because a pasted list is one task per line. Other control characters go, runs of
+ * Cleans the idea for a prompt. Line breaks stay, because a pasted list is one item per line. Other control characters go, runs of
  * spaces squeeze, and a long idea is cut with an ellipsis.
  */
 export function cleanIdea(idea: string): string {
@@ -121,15 +120,15 @@ export function cleanIdea(idea: string): string {
 }
 
 /**
- * The fixed words in front of the idea, `/flow new KEY:` or `/flow-task KEY:`. The dialog shows them read-only inside the idea box.
+ * The fixed words in front of the idea, `/flow new KEY:`. The dialog shows them read-only inside the idea box.
  * Empty for a project key the app would not write.
  */
-export function createPrefix(kind: CreateKind, key: string): string {
+export function createPrefix(_kind: CreateKind, key: string): string {
 	if (!isProjectKey(key)) return '';
-	return kind === 'plan' ? `/flow new ${key}:` : `/flow-task ${key}:`;
+	return `/flow new ${key}:`;
 }
 
-/** The prompt of the New plan and New task buttons: the fixed prefix, a space and the cleaned idea. Empty for a project key the app would not write. */
+/** The prompt of the New plan button: the fixed prefix, a space and the cleaned idea. Empty for a project key the app would not write. */
 export function buildCreatePrompt(input: { kind: CreateKind; key: string; idea: string }): string {
 	const prefix = createPrefix(input.kind, input.key);
 	return prefix ? `${prefix} ${cleanIdea(input.idea)}` : '';
@@ -142,8 +141,7 @@ export function noteIdea(ref: string): string {
 }
 
 /**
- * The prompt of the Turn into a plan and Turn into tasks actions of a note: `/flow new KEY: from note N-12` and
- * `/flow-task KEY: from note N-12`. Empty for a project key or a note reference the app would not write.
+ * The prompt of the Turn into a plan action of a note: `/flow new KEY: from note N-12`. Empty for a project key or a note reference the app would not write.
  */
 export function buildNotePrompt(input: { kind: CreateKind; key: string; ref: string }): string {
 	const idea = noteIdea(input.ref);

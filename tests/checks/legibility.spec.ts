@@ -23,7 +23,6 @@ const SCREENS = [
 	'/acme/CKT/CKT-1?tab=discussion',
 	'/acme/CKT/settings?tab=trash',
 	'/connect',
-	'/acme/CKT/tasks',
 	'/acme/CKT/settings?tab=activity',
 	'/acme/search?q=promo',
 	'/settings',

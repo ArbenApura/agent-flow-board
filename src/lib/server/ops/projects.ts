@@ -140,9 +140,7 @@ export async function createProject(ctx: Ctx, raw: z.input<typeof projectInput>)
 				streams: input.streams
 			})
 			.returning({ ...projectCols, logoV: projectLogoV });
-		await tx
-			.insert(projectCounter)
-			.values({ projectId: row.id, orgId: ctx.orgId, next: 1, nextTask: 1 });
+		await tx.insert(projectCounter).values({ projectId: row.id, orgId: ctx.orgId, next: 1 });
 		await appendEvent(tx, {
 			orgId: ctx.orgId,
 			projectId: row.id,

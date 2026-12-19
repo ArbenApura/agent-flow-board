@@ -41,7 +41,7 @@
 		action?: ContinueAction;
 		/** With the Review action, the named review to run again from a review mark (`/flow-critic <kind> REF`). Null runs the code review. */
 		review?: ContinueReviewKind | null;
-		/** Set for New plan and New task: nothing exists yet, so the idea box takes the place of the prompt box. The key is the project the page is in. */
+		/** Set for New plan: nothing exists yet, so the idea box takes the place of the prompt box. The key is the project the page is in. */
 		create?: { kind: CreateKind; key: string; note?: string } | null;
 	} = $props();
 
@@ -52,8 +52,7 @@
 	const ideaMissingId = `${uid}-idea-missing`;
 	/** What is missing while the idea box is empty. */
 	const IDEA_MISSING: Record<CreateKind, string> = {
-		plan: 'Write what you want to build first.',
-		task: 'Write what needs doing first.'
+		plan: 'Write what you want to build first.'
 	};
 
 	// -- STATES -- //
@@ -64,7 +63,7 @@
 	let shownReview = $state<ContinueReviewKind | null>(null);
 	/** The create request shown, kept while the dialog slides out. */
 	let shownCreate = $state<NonNullable<typeof create> | null>(null);
-	/** What the person wrote after the fixed words of a New plan or New task prompt. */
+	/** What the person wrote after the fixed words of a New plan prompt. */
 	let idea = $state('');
 	/** The text the idea box starts with each time the dialog opens. The id changes on every open, so the box is filled again. */
 	let seed = $state({ text: '', id: 0 });
@@ -96,11 +95,7 @@
 					? 'Write what the prompt should say first.'
 					: ''
 	);
-	const intro = $derived(
-		shownCreate?.kind === 'task'
-			? 'Your tool writes the task through the /flow-task skill, so its rules stay in one place.'
-			: 'Every change still goes through the /flow skill, so its rules stay in one place.'
-	);
+	const intro = 'Every change still goes through the /flow skill, so its rules stay in one place.';
 
 	// -- REACTIVE STATEMENTS -- //
 
@@ -180,7 +175,7 @@
 	}
 </script>
 
-<!-- COPY THE PROMPT. NEW PLAN AND NEW TASK SHOW ONE TEXT AREA WITH THE FIXED WORDS INSIDE IT, AN ITEM SHOWS ITS PROMPT -->
+<!-- COPY THE PROMPT. NEW PLAN SHOWS ONE TEXT AREA WITH THE FIXED WORDS INSIDE IT, AN ITEM SHOWS ITS PROMPT -->
 <ResponsiveModal
 	{open}
 	{onclose}

@@ -59,7 +59,7 @@
 
 	const base = $derived(`/${data.org.slug}`);
 	const current = $derived(data.projects.find((p) => p.key === page.params.project));
-	// Six links stay in the bar: Notes joined them after Tasks (AFB-20261111-0035). The rest of the project lives under More
+	// Links stay in the bar: Notes joined them (AFB-20261111-0035; Tasks was removed later). The rest of the project lives under More
 	// (ADR-004). The list is built in one place, and a guest on the project gets no Notes link
 	const projectPages = $derived(
 		current

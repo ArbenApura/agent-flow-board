@@ -23,7 +23,6 @@ import {
 	projectMember,
 	session,
 	step,
-	task,
 	user,
 	userPictureV
 } from '../db/schema';
@@ -125,7 +124,7 @@ async function runningIn(
 
 /**
  * What the board brief shows, in one pass over every project the caller can see: the open items (at most 25 per project),
- * the open tasks, and the sessions that left finished work unrecorded. Three queries for all projects together, where one
+ * and the sessions that left finished work unrecorded. Three queries for all projects together, where one
  * call per project would cost a transaction and about ten queries each.
  */
 export async function boardBrief(ctx: Ctx, options: { openStatuses: readonly string[] }) {
@@ -153,7 +152,7 @@ export async function boardBrief(ctx: Ctx, options: { openStatuses: readonly str
 			);
 			return role !== null && effectiveCaps(role, ctx.actor).includes('read');
 		});
-		if (!visible.length) return { items: [], tasks: [], notRecorded: [] };
+		if (!visible.length) return { items: [], notRecorded: [] };
 		const ids = visible.map((p) => p.id);
 		const keyOf = new Map(visible.map((p) => [p.id, p.key]));
 		const statuses = sql.join(
@@ -178,25 +177,6 @@ export async function boardBrief(ctx: Ctx, options: { openStatuses: readonly str
 		const items = itemRows
 			.sort((a, b) => rank(a.projectId) - rank(b.projectId))
 			.map(({ projectId, ...rest }) => ({ ...rest, project: keyOf.get(projectId) ?? '' }));
-		const taskRows = await tx
-			.select({
-				projectId: task.projectId,
-				number: task.number,
-				title: task.title,
-				status: task.status
-			})
-			.from(task)
-			.where(
-				and(
-					inArray(task.projectId, ids),
-					isNull(task.deletedAt),
-					sql`${task.status} not in ('DONE', 'DROPPED')`
-				)
-			)
-			.orderBy(task.number);
-		const tasks = taskRows
-			.sort((a, b) => rank(a.projectId) - rank(b.projectId))
-			.map(({ projectId: _projectId, ...rest }) => rest);
 		const notRecorded = (await runningIn(tx, ids, ctx.actor.userId))
 			.filter((r) => r.staleMinutes !== null)
 			.map((r) => ({
@@ -204,7 +184,7 @@ export async function boardBrief(ctx: Ctx, options: { openStatuses: readonly str
 				project: keyOf.get(r.projectId) ?? '',
 				minutes: r.staleMinutes as number
 			}));
-		return { items, tasks, notRecorded };
+		return { items, notRecorded };
 	});
 }
 
@@ -428,10 +408,10 @@ export async function itemPage(ctx: Ctx, nameOrId: string) {
 }
 
 export type SearchResult = {
-	kind: 'item' | 'section' | 'decision' | 'task' | 'note';
+	kind: 'item' | 'section' | 'decision' | 'note';
 	id: string;
 	title: string;
-	/** Where the hit leads: an item reference and its project key, or a task number. */
+	/** Where the hit leads: an item reference and its project key. */
 	itemRef: string | null;
 	/** The reference of a note hit (N-12), null for any other kind. */
 	noteRef?: string | null;
@@ -439,7 +419,7 @@ export type SearchResult = {
 	rank: number;
 };
 
-/** Search across items, sections, decisions and tasks, limited to what the caller may see and to one project when given. */
+/** Search across items, sections, decisions and notes, limited to what the caller may see and to one project when given. */
 export async function searchBoard(
 	ctx: Ctx,
 	query: string,
@@ -449,7 +429,6 @@ export async function searchBoard(
 		const hits = await searchAll(tx, query, { limit: (options.limit ?? 30) * 3 });
 		if (!hits.length) return [];
 		const itemIds = [...new Set(hits.map((h) => h.itemId).filter((v): v is string => !!v))];
-		const taskIds = hits.filter((h) => h.kind === 'task').map((h) => h.id);
 		const items = itemIds.length
 			? await tx
 					.select({
@@ -463,12 +442,6 @@ export async function searchBoard(
 					.from(item)
 					.where(inArray(item.id, itemIds))
 			: [];
-		const tasks = taskIds.length
-			? await tx
-					.select({ id: task.id, projectId: task.projectId })
-					.from(task)
-					.where(inArray(task.id, taskIds))
-			: [];
 		// Notes the caller may see now: shared or their own, not in the trash, not under a trashed folder. A guest, who has
 		// no role on the project's notes, is dropped below with noteRoleOf.
 		const noteIds = hits.filter((h) => h.kind === 'note').map((h) => h.id);
@@ -478,7 +451,7 @@ export async function searchBoard(
 					.from(note)
 					.where(and(inArray(note.id, noteIds), visibleNoteSql(ctx.actor.userId)))
 			: [];
-		const projectIds = [...new Set([...items, ...tasks, ...notes].map((x) => x.projectId))];
+		const projectIds = [...new Set([...items, ...notes].map((x) => x.projectId))];
 		const projects = projectIds.length
 			? await tx.select(projectCols).from(project).where(inArray(project.id, projectIds))
 			: [];
@@ -519,8 +492,7 @@ export async function searchBoard(
 			const it = h.itemId ? items.find((i) => i.id === h.itemId) : undefined;
 			// The sections and decisions of a trashed item are gone with it
 			if (it?.deletedAt) continue;
-			const tk = h.kind === 'task' ? tasks.find((t) => t.id === h.id) : undefined;
-			const projectId = it?.projectId ?? tk?.projectId;
+			const projectId = it?.projectId;
 			const role = projectId ? roles.get(projectId) : null;
 			if (!projectId || !role) continue;
 			if (it && !canSeeItem(role as Role, it, ctx.actor.userId)) continue;
@@ -595,7 +567,7 @@ export async function latestEventId(ctx: Ctx, projectId: string): Promise<number
 	});
 }
 
-/** References of items by id, for pages that show links (tasks, the activity log). Private items stay hidden from people who may not see them. */
+/** References of items by id, for pages that show links (the activity log). Private items stay hidden from people who may not see them. */
 export async function refsFor(
 	ctx: Ctx,
 	projectKey: string,

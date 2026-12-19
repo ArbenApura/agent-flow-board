@@ -122,7 +122,7 @@ export async function seedDemo(
 		);
 	}
 	await db.exec(
-		`INSERT INTO project_counter (project_id, org_id, next, next_task) VALUES ('${SEED.checkout}', '${SEED.acme}', ${named.length + 1}, 1), ('${SEED.web}', '${SEED.acme}', 1, 1), ('${SEED.lumoraProject}', '${SEED.lumora}', 1, 1) ON CONFLICT DO NOTHING`
+		`INSERT INTO project_counter (project_id, org_id, next) VALUES ('${SEED.checkout}', '${SEED.acme}', ${named.length + 1}), ('${SEED.web}', '${SEED.acme}', 1), ('${SEED.lumoraProject}', '${SEED.lumora}', 1) ON CONFLICT DO NOTHING`
 	);
 	// A little history for the named items, so the activity pages have rows to show
 	await db.exec(`INSERT INTO event (org_id, project_id, item_id, actor_user_id, actor_label, verb, target_type, target_id, after, undoable)
@@ -150,7 +150,7 @@ export async function seedDemo(
 			(n * 7) % 101, (n * 7) % 11, 10
 		FROM generate_series(1, ${loadItems}) AS n ON CONFLICT DO NOTHING`);
 	await db.exec(
-		`INSERT INTO project_counter (project_id, org_id, next, next_task) VALUES ('${SEED.load}', '${SEED.acme}', ${loadItems + 1}, 1) ON CONFLICT (project_id) DO UPDATE SET next = ${loadItems + 1}`
+		`INSERT INTO project_counter (project_id, org_id, next) VALUES ('${SEED.load}', '${SEED.acme}', ${loadItems + 1}) ON CONFLICT (project_id) DO UPDATE SET next = ${loadItems + 1}`
 	);
 	return SEED;
 }

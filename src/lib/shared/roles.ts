@@ -32,7 +32,7 @@ export const ROLE_INFO: Record<Role, { description: string; scope: string[] }> =
 		scope: ['All projects', 'Manages people']
 	},
 	member: {
-		description: 'Works in the projects they belong to: plans, items, tasks and notes.',
+		description: 'Works in the projects they belong to: plans, items and notes.',
 		scope: ['Their projects']
 	},
 	viewer: {

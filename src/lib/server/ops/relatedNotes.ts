@@ -59,7 +59,7 @@ export type RelatedNoteHit = RelatedNote & {
 	author: string | null;
 	/** How many of the searched words the note matched. */
 	matched: number;
-	/** The plans, tasks and mockups the note links to that the caller may see (at most five). */
+	/** The plans and mockups the note links to that the caller may see (at most five). */
 	links: NoteHitLink[];
 };
 

@@ -1,4 +1,4 @@
-// ATOMIC ITEM AND TASK NUMBERS FROM A PER PROJECT COUNTER ROW (SPEC 5)
+// ATOMIC ITEM AND NOTE NUMBERS FROM A PER PROJECT COUNTER ROW (SPEC 5)
 // The counter row is locked by the upsert and the lock lasts until the transaction ends, so two concurrent creates
 // can never share a number, and a rolled back create gives its number back (no gaps from failures).
 
@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 
 // -- FUNCTIONS -- //
 
-type CounterColumn = 'next' | 'next_task' | 'next_note';
+type CounterColumn = 'next' | 'next_note';
 
 async function take(
 	tx: Tx,
@@ -46,17 +46,6 @@ export async function allocateItemNumber(
 	assertUuid(orgId, 'orgId');
 	assertUuid(projectId, 'projectId');
 	return { number: await take(tx, orgId, projectId, 'next') };
-}
-
-/** The next task number in the project. */
-export async function allocateTaskNumber(
-	tx: Tx,
-	orgId: string,
-	projectId: string
-): Promise<number> {
-	assertUuid(orgId, 'orgId');
-	assertUuid(projectId, 'projectId');
-	return take(tx, orgId, projectId, 'next_task');
 }
 
 /** The next note number in the project (N-12). */

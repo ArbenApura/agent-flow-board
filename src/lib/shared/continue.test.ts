@@ -97,36 +97,33 @@ describe('a named review from a review mark (AFB-20261128-1233)', () => {
 	});
 });
 
-describe('the New plan and New task prompts', () => {
-	const make = (kind: 'plan' | 'task', idea: string, key = 'AFB') =>
-		buildCreatePrompt({ kind, key, idea });
+describe('the New plan prompt', () => {
+	const make = (kind: 'plan', idea: string, key = 'AFB') => buildCreatePrompt({ kind, key, idea });
 
 	it('are the fixed words, a space and the idea', () => {
 		expect(make('plan', 'add dark mode')).toBe('/flow new AFB: add dark mode');
-		expect(make('task', 'fix the typo')).toBe('/flow-task AFB: fix the typo');
 	});
 
 	it('show their fixed words on their own for the read-only part of the idea box', () => {
 		expect(createPrefix('plan', 'AFB')).toBe('/flow new AFB:');
-		expect(createPrefix('task', 'AFB')).toBe('/flow-task AFB:');
 		expect(createPrefix('plan', 'afb')).toBe('');
 	});
 
 	it('stay open when the idea is empty, so the dialog can ask for it', () => {
 		expect(make('plan', '  ')).toBe('/flow new AFB: ');
-		expect(make('task', '')).toBe('/flow-task AFB: ');
+		expect(make('plan', '')).toBe('/flow new AFB: ');
 	});
 
 	it('carry any text as it is, because the prompt is only ever copied', () => {
 		for (const evil of ATTACKS) {
-			const text = make('task', evil);
-			expect(text, evil).toContain('/flow-task AFB: ');
+			const text = make('plan', evil);
+			expect(text, evil).toContain('/flow new AFB: ');
 		}
 	});
 
 	it('keep the line breaks of a pasted list and drop other control characters', () => {
-		const text = make('task', 'one\r\ntwo \u0000 three\n\n  four');
-		expect(text).toBe('/flow-task AFB: one\ntwo three\n\nfour');
+		const text = make('plan', 'one\r\ntwo \u0000 three\n\n  four');
+		expect(text).toBe('/flow new AFB: one\ntwo three\n\nfour');
 		expect(cleanIdea('a\u0007b')).toBe('a b');
 	});
 
@@ -134,7 +131,7 @@ describe('the New plan and New task prompts', () => {
 		const idea = 'x'.repeat(IDEA_LIMIT * 3);
 		expect(cleanIdea(idea).length).toBe(IDEA_LIMIT);
 		expect(cleanIdea(idea).endsWith('…')).toBe(true);
-		expect(make('task', idea + 'é'.repeat(3000)).length).toBeLessThan(IDEA_LIMIT + 40);
+		expect(make('plan', idea + 'é'.repeat(3000)).length).toBeLessThan(IDEA_LIMIT + 40);
 	});
 
 	it('refuse a project key the app would not write', () => {
@@ -145,13 +142,10 @@ describe('the New plan and New task prompts', () => {
 	});
 });
 
-describe('the Turn into a plan and Turn into tasks prompts of a note', () => {
-	it('are the slash commands', () => {
+describe('the Turn into a plan prompt of a note', () => {
+	it('is the slash command', () => {
 		expect(buildNotePrompt({ kind: 'plan', key: 'AFB', ref: 'N-12' })).toBe(
 			'/flow new AFB: from note N-12'
-		);
-		expect(buildNotePrompt({ kind: 'task', key: 'AFB', ref: 'N-12' })).toBe(
-			'/flow-task AFB: from note N-12'
 		);
 	});
 

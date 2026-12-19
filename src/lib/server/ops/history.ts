@@ -18,8 +18,7 @@ import {
 	note,
 	noteFile,
 	noteFolder,
-	screen,
-	task
+	screen
 } from '../db/schema';
 import { mockupUnreadError, planWorked, unreadForGate } from './mockupReads';
 import { canSeeMockup } from './mockups';
@@ -119,7 +118,7 @@ export async function listEvents(
 			.limit(input.limit);
 		return rows.map((r) => ({
 			...r,
-			// A long task description stays in the stored event for undo, but a feed page never carries it whole
+			// A long description stays in the stored event for undo, but a feed page never carries it whole
 			before: shortBody(r.before),
 			after: shortBody(r.after),
 			undoable: r.undoable && !r.external && !r.undone,
@@ -312,11 +311,6 @@ export async function listTrash(ctx: Ctx, projectKey: string) {
 				.where(and(eq(item.projectId, proj.id), isNotNull(item.deletedAt)))
 				.orderBy(desc(item.deletedAt))
 		).filter((i) => canSeeItem(role, i, ctx.actor.userId));
-		const tasks = await tx
-			.select()
-			.from(task)
-			.where(and(eq(task.projectId, proj.id), isNotNull(task.deletedAt)))
-			.orderBy(desc(task.deletedAt));
 		const files = await tx
 			.select()
 			.from(attachment)
@@ -394,13 +388,6 @@ export async function listTrash(ctx: Ctx, projectKey: string) {
 				deletedAt: i.deletedAt,
 				deletedBy: i.deletedBy,
 				daysLeft: daysLeft(i.deletedAt)
-			})),
-			tasks: tasks.map((t) => ({
-				id: t.id,
-				number: t.number,
-				title: t.title,
-				deletedAt: t.deletedAt,
-				daysLeft: daysLeft(t.deletedAt)
 			})),
 			mockups: trashedMockups
 				.filter((m) =>
@@ -493,10 +480,6 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 			.delete(item)
 			.where(and(isNotNull(item.deletedAt), lt(item.deletedAt, cutoff)))
 			.returning({ id: item.id });
-		const delTasks = await tx
-			.delete(task)
-			.where(and(isNotNull(task.deletedAt), lt(task.deletedAt, cutoff)))
-			.returning({ id: task.id });
 		const ids = files.map((f) => f.id);
 		if (ids.length) await tx.delete(attachment).where(inArray(attachment.id, ids));
 		// A mockup in the trash for 30 days goes with its versions and pins (cascade) and every file they own
@@ -556,16 +539,14 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 		}
 		if (doomed.length) await tx.delete(noteFolder).where(inArray(noteFolder.id, doomed));
 		// A link that pointed at something this run (or an earlier one) removed for good is removed with it
-		if (delItems.length || delTasks.length || oldMockups.length || oldNotes.length)
+		if (delItems.length || oldMockups.length || oldNotes.length)
 			await tx.execute(sql`
 				delete from note_link l where
 					(l.target_kind = 'item' and not exists (select 1 from item x where x.id = l.target_id))
-					or (l.target_kind = 'task' and not exists (select 1 from task x where x.id = l.target_id))
 					or (l.target_kind = 'mockup' and not exists (select 1 from mockup x where x.id = l.target_id))
 					or (l.target_kind = 'note' and not exists (select 1 from note x where x.id = l.target_id))`);
 		return {
 			items: delItems.length,
-			tasks: delTasks.length,
 			notes: oldNotes.length,
 			keys: [...keys.map((k) => k.key), ...mockupKeys, ...noteKeys, ...screenKeys],
 			// A file's agent copy goes with it (AFB-20261210-1641); deleting a copy that was never made is a no-op
@@ -577,7 +558,6 @@ async function purgeTrashRows(ctx: Ctx, days: number, checkRole: boolean) {
 		await ctx.services?.storage?.delete(key).catch(() => undefined);
 	return {
 		items: removed.items,
-		tasks: removed.tasks,
 		files: removed.keys.length
 	};
 }

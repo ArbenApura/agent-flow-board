@@ -6,7 +6,7 @@ import { childContext } from '#lib/server/web/ctx.js';
 
 // -- FUNCTIONS -- //
 
-/** Search across the org's items, sections, decisions and tasks, limited to what the person may see. */
+/** Search across the org's items, sections, decisions and notes, limited to what the person may see. */
 export const load: PageServerLoad = async ({ parent, locals, url }) => {
 	const { org } = await parent();
 	const q = url.searchParams.get('q')?.trim() ?? '';

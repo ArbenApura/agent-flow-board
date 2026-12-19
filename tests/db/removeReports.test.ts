@@ -124,7 +124,11 @@ describe('migration 0070_remove_reports', () => {
 			);
 		}
 
-		expect(await run(MIGRATIONS_DIR)).toEqual(['0070_remove_reports', '0071_evidence_marks']);
+		expect(await run(MIGRATIONS_DIR)).toEqual([
+			'0070_remove_reports',
+			'0071_evidence_marks',
+			'0072_remove_tasks'
+		]);
 
 		const tables = await admin.query<{ table_name: string }>(
 			`select table_name from information_schema.tables where table_schema = 'public'`

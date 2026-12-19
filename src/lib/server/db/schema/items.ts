@@ -257,41 +257,7 @@ export const section = tenantTable(
 	]
 );
 
-// -- TASKS AND COMMENTS -- //
-
-export const task = tenantTable(
-	'task',
-	'project',
-	{
-		id: id(),
-		orgId: orgId(),
-		projectId: projectId(),
-		number: integer('number').notNull(),
-		title: text('title').notNull(),
-		status: text('status').notNull().default('TODO'),
-		/** Longer text of a task: what it asks, its links and its notes, as Markdown. Imported tasks carry it. */
-		body: text('body').notNull().default(''),
-		/** The heading a task is listed under, and its priority, when the source board had them. */
-		groupName: text('group_name'),
-		priority: text('priority'),
-		assigneeId: text('assignee_id').references(() => user.id, { onDelete: 'set null' }),
-		linkedItemIds: uuid('linked_item_ids')
-			.array()
-			.notNull()
-			.default(sql`'{}'::uuid[]`),
-		deletedAt: timestamp('deleted_at', { withTimezone: true }),
-		searchVector: tsvector('search_vector').generatedAlwaysAs(
-			sql`to_tsvector('simple', coalesce(title, ''))`
-		),
-		...stamps(),
-		version: version()
-	},
-	(t) => [
-		index('task_search_idx').using('gin', t.searchVector),
-		unique('task_project_number_uq').on(t.projectId, t.number),
-		oneOf('task_status_chk', t.status, ['TODO', 'IN PROGRESS', 'DONE', 'DROPPED', 'FUTURE'])
-	]
-);
+// -- COMMENTS -- //
 
 export const comment = tenantTable(
 	'comment',
@@ -302,7 +268,6 @@ export const comment = tenantTable(
 		projectId: projectId(),
 		itemId: uuid('item_id').references(() => item.id, { onDelete: 'cascade' }),
 		stepId: uuid('step_id').references(() => step.id, { onDelete: 'cascade' }),
-		taskId: uuid('task_id').references(() => task.id, { onDelete: 'cascade' }),
 		authorId: text('author_id'),
 		body: text('body').notNull(),
 		/** Guest written content reaches agents marked as untrusted (L3). */

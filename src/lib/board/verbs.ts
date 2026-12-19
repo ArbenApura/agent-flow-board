@@ -24,6 +24,7 @@ const TEXT: Record<string, string> = {
 	'evidence.create': 'added an evidence picture',
 	'attachment.update': 'changed a file',
 	'attachment.delete': 'removed a file',
+	// The Tasks feature is gone; these labels keep the old history rows readable
 	'task.create': 'added a task',
 	'task.update': 'changed a task',
 	'task.delete': 'moved a task to the trash',

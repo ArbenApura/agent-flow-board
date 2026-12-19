@@ -16,7 +16,7 @@
 	{#if searching}
 		<LoaderCircle size={16} class="animate-spin" aria-hidden="true" /> Searching for "{query}"
 	{:else if query === ''}
-		Type to search items, decisions and tasks
+		Type to search items, decisions and notes
 	{:else if count === 0}
 		Nothing found for "{query}"
 	{:else}

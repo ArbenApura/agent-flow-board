@@ -140,7 +140,8 @@ describe('migration 0061_remove_qa_map', () => {
 			'0068_report_themes',
 			'0069_remove_testing',
 			'0070_remove_reports',
-			'0071_evidence_marks'
+			'0071_evidence_marks',
+			'0072_remove_tasks'
 		]);
 
 		const items = await admin.query<{

@@ -254,7 +254,7 @@ describe('note endpoints', () => {
 		expect(b(await call('GET', links, { as: 'viewer' })).links).toEqual([]);
 		const none = await call('GET', `${notes()}/linked-to`, {
 			as: 'viewer',
-			query: { kind: 'task', target: 'T-1' }
+			query: { kind: 'mockup', target: '00000000-0000-4000-8000-00000000dead' }
 		});
 		expect(none.status).toBe(404);
 	});

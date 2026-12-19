@@ -1,4 +1,4 @@
-// FULL TEXT SEARCH ACROSS ITEMS, SECTIONS, DECISIONS AND TASKS (SPEC 12, GIN INDEXES ON GENERATED tsvector COLUMNS)
+// FULL TEXT SEARCH ACROSS ITEMS, SECTIONS, DECISIONS AND NOTES (SPEC 12, GIN INDEXES ON GENERATED tsvector COLUMNS)
 
 // IMPORTED DEP-TYPES
 import type { Tx } from './client';
@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 // -- TYPES -- //
 
 export type SearchHit = {
-	kind: 'item' | 'section' | 'decision' | 'task' | 'note';
+	kind: 'item' | 'section' | 'decision' | 'note';
 	id: string;
 	itemId: string | null;
 	title: string;
@@ -52,8 +52,6 @@ export async function searchAll(
 			select 'section', s.id, s.item_id, s.title, ts_rank(s.search_vector, q.tsq) from section s, q where s.search_vector @@ q.tsq
 			union all
 			select 'decision', d.id, d.item_id, d.title, ts_rank(d.search_vector, q.tsq) from decision d, q where d.search_vector @@ q.tsq
-			union all
-			select 'task', t.id, null, 'T-' || t.number || ' ' || t.title, ts_rank(t.search_vector, q.tsq) from task t, q where t.search_vector @@ q.tsq ${sql.raw(del.replace('deleted_at', 't.deleted_at'))}
 			union all
 			-- A NOTE MATCHES BY ITS TITLE AND TEXT. WHO MAY SEE IT (PRIVATE, GUEST, FOLDER IN THE TRASH) IS DECIDED BY THE CALLER, searchBoard
 			select 'note', n.id, null, 'N-' || n.number || ' ' || n.title, ts_rank(n.search_vector, q.tsq) from note n, q where n.search_vector @@ q.tsq ${sql.raw(del.replace('deleted_at', 'n.deleted_at'))}

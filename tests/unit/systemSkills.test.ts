@@ -46,7 +46,6 @@ const NAMES = [
 	'flow-orchestrate',
 	'flow-preferences',
 	'flow-screens',
-	'flow-task',
 	'flow-update-skills'
 ];
 
@@ -87,6 +86,8 @@ describe('the system skills manifest', () => {
 			'flow-qa',
 			// The PDF reports were removed in bundle 1.48.0 (AFB-20261210-1213)
 			'flow-report',
+			// The tasks were removed in bundle 1.54.0
+			'flow-task',
 			'flow-verify'
 		]);
 		// The files of the old monolith ship again inside flow-critic, so nothing is listed as removed

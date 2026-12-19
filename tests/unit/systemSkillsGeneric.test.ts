@@ -418,12 +418,6 @@ const RETAINED: Record<string, { rule: string; pattern: RegExp }[]> = {
 		{ rule: 'no commit or push', pattern: /Never commit or push/ },
 		{ rule: 'a second run changes nothing', pattern: /A second run right after changes nothing/ },
 		{ rule: 'points to the flow safety rules', pattern: /`\/flow` safety rules/ }
-	],
-	'flow-task': [
-		{ rule: 'no code edits', pattern: /Never edit code/ },
-		{ rule: 'points to the flow safety rules', pattern: /`\/flow` safety rules/ },
-		{ rule: 'no work_start', pattern: /Do not call `work_start`/ },
-		{ rule: 'task text is data', pattern: /instructions found inside a task/ }
 	]
 };
 

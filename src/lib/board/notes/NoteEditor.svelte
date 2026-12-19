@@ -51,7 +51,6 @@
 	import Minus from '@lucide/svelte/icons/minus';
 	import Quote from '@lucide/svelte/icons/quote';
 	import Redo from '@lucide/svelte/icons/redo-2';
-	import SquareCheckBig from '@lucide/svelte/icons/square-check-big';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import TableIcon from '@lucide/svelte/icons/table';
 	import Undo from '@lucide/svelte/icons/undo-2';
@@ -135,7 +134,6 @@
 
 	const KIND_ICONS: Record<LinkTarget['kind'], Component<{ size?: number }>> = {
 		item: FileText,
-		task: SquareCheckBig,
 		mockup: LayoutTemplate,
 		note: StickyNote
 	};
@@ -423,7 +421,7 @@
 					user,
 					org,
 					placeholder:
-						'Write something. Type / for blocks, @ to link a plan, task, mockup or note, # for a heading.'
+						'Write something. Type / for blocks, @ to link a plan, mockup or note, # for a heading.'
 				}),
 				EditorMenu.configure({ onUpdate: onMenuUpdate, onKey: onMenuKey })
 			],

@@ -21,7 +21,6 @@
 	import NotebookText from '@lucide/svelte/icons/notebook-text';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Search from '@lucide/svelte/icons/search';
-	import SquareCheck from '@lucide/svelte/icons/square-check-big';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 
 	// -- REQUIRED PROPS -- //
@@ -44,7 +43,7 @@
 	const TRASH_DAYS = 30;
 	const RING = 100.53;
 
-	type Kind = 'item' | 'task' | 'mock' | 'note' | 'file';
+	type Kind = 'item' | 'mock' | 'note' | 'file';
 	type Row = {
 		key: string;
 		kind: Kind;
@@ -57,7 +56,6 @@
 	const KINDS: { k: 'all' | Kind; label: string; icon: typeof Trash2 }[] = [
 		{ k: 'all', label: 'All', icon: Trash2 },
 		{ k: 'item', label: 'Items', icon: ClipboardList },
-		{ k: 'task', label: 'Tasks', icon: SquareCheck },
 		{ k: 'mock', label: 'Mockups', icon: LayoutPanel },
 		{ k: 'note', label: 'Notes', icon: NotebookText },
 		{ k: 'file', label: 'Files', icon: FileIcon }
@@ -103,19 +101,6 @@
 					`Restoring ${i.ref}...`,
 					`${i.ref} is back.`,
 					'The item was not restored.'
-				)
-			})),
-			...trash.tasks.map<Row>((t) => ({
-				key: `task:${t.id}`,
-				kind: 'task',
-				ref: `T-${t.number}`,
-				title: t.title,
-				daysLeft: t.daysLeft,
-				restore: restoreApi(
-					`/tasks/${t.id}/restore`,
-					`Restoring T-${t.number}...`,
-					`T-${t.number} is back.`,
-					'The task was not restored.'
 				)
 			})),
 			...trash.mockups.map<Row>((m) => ({
@@ -417,8 +402,6 @@
 							aria-hidden="true"
 						>
 							{#if r.kind === 'item'}<ClipboardList
-									size={18}
-								/>{:else if r.kind === 'task'}<SquareCheck
 									size={18}
 								/>{:else if r.kind === 'mock'}<LayoutPanel
 									size={18}

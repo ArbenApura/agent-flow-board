@@ -12,7 +12,7 @@ import type { PgTable } from 'drizzle-orm/pg-core';
 // IMPORTED MODULES
 import { notifyChange } from '../realtime/notify';
 import { syncMockupsOfItem } from './mockupSync';
-import { attachment, decision, event, item, phase, section, step, task } from './schema';
+import { attachment, decision, event, item, phase, section, step } from './schema';
 
 // -- TYPES -- //
 
@@ -50,11 +50,10 @@ export type UndoResult =
 /** Tables an undo can restore, with whether a create is undone by trashing (deleted_at) or by removal. */
 const TABLES: Record<string, { table: PgTable; soft: boolean }> = {
 	item: { table: item, soft: true },
-	task: { table: task, soft: true },
 	attachment: { table: attachment, soft: true },
 	step: { table: step, soft: false },
 	phase: { table: phase, soft: false },
-	// There is no manual_check entry: the table is gone, so an undo of an old manual_check event answers unsupported
+	// There is no manual_check or task entry: the tables are gone, so an undo of an old manual_check or task event answers unsupported
 	decision: { table: decision, soft: false },
 	section: { table: section, soft: false }
 };

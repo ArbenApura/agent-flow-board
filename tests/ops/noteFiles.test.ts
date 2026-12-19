@@ -9,7 +9,6 @@ import { handleApi, type ApiDeps } from '../../src/lib/server/api/dispatch';
 import { OpError, type Ctx } from '../../src/lib/server/ops/context';
 import { purgeTrash } from '../../src/lib/server/ops/history';
 import { createItem } from '../../src/lib/server/ops/items';
-import { createTask } from '../../src/lib/server/ops/docs';
 import { createFolder } from '../../src/lib/server/ops/noteFolders';
 import {
 	createNote,
@@ -297,7 +296,6 @@ describe('note pictures', () => {
 			visibility: 'private',
 			...PLAN
 		});
-		await createTask(w.ctx('member'), { project: P(), title: `${tag} a task` });
 		await createNote(w.ctx('member'), { project: P(), title: `${tag} open note` });
 		await createNote(w.ctx('admin'), {
 			project: P(),
@@ -312,14 +310,12 @@ describe('note pictures', () => {
 		const titles = async (who: keyof World['people'], q = tag) =>
 			(await searchLinkTargets(w.ctx(who), { project: P(), q })).targets.map((t) => t.title).sort();
 		expect(await titles('member')).toEqual([
-			`${tag} a task`,
 			`${tag} open mockup`,
 			`${tag} open note`,
 			`${tag} open plan`
 		]);
 		// The person who wrote the private ones is offered them; nobody else, an owner included
 		expect(await titles('admin')).toEqual([
-			`${tag} a task`,
 			`${tag} open mockup`,
 			`${tag} open note`,
 			`${tag} open plan`,
@@ -333,8 +329,7 @@ describe('note pictures', () => {
 		// A guest has no role on the project at all: the project itself is not there for them
 		expect(await codeOf(titles('guest'))).toBe('NOT_FOUND');
 		const kinds = (await searchLinkTargets(w.ctx('member'), { project: P(), q: tag })).targets;
-		expect(kinds.map((t) => t.kind).sort()).toEqual(['item', 'mockup', 'note', 'task']);
-		expect(kinds.find((t) => t.kind === 'task')?.ref).toMatch(/^T-\d+$/);
+		expect(kinds.map((t) => t.kind).sort()).toEqual(['item', 'mockup', 'note']);
 		expect(kinds.find((t) => t.kind === 'note')?.ref).toMatch(/^N-\d+$/);
 		// A search for % finds titles with a percent sign, not everything
 		expect(await titles('member', '%')).toEqual([]);
@@ -344,10 +339,10 @@ describe('note pictures', () => {
 		const tag = `many${++n}`;
 		for (let i = 0; i < 12; i++)
 			await createNote(w.ctx('member'), { project: P(), title: `${tag} note ${i}` });
-		await createTask(w.ctx('member'), { project: P(), title: `${tag} task` });
+		await createItem(w.ctx('member'), { project: P(), title: `${tag} plan`, ...PLAN });
 		const { targets } = await searchLinkTargets(w.ctx('member'), { project: P(), q: tag });
 		expect(targets.length).toBe(10);
-		expect(targets.some((t) => t.kind === 'task')).toBe(true);
+		expect(targets.some((t) => t.kind === 'item')).toBe(true);
 	});
 
 	it('does not offer targets of another project or organisation', async () => {

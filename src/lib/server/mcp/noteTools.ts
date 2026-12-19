@@ -257,18 +257,13 @@ export function registerNoteTools({ tool }: ToolBuilder) {
 
 	tool(
 		'note_link',
-		`Links of a note to a plan, task, mockup or note of the same project. action list: what it links to and which notes mention it. add or remove: kind (item, task, mockup, note) and target (reference or id). ${WRITE_RULE}`,
+		`Links of a note to a plan, mockup or note of the same project. action list: what it links to and which notes mention it. add or remove: kind (item, mockup, note) and target (reference or id). ${WRITE_RULE}`,
 		{
 			project,
 			note: noteName,
 			action: z.enum(['list', 'add', 'remove']),
-			kind: z.enum(['item', 'task', 'mockup', 'note']).optional(),
-			target: z
-				.string()
-				.min(1)
-				.max(200)
-				.optional()
-				.describe('AFB-20261107-0346, T-4, N-12 or an id')
+			kind: z.enum(['item', 'mockup', 'note']).optional(),
+			target: z.string().min(1).max(200).optional().describe('AFB-20261107-0346, N-12 or an id')
 		},
 		{ session: true },
 		async (a, { ctx }) => {
