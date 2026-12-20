@@ -632,6 +632,22 @@ describe('tracking', () => {
 		await edit('nudge-conversation-a');
 		expect((await sessionRow(idA)).codeEditsSinceRecord).toBe(2);
 		expect((await sessionRow(idA)).firstUnrecordedEditAt).not.toBeNull();
+		// A person's tick by hand is not the agent's record, so the count stays (AFB-20261220-0325)
+		await recordSteps(
+			person(),
+			{ item: it.ref, marks: [{ key: '1.1', mark: 'open' }] },
+			{ handTick: true }
+		);
+		expect((await sessionRow(idA)).codeEditsSinceRecord).toBe(2);
+		// Even a hand tick that names a session leaves that session as it was
+		const untouched = await sessionRow(idB);
+		await recordSteps(
+			w.ctx('member', { sessionId: idB }),
+			{ item: it.ref, marks: [{ key: '1.1', mark: 'done' }] },
+			{ handTick: true }
+		);
+		expect((await sessionRow(idB)).lastRecordAt).toEqual(untouched.lastRecordAt);
+		expect((await sessionRow(idA)).codeEditsSinceRecord).toBe(2);
 		await recordSteps(agent('member', idB, 'antigravity'), {
 			item: it.ref,
 			log: 'Built the sign in and checked it locally.'

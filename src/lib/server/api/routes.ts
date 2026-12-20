@@ -154,7 +154,8 @@ export type Route = {
 	sessionOnly?: boolean;
 	/**
 	 * Plan content (steps, phases, sections, decisions, mockup links and notes, screens) is written by agents only: a
-	 * signed in person with the session cookie is refused and asks their agent (AFB-20261210-1221).
+	 * signed in person with the session cookie is refused and asks their agent (AFB-20261210-1221). The one exception is
+	 * ticking a step, which the record route allows and limits itself (AFB-20261220-0325).
 	 */
 	agentOnly?: boolean;
 	handler: Handler;
@@ -361,11 +362,17 @@ export const routes: Route[] = [
 	{
 		method: 'POST',
 		path: '/orgs/{org}/items/{item}/record',
-		summary: 'Mark steps. Moves the status automatically and returns the next steps.',
+		summary:
+			'Mark steps. Moves the status automatically and returns the next steps. A signed in person may only tick or untick an open or done step.',
 		tag: 'Progress',
-		agentOnly: true,
 		body: strip(recordInput, 'item'),
-		handler: ({ ctx, params, body }) => recordSteps(ctx, { ...(body as object), item: params.item })
+		// The one plan write a person has (AFB-20261220-0325): the cookie caller is held to a hand tick, a token is not
+		handler: ({ ctx, params, body }) =>
+			recordSteps(
+				ctx,
+				{ ...(body as object), item: params.item },
+				{ handTick: ctx.actor.kind === 'person' }
+			)
 	},
 	{
 		method: 'POST',

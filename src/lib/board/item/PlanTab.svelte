@@ -7,6 +7,8 @@
 	// IMPORTED DEP-MODULES
 	import { tick } from 'svelte';
 	// IMPORTED MODULES
+	import { ApiError, api, newKey } from '#lib/board/api.js';
+	import { createOptimistic } from '#lib/board/optimistic.svelte.js';
 	import ProgressRing from '#lib/ui/ProgressRing.svelte';
 	import StateMark from '#lib/board/item/StateMark.svelte';
 	import TabCard from '#lib/board/item/TabCard.svelte';
@@ -15,6 +17,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import SegmentedControl from '#lib/ui/SegmentedControl.svelte';
+	import { toast } from '#lib/ui/toast.svelte.js';
 	// IMPORTED DEP-COMPONENTS
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 
@@ -42,17 +45,24 @@
 
 	// -- STATES -- //
 
+	/** The state a click asked for, by step id, shown at once while the server answers (optimistic update). */
+	const optimistic = createOptimistic();
 	/** The open or closed choice of each phase card, by phase id, so "Jump to next step" can open one. */
 	let collapsedBy = $state<Record<string, boolean>>({});
 
 	// -- REACTIVE STATES -- //
 
 	const show = $derived(page.url.searchParams.get('show') === 'open' ? 'open' : 'all');
-	// Steps are recorded by agents (AFB-20261210-1221), so every state is the server's: the counts, the "Up next" row and the filter all follow it
+	// Every state comes through the optimistic holder, so a click shows at once: the counts, the "Up next" row and the filter all follow it
 	const phases = $derived(
 		detail.phases.map((ph) => {
-			const rows: Row[] = ph.steps;
+			const rows: Row[] = ph.steps.map((s) => ({
+				...s,
+				state: optimistic.stateOf(s.id, s.state)
+			}));
 			const open = rows.filter((r) => r.state === 'open');
+			// The filter follows what the server says is open, so a ticked step keeps its row until the server confirms it; the tick shows in the row itself
+			const openOnServer = new Set(ph.steps.filter((s) => s.state === 'open').map((s) => s.id));
 			return {
 				ph,
 				rows,
@@ -62,7 +72,7 @@
 				skipped: rows.filter((r) => r.state === 'waived' || r.state === 'superseded').length,
 				// A phase is finished when it has steps and none of them is open
 				finished: rows.length > 0 && open.length === 0,
-				shown: show === 'open' ? open : rows
+				shown: show === 'open' ? rows.filter((r) => openOnServer.has(r.id)) : rows
 			};
 		})
 	);
@@ -71,7 +81,39 @@
 	const totalSteps = $derived(phases.reduce((n, p) => n + p.counted, 0));
 	const doneSteps = $derived(phases.reduce((n, p) => n + p.done, 0));
 
+	// -- REACTIVE STATEMENTS -- //
+
+	// Lets go of a held tick once the server data carries the same value
+	$effect(() => {
+		const server: Record<string, string> = {};
+		for (const ph of detail.phases) for (const s of ph.steps) server[s.id] = s.state;
+		optimistic.confirm(server);
+	});
+
 	// -- FUNCTIONS -- //
+
+	/** Ticks or unticks a step by hand, the one plan write a person has (AFB-20261220-0325). */
+	async function toggle(s: Row) {
+		const to = s.state === 'done' ? 'open' : 'done';
+		const token = optimistic.start(s.id, to);
+		let moved: { to: string } | undefined;
+		try {
+			const r = await api<{ statusChanges?: { to: string }[] }>(
+				env.org,
+				`/items/${detail.item.ref}/record`,
+				{ body: { marks: [{ key: s.key, mark: to }] }, key: newKey() }
+			);
+			moved = r.statusChanges?.at(-1);
+		} catch (e) {
+			optimistic.fail(s.id, token);
+			toast.error(e instanceof ApiError ? e.message : 'That change was not saved.');
+			return;
+		}
+		// The save is done. The box shows the new state with no spinner until the refetch shows it, and a failed refetch is not a failed save
+		optimistic.settle(s.id, token);
+		toast.success(moved ? `Step saved. Status moved to ${moved.to.toLowerCase()}.` : 'Step saved.');
+		await env.onchanged().catch(() => undefined);
+	}
 
 	/** The filter lives in the address so a link keeps it, and it replaces the entry so Back does not step through it. */
 	function setShow(value: string) {
@@ -106,7 +148,15 @@
 		data-testid={testid}
 		data-state={s.state}
 	>
-		<StateMark state={s.state} label={`${s.key} ${s.text}`} class="mt-0.5" />
+		<StateMark
+			state={s.state}
+			label={`${s.key} ${s.text}`}
+			saving={optimistic.saving(s.id)}
+			onclick={env.canWrite && (s.state === 'open' || s.state === 'done')
+				? () => toggle(s)
+				: undefined}
+			class="mt-0.5"
+		/>
 		<span
 			class="min-w-10 shrink-0 rounded-[6px] px-2 py-0.5 text-center font-mono text-xs text-muted tabular-nums {isNext
 				? 'bg-surface'

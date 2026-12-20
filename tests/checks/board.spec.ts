@@ -105,22 +105,25 @@ test('M6 the item page: an agent records the plan, a person reads it and keeps t
 	await page.goto(`/acme/CKT/${made.ref}`);
 	await expect(page.getByTestId('page-title')).toHaveText('Board check item one');
 	await expect(page.getByTestId('item-status')).toContainText(/planned/i);
-	// The steps are read-only marks: no tick, no Waive, no Add a step, no Add a phase
-	await expect(page.getByRole('checkbox')).toHaveCount(0);
-	await expect(page.getByRole('img', { name: /1\.1 First step, open/ })).toBeVisible();
+	// A step can be ticked by hand (AFB-20261220-0325); there is still no Waive, no Add a step, no Add a phase
+	const first = page.getByRole('checkbox', { name: /1\.1 First step/ });
+	await expect(first).not.toBeChecked();
 	await expect(page.getByRole('button', { name: /Add a (step|phase)|Waive/ })).toHaveCount(0);
-	// A person's cookie cannot record a step
+	// A person's cookie cannot waive a step
 	expect(
 		(
 			await page.request.post(`${ACME}/items/${made.ref}/record`, {
-				data: { marks: [{ key: '1.1', mark: 'done' }] }
+				data: { marks: [{ key: '1.1', mark: 'waived', reason: 'no time' }] }
 			})
 		).status()
 	).toBe(403);
 	// The first done step moves it to in progress by itself
-	await record([{ key: '1.1', mark: 'done' }]);
+	await first.click();
+	// The box turns at once, so wait for the server's answer before reloading
+	await expect(page.getByText(/Step saved/)).toBeVisible();
+	await expect(first).toBeChecked();
 	await page.reload();
-	await expect(page.getByRole('img', { name: /1\.1 First step, done/ })).toBeVisible();
+	await expect(first).toBeChecked();
 	await expect(page.getByTestId('item-status')).toContainText(/in progress/i);
 	await expect(page.getByTestId('item-percent')).toContainText('50%');
 	// The last one moves it to in review
@@ -250,7 +253,7 @@ test('M6 permission denied is a panel that names the role, and a viewer sees no 
 	await page.goto('/acme/CKT/CKT-1');
 	await expect(page.getByTestId('page-title')).toBeVisible();
 	await expect(page.getByTestId('change-status')).toHaveCount(0);
-	// Steps are read-only marks for every person (AFB-20261210-1221)
+	// A viewer only reads the steps
 	await expect(page.getByRole('img', { name: /^1\.1 / })).toBeVisible();
 	await expect(page.getByRole('checkbox', { name: /1\.1/ })).toHaveCount(0);
 	// A viewer can still comment

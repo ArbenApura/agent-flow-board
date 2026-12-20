@@ -140,7 +140,8 @@ export async function handleApi(req: ApiRequest, deps: ApiDeps): Promise<ApiResp
 		const org = await orgForSlug(deps.handle, params.org, userId);
 		if (!org || (token && token.orgId !== org.id)) return fail(404, 'NOT_FOUND', 'Not found.');
 		// People read plan content; an agent writes it through the MCP or its token (AFB-20261210-1221). After the org check,
-		// so another org's path still answers 404 and says nothing about it
+		// so another org's path still answers 404 and says nothing about it. Ticking a step is the exception: the record route
+		// is not agentOnly and limits the person itself (AFB-20261220-0325)
 		if (route.agentOnly && !token)
 			return fail(
 				403,

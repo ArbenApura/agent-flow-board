@@ -151,12 +151,6 @@ describe('REST API', () => {
 		// A new item is named from the project key and the minute it was made in UTC
 		expect(ref).toMatch(/^API-\d{8}-\d{4}(-[a-z])?$/);
 		apiRef = ref;
-		// Steps are recorded by an agent with its token; the person's cookie is refused (AFB-20261210-1221)
-		const byPerson = await call('POST', `${base()}/items/${ref}/record`, {
-			as: 'member',
-			body: { marks: [{ key: '1.1', mark: 'done' }] }
-		});
-		expect(byPerson.status).toBe(403);
 		const agent = await call('POST', `${base()}/tokens`, {
 			as: 'member',
 			body: { name: 'recorder', permissions: ['read', 'write'] }
@@ -451,7 +445,6 @@ describe('REST API', () => {
 				'POST /orgs/{org}/evidence',
 				'POST /orgs/{org}/items/{item}/decisions',
 				'POST /orgs/{org}/items/{item}/phases',
-				'POST /orgs/{org}/items/{item}/record',
 				'POST /orgs/{org}/items/{item}/steps',
 				'POST /orgs/{org}/mockups/{id}/link',
 				'POST /orgs/{org}/screens',
@@ -474,9 +467,71 @@ describe('REST API', () => {
 		expect(
 			routes.find((r) => r.path === '/orgs/{org}/mockups/{id}/restore')?.agentOnly
 		).toBeFalsy();
-		expect(
-			JSON.stringify(buildOpenApi('http://x').paths['/orgs/{org}/items/{item}/record'])
-		).toContain('bearer');
+		// Ticking a step is the one plan write a person has, limited by the route itself (AFB-20261220-0325)
+		expect(routes.find((r) => r.path === '/orgs/{org}/items/{item}/record')?.agentOnly).toBeFalsy();
+	});
+
+	it('lets a person tick and untick a step by hand and nothing more', async () => {
+		const made = await call('POST', `${base()}/projects/API/items`, {
+			as: 'member',
+			body: { title: 'Ticked by hand', phases: PLAN.phases }
+		});
+		const ref = (made.body as { ref: string }).ref;
+		const minted = await call('POST', `${base()}/tokens`, {
+			as: 'member',
+			body: { name: 'ticker', permissions: ['read', 'write'] }
+		});
+		const token = (minted.body as { token: string }).token;
+		const path = `${base()}/items/${ref}/record`;
+		const tick = (body: unknown, as: keyof World['people'] = 'member') =>
+			call('POST', path, { as, body });
+		const states = async () => {
+			const got = await call('GET', `${base()}/items/${ref}`, { as: 'member' });
+			const { phases } = got.body as {
+				phases: { steps: { key: string; state: string }[] }[];
+			};
+			return Object.fromEntries(phases.flatMap((p) => p.steps).map((s) => [s.key, s.state]));
+		};
+
+		const done = await tick({ marks: [{ key: '1.1', mark: 'done' }] });
+		expect(done.status).toBe(200);
+		expect((done.body as { statusChanges: { to: string }[] }).statusChanges[0].to).toBe(
+			'IN PROGRESS'
+		);
+		expect((await tick({ marks: [{ key: '1.1', mark: 'open' }] })).status).toBe(200);
+		expect((await states())['1.1']).toBe('open');
+
+		// A step an agent finished can be unticked; one it waived cannot be touched
+		const recorded = await call('POST', path, {
+			token,
+			body: {
+				marks: [
+					{ key: '1.1', mark: 'done', evidence: { note: 'seen' } },
+					{ key: '1.2', mark: 'waived', reason: 'not needed' }
+				]
+			}
+		});
+		expect(recorded.status).toBe(200);
+		expect((await tick({ marks: [{ key: '1.1', mark: 'open' }] })).status).toBe(200);
+		const before = await states();
+		const ok = { key: '1.1', mark: 'done' };
+		for (const body of [
+			{ marks: [] },
+			{ marks: [ok], log: 'ticked it myself' },
+			{ log: 'only a line' },
+			{ marks: [{ ...ok, mark: 'waived', reason: 'no time' }] },
+			{ marks: [{ ...ok, mark: 'superseded', supersededBy: ref }] },
+			{ marks: [{ ...ok, reason: 'because' }] },
+			{ marks: [{ ...ok, evidence: { note: 'trust me' } }] },
+			// One refused mark refuses the whole call
+			{ marks: [ok, { key: '1.2', mark: 'open' }] },
+			{ marks: [ok, { key: '1.2', mark: 'done' }] }
+		]) {
+			const refused = await tick(body);
+			expect(refused.status, JSON.stringify(body)).toBe(403);
+		}
+		expect((await tick({ marks: [ok] }, 'viewer')).status).toBe(403);
+		expect(await states()).toEqual(before);
 	});
 
 	it('lets a person rename and share a plan but refuses the fields an agent writes', async () => {

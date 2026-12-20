@@ -29,6 +29,12 @@ export type RecordOptions = {
 	 * points set it true.
 	 */
 	agentGate?: boolean;
+	/**
+	 * True for a signed in person's own tick on the plan (the session cookie at the REST door): only done and open marks on
+	 * open or done steps, nothing else in the call, and no agent session is touched (AFB-20261220-0325). The door sets it,
+	 * never the actor kind, because ops callers build person contexts for every kind of mark.
+	 */
+	handTick?: boolean;
 };
 
 // -- CONSTANTS -- //
@@ -66,6 +72,24 @@ export const recordInput = z.object({
 
 // -- FUNCTIONS -- //
 
+const notByHand = () =>
+	new OpError(
+		'FORBIDDEN',
+		'By hand you can only tick or untick an open or done step. Everything else in a plan is written by agents. Ask your agent to change it.'
+	);
+
+/** True when the call is nothing but done and open marks, the whole of what a person may record by hand. */
+const isHandTick = (input: z.output<typeof recordInput>) =>
+	input.log === undefined &&
+	input.marks.length > 0 &&
+	input.marks.every(
+		(m) =>
+			(m.mark === 'done' || m.mark === 'open') &&
+			m.reason === undefined &&
+			m.supersededBy === undefined &&
+			m.evidence === undefined
+	);
+
 /**
  * Marks steps, recalculates the item, and applies the automatic status moves, all in one
  * transaction with the item row locked. A replayed requestId returns the stored result. `dryRun` shows the result and
@@ -81,12 +105,15 @@ export async function recordSteps(
 	const logChars = input.log ? [...input.log] : [];
 	const logCut = logChars.length > LOG_MAX;
 	const logText = logCut ? logChars.slice(0, LOG_MAX).join('') : (input.log ?? '');
+	// A hand tick is filed under no session, even when the call names one, so it never moves an agent's claim or joins its undo
+	if (options.handTick) ctx = { ...ctx, actor: { ...ctx.actor, sessionId: undefined } };
 	return await maybeDry(input.dryRun, ctx, (tx) =>
 		idempotent(ctx, tx, async () => {
 			const it = await findItem(tx, ctx, input.item, { lock: true });
 			await requireCap(tx, ctx, 'write', it.projectId);
 			await rateLimit(tx, ctx, 'write');
 			checkVersion(it, input.expectVersion);
+			if (options.handTick && !isHandTick(input)) throw notByHand();
 			// An agent on an older skill may still send a manual check key. The whole call is refused and nothing is recorded,
 			// so the message names the key and says to send the call again without it
 			const oldKeys = input.marks.filter((m) => MANUAL_KEY.test(m.key)).map((m) => m.key);
@@ -126,6 +153,8 @@ export async function recordSteps(
 					);
 				const row = steps.find((s) => s.key === m.key);
 				if (!row) throw new OpError('NOT_FOUND', `No step "${m.key}" on ${it.ref}.`);
+				// A waived or superseded step is an agent's record, so a hand never reopens or closes it
+				if (options.handTick && row.state !== 'open' && row.state !== 'done') throw notByHand();
 				if (row.state === m.mark) {
 					already.push(m.key);
 					continue;
@@ -267,12 +296,15 @@ export async function recordSteps(
 					}
 				}
 			}
-			const claim = await afterRecord(tx, ctx, it, {
-				finishedPhases,
-				nextPhase,
-				// A progress log line is a record too: the Stop hook accepts "one log line saying what changed", so the unrecorded edit count and its badge clear the same way
-				changedAny: changed.length > 0 || Boolean(input.log)
-			});
+			// A person's tick is not the agent's record: its claim and its unrecorded edit count stay as they are
+			const claim = options.handTick
+				? null
+				: await afterRecord(tx, ctx, it, {
+						finishedPhases,
+						nextPhase,
+						// A progress log line is a record too: the Stop hook accepts "one log line saying what changed", so the unrecorded edit count and its badge clear the same way
+						changedAny: changed.length > 0 || Boolean(input.log)
+					});
 			const [fresh] = await tx
 				.select({ version: item.version })
 				.from(item)
