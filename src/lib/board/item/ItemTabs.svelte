@@ -4,6 +4,7 @@
 	// IMPORTED TYPES
 	import type { ItemTab, ItemTabCounts } from '#lib/board/item/itemTabs.js';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
 	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import {
 		COUNTED_TABS,
@@ -65,7 +66,6 @@
 
 	// -- STATES -- //
 
-	let tabRow = $state<HTMLElement>();
 	// The clock the Activity time is read against, moved on once a minute so "5 min" does not stand still
 	let now = $state(Date.now());
 
@@ -76,28 +76,6 @@
 
 	// -- REACTIVE STATEMENTS -- //
 
-	// The active tab slides to the middle of its row, with the row's own scroll so the page never moves. A row that is not shown
-	// (display none, so no width) or that fits does nothing, and a resize of the row slides it again, so the copy that appears
-	// when the window grows is centred too
-	$effect(() => {
-		void active;
-		const row = tabRow;
-		if (!row) return;
-		const centre = () => {
-			const current = row.querySelector<HTMLElement>('[aria-current="page"]');
-			if (!current || row.clientWidth === 0 || row.scrollWidth <= row.clientWidth) return;
-			const left =
-				current.getBoundingClientRect().left -
-				row.getBoundingClientRect().left +
-				row.scrollLeft -
-				(row.clientWidth - current.offsetWidth) / 2;
-			row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-		};
-		centre();
-		const watch = new ResizeObserver(centre);
-		watch.observe(row);
-		return () => watch.disconnect();
-	});
 	$effect(() => {
 		if (!lastChange) return;
 		const tick = setInterval(() => (now = Date.now()), 60_000);
@@ -105,11 +83,11 @@
 	});
 </script>
 
-<!-- THE ROW SCROLLS SIDEWAYS WHEN IT DOES NOT FIT. A FADE OF THE SURFACE SHOWS AT THE EDGE WHERE IT CONTINUES -->
+<!-- THE ROW SCROLLS SIDEWAYS WHEN IT DOES NOT FIT. A FADE OF THE SURFACE SHOWS AT THE EDGE WHERE IT CONTINUES. THE OPEN TAB SITS IN THE MIDDLE, WITH THE ROW'S OWN SCROLL SO THE PAGE NEVER MOVES -->
 <div class="group/fade relative min-w-0">
 	<div
-		bind:this={tabRow}
 		use:scrollFade
+		use:centreActive={{ value: active }}
 		class="[scrollbar-width:none]! overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden"
 	>
 		<ul class="flex min-w-max gap-1">

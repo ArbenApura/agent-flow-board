@@ -46,16 +46,30 @@ export const STATUS_STYLE: Record<Status, { dot: string; top: string; rail: stri
 	REMOVED: { dot: 'bg-danger', top: 'border-t-danger', rail: 'bg-danger' }
 };
 
-/** The column widths of the list view, shared by its header and its rows so they line up. Smaller screens drop the wider columns. */
+/**
+ * The column widths of the list view, shared by its header and its rows so they line up. A phone (below sm) has no columns: a row is three
+ * lines. From sm the columns are reference, title, status and updated; progress joins from lg, made by from xl and area from 2xl, so the
+ * title keeps at least 200 px at 768 (640 wide), 1024 (896) and 1280 (1152): 640 - 40 padding - 36 gaps - 352 columns = 212.
+ */
 export const LIST_COLS = {
-	// Room for a stamped reference such as HAPR-20261017-0950-b (about 20 characters in mono); on a phone it wraps at its dashes
-	ref: 'w-40 shrink-0 max-sm:w-28',
-	status: 'w-32 shrink-0',
-	progress: 'w-44 shrink-0 max-lg:hidden',
-	area: 'w-40 shrink-0 max-md:hidden',
-	by: 'w-36 shrink-0 max-md:hidden',
-	updated: 'w-28 shrink-0 text-right max-sm:hidden'
+	// Room for a stamped reference such as HAPR-20261017-0950-b (about 20 characters in mono); it wraps at its dashes when it must
+	ref: 'min-w-0 sm:w-40 sm:shrink-0',
+	status: 'sm:w-28 sm:shrink-0',
+	progress: 'w-36 shrink-0 max-lg:hidden',
+	area: 'w-36 shrink-0 max-2xl:hidden',
+	by: 'w-36 shrink-0 max-xl:hidden',
+	updated: 'w-20 shrink-0 text-right max-sm:hidden'
 };
+
+/** The side padding and the gap between columns, for the header and the rows alike. */
+export const LIST_LINE = 'px-5 max-sm:px-4 sm:gap-3 lg:gap-4';
+
+/** A phone shows the list rows three lines tall. The same query and heights drive the row, the header and the virtual list. */
+export const LIST_NARROW_QUERY = '(max-width: 639px)';
+export const LIST_ROW_HEIGHT = { narrow: 96, wide: 72 } as const;
+/** The row height for a screen, from the narrow flag. */
+export const listRowHeight = (narrow: boolean) =>
+	narrow ? LIST_ROW_HEIGHT.narrow : LIST_ROW_HEIGHT.wide;
 
 // -- FUNCTIONS -- //
 

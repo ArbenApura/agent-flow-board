@@ -46,9 +46,9 @@ export const ROLE_ICON: Record<Role, Component<{ size?: number; class?: string }
 	guest: Link
 };
 
-/** The four columns of the people tables, from md up: person, role, access, more. The header line and every row use it, so they line up. */
+/** The four columns of the people tables, from md up: person, role, access, more. The header line and every row use it, so they line up. The person keeps 180 px and the access column gives way first. */
 export const TABLE_GRID =
-	'md:grid-cols-[minmax(0,1fr)_9rem_11rem_2.5rem] md:items-center md:gap-x-4';
+	'md:grid-cols-[minmax(11.25rem,1fr)_9rem_minmax(0,11rem)_2.5rem] md:items-center md:gap-x-4';
 /** One row of a people table. A flex wrap on a phone, the grid from md up. */
 export const TABLE_ROW = `flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-3 last:border-b-0 md:grid md:py-2.5 ${TABLE_GRID}`;
 

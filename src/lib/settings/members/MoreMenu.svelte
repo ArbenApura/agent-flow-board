@@ -27,7 +27,14 @@
 </script>
 
 <!-- THE MORE BUTTON OF A ROW AND ITS MENU. THE LAST COLUMN OF EVERY PEOPLE TABLE -->
-<Popover bind:open placement="bottom-end" role="menu" {label} offset={6} class="w-[272px]">
+<Popover
+	bind:open
+	placement="bottom-end"
+	role="menu"
+	{label}
+	offset={6}
+	class="w-[272px] max-w-[calc(100vw-32px)]"
+>
 	{#snippet trigger({ props, toggle })}
 		<button
 			type="button"

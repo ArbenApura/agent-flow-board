@@ -67,10 +67,10 @@
 	description="The browser your agents use to look at your app."
 >
 	<!-- A FULL-WIDTH CARD: THE POINTS SIT THREE ACROSS ON A WIDE SCREEN, TWO ON A TABLET, ONE ON A PHONE -->
-	<ul class="grid gap-x-6 gap-y-5 p-4 max-sm:p-3.5 sm:grid-cols-2 xl:grid-cols-3">
+	<ul class="grid grid-cols-1 gap-x-6 gap-y-5 p-4 max-sm:p-3.5 sm:grid-cols-2 xl:grid-cols-3">
 		{#each POINTS as p (p.title)}
 			{@const Icon = p.icon}
-			<li class="flex gap-3">
+			<li class="flex min-w-0 gap-3">
 				<Icon size={16} class="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
 				<span class="flex min-w-0 flex-col gap-0.5">
 					<span class="text-sm font-medium text-ink">{p.title}</span>

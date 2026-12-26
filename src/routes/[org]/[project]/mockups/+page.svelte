@@ -120,7 +120,7 @@
 	{:else}
 		<!-- ONE TOOLBAR CARD. THE SEARCH AND THE FILTERS, WITH THE VIEW SWITCH ON THE RIGHT, AS ON THE FORMER TASKS PAGE -->
 		<div class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2.5">
-			<div class="min-w-56 flex-1 sm:max-w-80">
+			<div class="min-w-48 flex-1 sm:max-w-80 sm:min-w-56">
 				<TextField
 					label="Search mockups"
 					icon={Search}
@@ -134,8 +134,15 @@
 			</div>
 			<Popover bind:open={filtersOpen} placement="bottom-start" role="dialog" label="Filters">
 				{#snippet trigger({ props, toggle: open })}
-					<Button variant="secondary" onclick={open} data-testid="filters-button" {...props}>
-						<Funnel size={16} /> Filters
+					<!-- ON A PHONE THE WORD IS READ OUT ONLY, SO THE SEARCH KEEPS ITS WHOLE PLACEHOLDER BESIDE THE ICON AND THE COUNT -->
+					<Button
+						variant="secondary"
+						class="max-sm:min-w-11 max-sm:px-3"
+						onclick={open}
+						data-testid="filters-button"
+						{...props}
+					>
+						<Funnel size={16} /> <span class="max-sm:sr-only">Filters</span>
 						{#if filters.scope !== 'all'}
 							<span
 								data-count
@@ -145,7 +152,7 @@
 						{/if}
 					</Button>
 				{/snippet}
-				<div class="w-64 p-2">
+				<div class="w-64 max-w-full p-2">
 					<p class="px-2.5 pt-1 pb-1 text-xs font-medium text-muted">Show</p>
 					{#each SCOPES as s (s)}
 						{@const on = filters.scope === s}
@@ -176,8 +183,10 @@
 					{/if}
 				</div>
 			</Popover>
-			<span class="ml-auto flex flex-wrap items-center gap-3">
+			<!-- ON A PHONE THE SWITCH TAKES ITS OWN ROW, ITS TWO OPTIONS EQUAL -->
+			<span class="ml-auto flex flex-wrap items-center gap-3 max-sm:ml-0 max-sm:w-full">
 				<SegmentedControl
+					class="max-sm:w-full max-sm:[&>button]:flex-1"
 					label="View"
 					value={filters.view}
 					options={VIEWS.map((v) => ({ value: v, label: VIEW_LABEL[v as MockupView] }))}
@@ -219,7 +228,11 @@
 						<a
 							href={`${base}/mockups/${m.id}`}
 							class="min-h-11 min-w-0 flex-1 cursor-pointer content-center text-sm font-medium text-ink hover:underline focus-visible:outline-2"
-							><span class="line-clamp-2 [overflow-wrap:anywhere]">{m.title}</span></a
+							><span class="line-clamp-2 [overflow-wrap:anywhere]">{m.title}</span>
+							<!-- BELOW md THE PLAN COLUMN IS GONE, SO THE PLAN IS NAMED UNDER THE TITLE AS THE CARDS DO -->
+							<span class="block truncate font-mono text-xs font-normal text-muted md:hidden"
+								>{m.plan?.ref ?? 'Not on a plan'}</span
+							></a
 						>
 						<span class="w-40 shrink-0 truncate font-mono text-xs text-muted max-md:hidden"
 							>{m.plan?.ref ?? 'Not on a plan'}</span

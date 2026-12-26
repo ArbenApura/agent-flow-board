@@ -333,7 +333,7 @@
 {#snippet itemChip(e: Row)}
 	{#if e.itemId && refs[e.itemId]}
 		<a
-			class="inline-block rounded-md border border-line bg-raised px-1.5 py-px font-mono text-xs whitespace-nowrap text-accent-text hover:underline"
+			class="relative inline-block rounded-md border border-line bg-raised px-1.5 py-px font-mono text-xs whitespace-nowrap text-accent-text hover:underline max-sm:before:absolute max-sm:before:-inset-x-1 max-sm:before:-inset-y-3"
 			href={`${linkBase ?? ''}/${refs[e.itemId]}`}>{refs[e.itemId]}</a
 		>
 	{/if}
@@ -398,8 +398,8 @@
 					<span class="font-medium text-ink">{capital(verbText(e.verb))}</span>
 				{:else}
 					<span class="font-medium text-ink">{actorName(e)}</span>
-					{#if viaTool(e)}{' '}<span class="text-muted">via {viaTool(e)}</span>{/if}
-					{' '}{verbText(e.verb)}
+					{#if viaTool(e)}<span class="text-muted">via {viaTool(e)}</span>{/if}
+					{verbText(e.verb)}
 				{/if}
 				{@render itemChip(e)}
 			</p>
@@ -436,10 +436,10 @@
 	<!-- THE TOOLBAR: A SEARCH, THE WHO FILTER WITH COUNTS, AND THE DATE RANGE -->
 	<div class="flex flex-col gap-3">
 		<div
-			class="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch"
+			class="flex min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch"
 			data-ref="activity-toolbar"
 		>
-			<div class="group relative min-w-0 flex-1 sm:basis-64">
+			<div class="group relative min-w-0 flex-1 basis-56 max-sm:basis-auto">
 				<Search
 					size={16}
 					aria-hidden="true"
@@ -452,13 +452,17 @@
 					autocomplete="off"
 					bind:value={query}
 					data-testid="activity-search"
-					class="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-10 text-sm text-ink shadow-[var(--elev-1)] placeholder:text-muted hover:border-muted focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent-soft focus-visible:outline-none max-sm:h-11"
+					class="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-10 text-sm text-ellipsis text-ink shadow-[var(--elev-1)] placeholder:text-muted hover:border-muted focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent-soft focus-visible:outline-none max-sm:h-11"
 				/>
 			</div>
-			<div class="flex min-w-0 items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+			<!-- THE FILTER AND THE DATE RANGE WRAP TO THEIR OWN ROWS IN A NARROW CARD. MIN-W-0 LETS THE SEGMENTED CONTROL SCROLL INSIDE ITSELF -->
+			<div
+				class="flex max-w-full min-w-0 flex-wrap items-center gap-2 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch"
+			>
 				<SegmentedControl
 					label="Who made the change"
 					bind:value={filter}
+					class="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1.5"
 					options={FILTERS.map((f) => ({
 						...f,
 						label: `${f.label} ${counts[f.value as keyof typeof counts]}`
@@ -470,7 +474,7 @@
 						icon={Calendar}
 						options={RANGES.map(({ value, label }) => ({ value, label }))}
 						bind:value={range}
-						class="sm:w-48"
+						class="max-w-full sm:w-48"
 					/>
 				{/if}
 			</div>
@@ -565,9 +569,9 @@
 										<span class="min-w-0 flex-1">
 											<span class="block text-sm">
 												<span class="font-medium text-ink">{actorName(first)}</span>
-												{#if viaTool(first)}{' '}<span class="text-muted">via {viaTool(first)}</span
+												{#if viaTool(first)}<span class="text-muted">via {viaTool(first)}</span
 													>{/if}
-												{' '}made {b.rows.length}
+												made {b.rows.length}
 												{b.rows.length === 1 ? 'change' : 'changes'}</span
 											>
 											<span
@@ -587,7 +591,7 @@
 											</span>
 										</span>
 									</button>
-									<div class="flex items-center gap-2 max-sm:w-full">
+									<div class="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full">
 										{#if linkBase}
 											<a
 												class="text-sm text-accent-text hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center"

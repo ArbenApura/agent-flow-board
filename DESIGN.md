@@ -119,7 +119,7 @@ A plan shows which of its four reviews (Plan, Code, Mockup, Screens) ran and whe
 
 - **Kind icons** are the plan's own tab icons: Plan `list-checks`, Code `code-xml`, Mockup `panels-top-left`, Screens `gallery-thumbnails`, at 14 px. The icon takes the state colour: `--success` clean, `--warning` open (findings left for the person), `--muted` stale with a 6 px `--warning` dot at its top right (the progress bar's height). Never the accent.
 - **On the plan page** a `Reviews` line (the label level, muted) sits under the percent of the summary band, and is a full width row of the band on a phone. A mark is a quiet 32 px chip: 1 px `--line` border on `--surface` that darkens to `--muted` on hover and while open (a board card's hover), the icon, the name in 13 / 500 ink, and for open a `--warning-soft` count; an invisible hit area takes it to 44 px. It opens a 288 px Popover with the facts (When, Critics, Found, Fixed, Left for you), the summary as plain text, what changed when stale, and a plain `Run this review` button for a writer.
-- **On a board card** the icons sit on the steps line after `N of M steps`, the time pushed right; **in a list row** they sit under the status label, so the 72 px row keeps its height. Icons only, each with its name and state as title and label.
+- **On a board card** the icons sit on the steps line after `N of M steps`, the time pushed right; **in a list row** they sit under the status label, so the 72 px row keeps its height (on a phone the row is 96 px and they sit beside the status label on its first line). Icons only, each with its name and state as title and label.
 - The marks inform and never block anything.
 
 ## Master and child plans
@@ -227,13 +227,28 @@ Screens are judged against these values. Sizes are CSS pixels. Desktop is 1440 w
 
 Spacing steps are 4, 8, 12, 16, 24, 32. Radius is 6 (chips and small controls), 8 (buttons and inputs), 12 (cards and screens), 999 (badges and switches). Touch targets are at least 44 px on a phone and 40 px on a desktop. Focus ring is 2 px `--accent` with 1 px offset.
 
+### Layouts and narrow screens (AFB-20261226-0212)
+
+| Layout  | Window      | What changes                                                                          |
+| ------- | ----------- | ------------------------------------------------------------------------------------- |
+| Phone   | below 640   | One column, 44 px targets, dialogs are bottom sheets, the menu is a drawer            |
+| Tablet  | 640 to 1023 | One column of content. The 64 px rail shows from 768, so that window leaves 640 px    |
+| Desktop | 1024 and up | A side column may sit beside the content (settings, documents, notes and child plans) |
+
+- **A side column starts at `lg` (1024), never at `md`.** Beside the rail a 240 px column leaves a tablet less room than a phone.
+- **What a person needs keeps its room.** A title, a name, a time and a status come before a chip, a path or a badge: those take the ellipsis first, with the full text in their title. A title never gets less than about 160 px. Badges, counts, dates and short labels stay on one line, because the page breaks a long word anywhere and a squeezed label breaks in the middle.
+- **A table drops columns** as the window narrows and is stacked rows on a phone. It never scrolls sideways. The registry list has reference, title, status and updated on a tablet, progress from 1024, made by from 1280 and area from 1536 (`LIST_COLS`).
+- **A sideways row** (tabs, chips) uses `scrollFade` for the fade where it continues and `centreActive` for its active item, which is in view on load and slides on a change. A `SegmentedControl` scrolls inside itself when it does not fit. Its buttons are 38 px high inside the 44 px control on a phone. The other exception to 44 px is a checklist box in a note: its label is 32 px wide and as high as its line, so it never covers the next one.
+- **The top bar** never grows. The page name is never cut, the organisation keeps up to 10rem beside the breadcrumb (16rem from 1280), a project or plan name takes the ellipsis, and search is its icon below 1024.
+- **Look at 360, 768 and 1024** as well as 390 and 1440: these are the widths where a layout has the least room.
+
 ### Container (ADR-003)
 
 One frame holds the navigation and every page: max width 1920 px including the gutters (it was 1440; AFB-20261111-1344), gutters 32 px on a desktop and 16 px on a phone, centred. The 64 px rail takes its share, so on a 1920 screen the frame is 1856 wide and the screen is filled edge to edge, on a 1600 screen it is 1536, and a screen up to 1504 looks as it did at 1440. It is `PageFrame` (`data-testid="page-frame"`; the navigation uses the same component as `nav-frame`). No page has its own width. A screen that reads best narrow keeps the frame and uses columns inside it. The page header (`PageHeader`) is the same on every page: title, one line of context, actions on the right. `tests/checks/frame.spec.ts` checks the left edge and width on every screen.
 
 ### Disclosure (ADR-004)
 
-A page does one job. Secondary actions live in a popover, creation in a modal or a drawer, detail in the side drawer, and long pages are split into tabs. Settings show one section at a time in a side tab column (`SettingsShell`, the tab is `?tab=<section id>`). Board filters are a Filters popover whose state is in the URL.
+A page does one job. Secondary actions live in a popover, creation in a modal or a drawer, detail in the side drawer, and long pages are split into tabs. Settings show one section at a time in a side tab column from 1024 px and a tab row below it (`SettingsShell`, the tab is `?tab=<section id>`). Board filters are a Filters popover whose state is in the URL.
 
 ### Overlay contract (ADR-010)
 

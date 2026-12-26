@@ -12,6 +12,7 @@
 	import { accessSummary } from './memberModel.js';
 	import { ROLE_LABEL, ROLES } from '#lib/shared/roles.js';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
 	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { cn } from '#lib/ui/cn.js';
 	import { askConfirm } from '#lib/ui/confirm.svelte.js';
@@ -77,7 +78,6 @@
 	/** The person whose role just changed, so their row tints for a moment. */
 	let flashId = $state<string | null>(null);
 	let flashTimer: ReturnType<typeof setTimeout> | undefined;
-	let tabRow = $state<HTMLElement>();
 
 	// -- REACTIVE STATES -- //
 
@@ -118,20 +118,6 @@
 	);
 
 	// -- REACTIVE STATEMENTS -- //
-
-	// The active tab slides to the middle of its row on a phone, with the row's own scroll so the page never moves
-	$effect(() => {
-		void activeTab;
-		const row = tabRow;
-		const current = row?.querySelector<HTMLElement>('[aria-selected="true"]');
-		if (!row || !current || row.scrollWidth <= row.clientWidth) return;
-		const left =
-			current.getBoundingClientRect().left -
-			row.getBoundingClientRect().left +
-			row.scrollLeft -
-			(row.clientWidth - current.offsetWidth) / 2;
-		row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-	});
 
 	// The drawer never stays open on nobody: a person who was removed meanwhile closes it
 	$effect(() => {
@@ -242,7 +228,7 @@
 
 	<!-- TABS: MEMBERS AND THE WAITING LIST -->
 	<div
-		bind:this={tabRow}
+		use:centreActive={{ value: activeTab }}
 		role="tablist"
 		aria-label="People"
 		class="-mt-1 flex [scrollbar-width:none]! gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-line [&::-webkit-scrollbar]:hidden"

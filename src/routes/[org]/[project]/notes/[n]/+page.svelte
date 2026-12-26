@@ -190,6 +190,24 @@
 
 	// -- FUNCTIONS -- //
 
+	/** Grows the title field to its text where field-sizing is not supported: on a new value, a new width and once the fonts are ready. */
+	function fitTitle(node: HTMLTextAreaElement, _value: string) {
+		const fit = () => {
+			if (CSS.supports('field-sizing', 'content')) return;
+			node.style.height = 'auto';
+			node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+		};
+		const later = () => requestAnimationFrame(fit);
+		const observer = new ResizeObserver(later);
+		observer.observe(node);
+		void document.fonts?.ready.then(fit);
+		later();
+		return {
+			update: later,
+			destroy: () => observer.disconnect()
+		};
+	}
+
 	const refresh = () => invalidate('afb:project');
 	const said = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 	const path = (suffix = '') => `/projects/${key}/notes/${note?.ref ?? ''}${suffix}`;
@@ -498,17 +516,18 @@
 		<!-- THE FOLDER TRAIL TAKES THE BACK LINE, AND A PERSON WHO CAN WRITE EDITS THE TITLE IN PLACE IN THE BAND (AFB-20261111-0805) -->
 		<PageHeader class="mb-2!" title={note.title} {context}>
 			{#snippet crumbs()}
-				<nav aria-label="Folder" class="flex min-w-0 flex-wrap items-center gap-1">
+				<!-- ONE LINE: EACH FOLDER NAME CUTS WITH AN ELLIPSIS INSIDE THE WIDTH. THE LINKS STAY BLOCK ITEMS, SINCE inline-flex WOULD DROP THE ELLIPSIS -->
+				<nav aria-label="Folder" class="flex max-w-full min-w-0 items-center gap-1">
 					<a
 						href={notesHref(base, 'all')}
-						class="cursor-pointer text-accent-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
-						>Notes</a
+						class="shrink-0 cursor-pointer text-accent-text hover:underline max-sm:py-3">Notes</a
 					>
 					{#each trail as c (c.id)}
-						<span class="text-muted" aria-hidden="true">/</span>
+						<span class="shrink-0 text-muted" aria-hidden="true">/</span>
 						<a
 							href={notesHref(base, c.id)}
-							class="max-w-48 cursor-pointer truncate text-accent-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+							title={c.name}
+							class="max-w-48 min-w-0 cursor-pointer truncate text-accent-text hover:underline max-sm:py-3"
 							>{c.name}</a
 						>
 					{/each}
@@ -516,18 +535,37 @@
 			{/snippet}
 			{#snippet heading()}
 				{#if data.canWrite && session}
-					<input
+					<!-- A TEXTAREA OF ONE ROW THAT GROWS WITH ITS TEXT, SO A LONG TITLE WRAPS AT A WORD INSTEAD OF BEING CUT -->
+					<textarea
 						aria-label="Title"
+						rows="1"
 						bind:value={titleDraft}
 						maxlength={200}
-						oninput={titleTyped}
+						oninput={(e) => {
+							// A typed or pasted line break becomes one space
+							if (/[\r\n]/.test(e.currentTarget.value)) {
+								e.currentTarget.value = e.currentTarget.value.replace(/\s*[\r\n]+\s*/g, ' ');
+								titleDraft = e.currentTarget.value;
+							}
+							titleTyped();
+						}}
+						onkeydown={(e) => {
+							// Enter saves and leaves the field; it never adds a line break
+							if (e.key !== 'Enter' || e.isComposing) return;
+							e.preventDefault();
+							flushTitle();
+							e.currentTarget.blur();
+						}}
 						onblur={() => {
+							// A pasted line break becomes one space
+							if (/[\r\n]/.test(titleDraft)) titleDraft = titleDraft.replace(/\s*[\r\n]+\s*/g, ' ');
 							// An emptied title is never saved, so leaving the field shows the saved one again
 							if (!titleDraft.trim()) titleDraft = titleSent;
 						}}
+						use:fitTitle={titleDraft}
 						data-testid="note-title"
-						class="-mx-2 block w-[calc(100%+1rem)] min-w-0 rounded-lg border border-transparent bg-transparent px-2 font-semibold tracking-tight text-ink transition-[border-color,box-shadow] duration-150 hover:border-line focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent-soft focus-visible:outline-none motion-reduce:transition-none"
-					/>
+						class="-mx-2 block [field-sizing:content] w-[calc(100%+1rem)] min-w-0 resize-none overflow-hidden rounded-lg border border-transparent bg-transparent px-2 font-semibold tracking-tight text-ink transition-[border-color,box-shadow] duration-150 hover:border-line focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent-soft focus-visible:outline-none motion-reduce:transition-none"
+					></textarea>
 				{:else}
 					{note.title}
 				{/if}

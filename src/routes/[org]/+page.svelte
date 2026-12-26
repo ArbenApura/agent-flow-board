@@ -188,7 +188,8 @@
 				class="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2.5"
 				data-testid="projects-toolbar"
 			>
-				<div class="min-w-56 flex-1 sm:max-w-80">
+				<!-- ON A PHONE THE SEARCH HAS THE FIRST ROW TO ITSELF, THEN SORT AND THE VIEW SHARE THE SECOND -->
+				<div class="flex-1 max-sm:basis-full sm:max-w-80 sm:min-w-56">
 					<TextField
 						label="Find a project"
 						icon={Search}
@@ -291,10 +292,11 @@
 				<li class="relative" style="--i:{i}">
 					<a
 						href={`/${data.org.slug}/${o.project.key}`}
-						class="lift flex h-full min-h-11 flex-col gap-3 rounded-xl border border-line bg-surface p-4 pr-14 shadow-[var(--elev-1)] after:absolute after:inset-0 after:rounded-xl hover:bg-raised"
+						class="lift flex h-full min-h-11 flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-[var(--elev-1)] after:absolute after:inset-0 after:rounded-xl hover:bg-raised"
 						data-card
 					>
-						<span class="flex items-center gap-2">
+						<!-- ONLY THIS LINE KEEPS ROOM FOR THE PIN, SO THE BAR AND THE COUNTS USE THE CARD'S FULL WIDTH -->
+						<span class="flex items-center gap-2 pr-10">
 							<ProjectTile
 								id={o.project.id}
 								projectKey={o.project.key}
@@ -304,7 +306,9 @@
 							<span class="font-mono text-xs text-muted">{o.project.key}</span>
 							{#if o.running > 0}<Badge tone="running">{o.running} running</Badge>{/if}
 						</span>
-						<span class="text-base leading-6 font-semibold">{o.project.name}</span>
+						<span class="text-base leading-6 font-semibold [overflow-wrap:anywhere]"
+							>{o.project.name}</span
+						>
 						<span
 							class="flex h-2 w-full overflow-hidden rounded-full bg-raised"
 							role="img"

@@ -4,6 +4,8 @@
 	// IMPORTED ENVS
 	import { invalidate } from '$app/navigation';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
+	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import { ApiError, api } from '#lib/board/api.js';
 	import { cn } from '#lib/ui/cn.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -272,45 +274,60 @@
 {:else}
 	<div class="flex flex-col gap-3" data-testid="trash-list-wrap">
 		<!-- KIND TILES: THEY ARE ALSO THE FILTER -->
-		<div
-			role="group"
-			aria-label="What is in the trash"
-			class="-mx-1 flex min-w-0 [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1 py-1.5 xl:overflow-visible [&::-webkit-scrollbar]:hidden"
-			data-testid="trash-kinds"
-		>
-			{#each KINDS as x (x.k)}
-				{@const on = kind === x.k}
-				<button
-					type="button"
-					aria-pressed={on}
-					onclick={() => (kind = x.k)}
-					class={cn(
-						'flex min-h-[68px] min-w-[124px] shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left shadow-[var(--elev-1)] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:min-h-14 xl:min-w-0 xl:flex-1',
-						on
-							? 'border-accent bg-accent-soft ring-4 ring-accent-soft'
-							: 'border-line bg-surface hover:bg-raised/60'
-					)}
-				>
-					<span
+		<div class="group/fade relative min-w-0">
+			<div
+				role="group"
+				aria-label="What is in the trash"
+				use:scrollFade
+				use:centreActive={{ value: kind, selector: '[aria-pressed="true"]' }}
+				class="-mx-1 flex min-w-0 [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-1 py-1.5 xl:overflow-visible [&::-webkit-scrollbar]:hidden"
+				data-testid="trash-kinds"
+			>
+				{#each KINDS as x (x.k)}
+					{@const on = kind === x.k}
+					<button
+						type="button"
+						aria-pressed={on}
+						onclick={() => (kind = x.k)}
 						class={cn(
-							'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border',
-							on ? 'border-accent/35 bg-accent text-accent-ink' : 'border-line bg-raised text-muted'
+							'flex min-h-[68px] min-w-[124px] shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2.5 text-left shadow-[var(--elev-1)] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:min-h-14 xl:min-w-0 xl:flex-1',
+							on
+								? 'border-accent bg-accent-soft ring-4 ring-accent-soft'
+								: 'border-line bg-surface hover:bg-raised/60'
 						)}
-						aria-hidden="true"><x.icon size={18} /></span
 					>
-					<span class="flex min-w-0 flex-col leading-tight">
 						<span
 							class={cn(
-								'text-xl font-semibold tracking-tight tabular-nums',
-								on ? 'text-accent-text' : 'text-ink'
-							)}>{counts[x.k]}</span
+								'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border',
+								on
+									? 'border-accent/35 bg-accent text-accent-ink'
+									: 'border-line bg-raised text-muted'
+							)}
+							aria-hidden="true"><x.icon size={18} /></span
 						>
-						<span class={cn('truncate text-xs', on ? 'text-accent-text' : 'text-muted')}
-							>{x.label}</span
-						>
-					</span>
-				</button>
-			{/each}
+						<span class="flex min-w-0 flex-col leading-tight">
+							<span
+								class={cn(
+									'text-xl font-semibold tracking-tight tabular-nums',
+									on ? 'text-accent-text' : 'text-ink'
+								)}>{counts[x.k]}</span
+							>
+							<span class={cn('truncate text-xs', on ? 'text-accent-text' : 'text-muted')}
+								>{x.label}</span
+							>
+						</span>
+					</button>
+				{/each}
+			</div>
+			<!-- FADES SHOW THAT THE ROW CONTINUES SIDEWAYS BELOW XL -->
+			<span
+				class="pointer-events-none absolute inset-y-0 -left-1 w-6 bg-[linear-gradient(to_right,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-start]/fade:opacity-100 motion-reduce:transition-none xl:hidden"
+				aria-hidden="true"
+			></span>
+			<span
+				class="pointer-events-none absolute inset-y-0 -right-1 w-8 bg-[linear-gradient(to_left,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-end]/fade:opacity-100 motion-reduce:transition-none xl:hidden"
+				aria-hidden="true"
+			></span>
 		</div>
 
 		{#if expiring > 0}

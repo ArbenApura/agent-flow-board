@@ -35,7 +35,7 @@
 	{...rest}
 >
 	{#if lead}<span class="inline-flex shrink-0 items-center">{@render lead()}</span>{/if}
-	<!-- THE TEXT KEEPS AT LEAST 10rem, SO ON A PHONE A WIDE TRAIL WRAPS UNDER THE TEXT INSTEAD OF SQUEEZING IT TO NOTHING -->
+	<!-- THE TEXT KEEPS AT LEAST 10rem, SO ON A PHONE A WIDE TRAIL WRAPS UNDER THE TEXT, KEPT ON THE RIGHT, INSTEAD OF SQUEEZING IT TO NOTHING -->
 	<div class="min-w-40 flex-1 text-sm">{@render children()}</div>
-	{#if trail}<div class="flex shrink-0 flex-wrap items-center gap-2">{@render trail()}</div>{/if}
+	{#if trail}<div class="ml-auto flex shrink-0 items-center gap-2">{@render trail()}</div>{/if}
 </li>

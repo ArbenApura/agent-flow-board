@@ -100,7 +100,10 @@
 				bind:value={password}
 			>
 				{#snippet labelEnd()}
-					<a href="/reset" class="text-xs font-medium text-accent-text hover:underline"
+					<a
+						href="/reset"
+						data-expanded-hit
+						class="relative text-xs font-medium text-accent-text before:absolute before:-inset-x-2 before:-inset-y-3.5 before:content-[''] hover:underline"
 						>Forgot your password?</a
 					>
 				{/snippet}

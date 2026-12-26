@@ -35,7 +35,10 @@
 		<div class="mt-6 mb-6 h-24 rounded-2xl border border-line bg-band"></div>
 		{#if kind === 'board'}
 			<!-- THE TOOLBAR CARD AND THE STATUS COLUMNS OF THE REGISTRY: FIVE, THE FIFTH BEHIND THE ARROWS UNTIL A 1640 WINDOW (AFB-20261111-1344) -->
-			<div class="mb-4 h-[58px] rounded-xl border border-line bg-surface"></div>
+			<!-- THE TOOLBAR CARD IS ONE LINE FROM xl, TWO LINES FROM sm AND FOUR ON A PHONE -->
+			<div
+				class="mb-4 h-[58px] rounded-xl border border-line bg-surface max-xl:h-[108px] max-sm:h-[220px]"
+			></div>
 			<div
 				class="grid auto-cols-[max(290px,calc((100%-42px)/4))] grid-flow-col gap-3.5 overflow-hidden max-md:auto-cols-auto max-md:grid-flow-row min-[1640px]:auto-cols-[calc((100%-56px)/5)]"
 			>

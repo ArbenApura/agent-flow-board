@@ -609,7 +609,7 @@
 						<ZoomOut size={18} aria-hidden="true" />
 					</Button>
 					<span
-						class="min-w-14 shrink-0 text-center text-sm font-medium [font-variant-numeric:tabular-nums]"
+						class="min-w-14 shrink-0 text-center text-sm font-medium [font-variant-numeric:tabular-nums] max-sm:hidden"
 						>{percent}%</span
 					>
 					<Button variant="subtle" iconOnly aria-label="Zoom in" onclick={() => zoomCentre(1.25)}>
@@ -773,8 +773,12 @@
 					<ChevronRight size={16} aria-hidden="true" />
 				</Button>
 			</div>
+			<!-- ON A PHONE THE CHOICE OF CAPTURE AND CLOSE TAKE THEIR OWN ROW. CLOSE ALONE STAYS BESIDE THE ARROWS -->
 			<div
-				class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:ml-0 max-sm:w-full max-sm:justify-between"
+				class={cn(
+					'ml-auto flex flex-wrap items-center justify-end gap-2',
+					both && !comparing && 'max-sm:ml-0 max-sm:w-full max-sm:justify-between'
+				)}
 			>
 				{#if both && !comparing}
 					<SegmentedControl

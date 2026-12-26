@@ -177,7 +177,7 @@
 						class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3.5 py-3 last:border-b-0"
 						data-testid="note-version"
 					>
-						<span class="min-w-0 flex-1">
+						<span class="min-w-40 flex-1">
 							<span class="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
 								<span class="min-w-0 break-words">{v.title}</span>
 								{#if v.cause === 'restore'}<Badge>Restore</Badge>{/if}

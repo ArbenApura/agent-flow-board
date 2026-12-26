@@ -72,7 +72,8 @@
 	}
 </script>
 
-<div class={cn('flex flex-col gap-1', extra)}>
+<!-- THE FIELD MAY BE NARROWER THAN ITS TAGS: THEY WRAP, AND THE TYPING ROOM TAKES ITS OWN LINE SO ITS HINT IS NEVER CUT -->
+<div class={cn('flex min-w-0 flex-col gap-1', extra)}>
 	<label for={uid} class="text-xs font-medium text-muted">{label}</label>
 	<div
 		class={cn(
@@ -107,7 +108,7 @@
 			onblur={add}
 			{placeholder}
 			{disabled}
-			class="h-8 min-w-24 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+			class="h-8 w-full min-w-44 flex-1 basis-44 bg-transparent text-sm text-ink outline-none placeholder:text-muted max-sm:h-11"
 			aria-invalid={error ? 'true' : undefined}
 		/>
 	</div>

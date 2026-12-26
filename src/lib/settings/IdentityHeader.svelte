@@ -23,7 +23,8 @@
 <!-- WHOSE SETTINGS THESE ARE, AT THE TOP OF THE FIRST SECTION. A PICTURE, A NAME, ONE QUIET LINE AND A FEW BADGES -->
 <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-raised/50 p-3">
 	<span class="inline-flex shrink-0">{@render lead()}</span>
-	<div class="min-w-0 flex-1">
+	<!-- THE NAME KEEPS 10 REM, SO ON A PHONE THE BADGES WRAP BELOW IT INSTEAD OF CUTTING IT -->
+	<div class="min-w-40 flex-1">
 		<div class="truncate text-sm font-semibold text-ink">{title}</div>
 		{#if subtitle}<div class="truncate text-xs text-muted">{subtitle}</div>{/if}
 	</div>

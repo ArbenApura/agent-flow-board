@@ -141,7 +141,7 @@
 			data-testid="project-key"
 		/>
 		{#if error}<p class="text-sm text-danger" role="alert">{error}</p>{/if}
-		<div class="flex justify-end gap-2">
+		<div class="flex flex-wrap justify-end gap-2">
 			<Button onclick={onclose} disabled={busy}>Cancel</Button>
 			<Button
 				type="submit"

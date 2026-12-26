@@ -67,13 +67,14 @@
 	);
 	const classes = $derived(
 		cn(
-			'press relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg border text-sm font-medium whitespace-nowrap select-none',
+			// An icon keeps its size when the label takes the room, so it never fades to a dot in a narrow button
+			'press relative inline-flex cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-lg border text-sm font-medium whitespace-nowrap select-none [&_svg]:shrink-0',
 			'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
 			'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
 			iconOnly
 				? size === 'sm'
-					? 'size-8 p-0 max-sm:size-11'
-					: 'size-10 p-0 max-sm:size-11'
+					? 'size-8 shrink-0 p-0 max-sm:size-11'
+					: 'size-10 shrink-0 p-0 max-sm:size-11'
 				: size === 'sm'
 					? 'h-8 px-3 max-sm:h-11'
 					: 'h-10 px-4 max-sm:h-11',

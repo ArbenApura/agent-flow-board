@@ -127,7 +127,7 @@
 	role="dialog"
 	label="Switch organisation"
 	offset={12}
-	anchorClass="min-w-0"
+	anchorClass="min-w-0 md:shrink-0"
 >
 	{#snippet trigger({ props, toggle })}
 		<button
@@ -144,7 +144,8 @@
 			<span class="flex shrink-0" data-testid={here?.logo ? 'org-logo' : undefined}>
 				<OrgTile name={here?.name ?? current} logo={here?.logo} palette={here?.palette} />
 			</span>
-			<span class="truncate max-sm:max-w-[34vw]" data-testid="org-name"
+			<!-- THE NAME KEEPS ITS WIDTH UP TO 10 REM BESIDE THE BREADCRUMB. ON A PHONE IT TAKES THE ROOM THE BUTTONS LEAVE -->
+			<span class="truncate md:max-w-40 xl:max-w-64" data-testid="org-name"
 				>{here?.name ?? current}</span
 			>
 			<ChevronsUpDown size={16} class="shrink-0 text-muted" />
@@ -167,7 +168,7 @@
 						type="text"
 						aria-label="Filter organisations"
 						placeholder="Filter organisations"
-						class="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+						class="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent max-sm:h-11"
 						data-testid="org-switcher-filter"
 					/>
 				</div>

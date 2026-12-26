@@ -74,10 +74,10 @@
 					</Button>
 					<a
 						href="/"
-						class="flex min-w-0 items-center gap-2.5 text-base font-semibold text-ink md:hidden"
+						class="flex min-w-0 items-center gap-2.5 text-base font-semibold text-ink max-sm:min-h-11 md:hidden"
 					>
-						<Mark size={24} />
-						<span class="truncate max-sm:max-w-[34vw]">Agent Flow Board</span>
+						<Mark size={24} class="shrink-0" />
+						<span class="truncate">Agent Flow Board</span>
 					</a>
 					<nav
 						class="flex min-w-0 items-center gap-2 text-sm max-md:hidden"
@@ -86,9 +86,9 @@
 						<span class="truncate font-semibold text-ink" aria-current="page">{crumb}</span>
 					</nav>
 
-					<div class="ml-auto flex items-center gap-2">
+					<div class="ml-auto flex shrink-0 items-center gap-2">
 						<ThemeToggle />
-						<div class="max-md:hidden">
+						<div class="flex max-md:hidden">
 							<Popover
 								bind:open={account}
 								placement="bottom-end"

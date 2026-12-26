@@ -17,8 +17,11 @@
 	import {
 		BOARD_COLUMNS,
 		LIST_COLS,
+		LIST_LINE,
+		LIST_NARROW_QUERY,
 		STATUS_STYLE,
 		VIEWS,
+		listRowHeight,
 		type Status,
 		type View
 	} from '#lib/board/status.js';
@@ -68,6 +71,8 @@
 	let newOpen = $state(false);
 	/** A phone gets taller rows, the same as the other lists. */
 	let narrow = $state(false);
+	/** The height of the window, to know whether the list view scrolls inside itself. */
+	let windowHeight = $state(0);
 	/** The item the Continue with dialog is open for. */
 	let continueRow = $state<ItemRow | null>(null);
 	let continueOpen = $state(false);
@@ -80,6 +85,10 @@
 
 	// -- REACTIVE STATES -- //
 
+	// The list is as tall as its rows up to 70% of the window. Past that it scrolls, and its column heads keep the room of its scrollbar
+	const listScrolls = $derived(
+		windowHeight > 0 && (data.list?.total ?? 0) * listRowHeight(narrow) > windowHeight * 0.7
+	);
 	const summary = $derived(data.summary);
 	const org = $derived(page.params.org ?? '');
 	const key = $derived(page.params.project ?? '');
@@ -332,7 +341,7 @@
 	});
 
 	$effect(() => {
-		const query = matchMedia('(max-width: 639px)');
+		const query = matchMedia(LIST_NARROW_QUERY);
 		const update = () => (narrow = query.matches);
 		update();
 		query.addEventListener('change', update);
@@ -362,6 +371,8 @@
 		cursor = data.list?.nextCursor ?? null;
 	});
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 <svelte:head><title>{summary?.project.name ?? 'Project'}</title></svelte:head>
 
@@ -420,7 +431,8 @@
 	<div
 		class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2.5"
 	>
-		<div class="min-w-56 flex-1 sm:max-w-80">
+		<!-- PHONE: SEARCH AND FILTERS, WHOSE PLANS, CHILD PLANS, VIEW, EACH ROW FULL WIDTH. FROM sm TO xl: SEARCH, FILTERS AND THE VIEW SWITCH ON ONE LINE, THEN WHOSE PLANS AND CHILD PLANS. FROM xl EVERYTHING FITS ONE LINE IN THE WRITTEN ORDER -->
+		<div class="min-w-0 flex-1 sm:max-w-80 sm:min-w-56 sm:max-xl:order-1">
 			<TextField
 				label="Filter by title or reference"
 				icon={Search}
@@ -433,10 +445,23 @@
 			/>
 		</div>
 		<!-- ONE FILTERS BUTTON. THE STATUSES AND STREAMS LIVE IN A SMALL LIST, SO THE TOOLBAR STAYS CALM -->
-		<Popover bind:open={filtersOpen} placement="bottom-start" role="dialog" label="Filters">
+		<Popover
+			bind:open={filtersOpen}
+			placement="bottom-start"
+			role="dialog"
+			label="Filters"
+			anchorClass="sm:max-xl:order-2"
+		>
 			{#snippet trigger({ props, toggle })}
-				<Button variant="secondary" onclick={toggle} data-testid="filters-button" {...props}>
-					<Funnel size={16} /> Filters
+				<!-- ON A PHONE THE BUTTON IS THE ICON AND THE COUNT, THE WORD STAYS FOR SCREEN READERS -->
+				<Button
+					variant="secondary"
+					onclick={toggle}
+					data-testid="filters-button"
+					class="max-sm:min-w-11 max-sm:px-2.5"
+					{...props}
+				>
+					<Funnel size={16} /> <span class="max-sm:sr-only">Filters</span>
 					{#if activeFilters}
 						<span
 							data-count
@@ -446,11 +471,8 @@
 					{/if}
 				</Button>
 			{/snippet}
-			<!-- THE LIST SCROLLS INSIDE ITSELF, SO IT NEVER RUNS OFF A PHONE -->
-			<div
-				class="max-h-[min(34rem,calc(100dvh-160px))] w-64 overflow-y-auto overscroll-contain p-2"
-				data-testid="filters-panel"
-			>
+			<!-- THE POPOVER PANEL SCROLLS (24REM AT MOST), SO THIS LIST HAS NO SCROLL OF ITS OWN. IT NEVER RUNS OFF A PHONE -->
+			<div class="w-64 max-w-full p-2" data-testid="filters-panel">
 				{#if who && who.people.length}
 					<p class="px-2.5 pt-1 pb-1 text-xs font-medium text-muted">Made by one of these people</p>
 					{#each who.people as p (p.userId)}
@@ -564,7 +586,7 @@
 				{/if}
 			</div>
 		</Popover>
-		<!-- ONE CLICK FOR THE MOST COMMON QUESTION: ALL PLANS, MINE OR OTHERS. ON A PHONE IT TAKES ITS OWN ROW -->
+		<!-- ONE CLICK FOR THE MOST COMMON QUESTION: ALL PLANS, MINE OR OTHERS. ON A PHONE IT TAKES ITS OWN FULL ROW -->
 		<SegmentedControl
 			label="Whose plans"
 			value={scope}
@@ -574,7 +596,7 @@
 				{ value: 'others', label: 'Others', count: who?.others ?? 0 }
 			]}
 			onchange={setScope}
-			class="max-sm:order-last max-sm:w-full max-sm:[&>button]:flex-1"
+			class="max-sm:w-full sm:max-xl:order-4 max-sm:[&>button]:flex-1"
 		/>
 		<!-- CHILD PLANS ARE FOLDED INTO THEIR MASTER, OR EVERY PLAN IS SHOWN ON ITS OWN. THE CHOICE LIVES IN THE ADDRESS -->
 		<SegmentedControl
@@ -585,14 +607,15 @@
 				{ value: 'show', label: 'Shown' }
 			]}
 			onchange={setChildren}
-			class="max-sm:w-full max-sm:[&>button]:flex-1"
+			class="max-sm:w-full sm:max-xl:order-5 max-sm:[&>button]:flex-1"
 		/>
-		<span class="ml-auto flex flex-wrap items-center gap-3 max-sm:ml-0 max-sm:w-full">
+		<span class="ml-auto flex items-center max-sm:ml-0 max-sm:w-full sm:max-xl:order-3">
 			<SegmentedControl
 				label="View"
 				value={data.view}
 				options={VIEWS.map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
 				onchange={(v) => go({ view: v === 'board' ? null : v })}
+				class="max-sm:w-full max-sm:[&>button]:flex-1"
 			/>
 		</span>
 	</div>
@@ -621,7 +644,10 @@
 							? ', every child plan shown'
 							: ''}.
 				{/if}
-				{canWrite ? 'Drag a card to another column to change its status.' : ''}
+				<!-- DRAGGING NEEDS A MOUSE AND SIDE BY SIDE COLUMNS: IT IS HIDDEN ON A TOUCH SCREEN AND BELOW md WHERE THE COLUMNS STACK -->
+				{#if canWrite}<span class="max-md:hidden [@media(hover:none)]:hidden"
+						>Drag a card to another column to change its status.</span
+					>{/if}
 			</p>
 			<!-- CAROUSEL ARROWS. ONLY WHEN THE COLUMNS DO NOT ALL FIT -->
 			<div class={atStart && atEnd ? 'hidden' : 'flex gap-1 max-md:hidden'}>
@@ -699,10 +725,10 @@
 		<div class="grid grid-cols-1 gap-6 md:grid-cols-2" data-testid="area-groups">
 			{#each data.areas as a (a.stream + '/' + a.scope)}
 				<section class="flex flex-col gap-3" aria-label={`${a.stream} ${a.scope}`}>
-					<h2 class="flex items-center justify-between text-lg font-semibold">
-						<span>{a.stream} <span class="text-muted">/</span> {a.scope}</span>
+					<h2 class="flex items-center justify-between gap-3 text-lg font-semibold">
+						<span class="min-w-0">{a.stream} <span class="text-muted">/</span> {a.scope}</span>
 						<a
-							class="text-sm font-normal text-accent-text hover:underline"
+							class="shrink-0 text-sm font-normal whitespace-nowrap text-accent-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
 							href={`${base}?view=list&stream=${encodeURIComponent(a.stream)}&scope=${encodeURIComponent(a.scope)}&children=${data.filters.children}${personQuery ? '&' + personQuery : ''}`}
 							>{a.total} items</a
 						>
@@ -742,9 +768,11 @@
 				{whyText}
 			</div>
 			<div class="overflow-hidden rounded-xl border border-line bg-surface">
-				<!-- COLUMN HEADINGS, ON THE SAME WIDTHS AS THE ROWS -->
+				<!-- COLUMN HEADINGS, ON THE SAME WIDTHS AS THE ROWS. WHILE THE LIST SCROLLS THEY KEEP THE ROOM OF ITS SCROLLBAR, SO THEY STILL LINE UP -->
 				<div
-					class="flex items-center gap-4 border-b border-line bg-raised px-5 py-2 text-badge font-bold tracking-wider text-muted uppercase max-sm:px-4"
+					class={'hidden items-center overflow-hidden border-b border-line bg-raised py-2 text-badge font-bold tracking-wider text-muted uppercase sm:flex ' +
+						(listScrolls ? '[scrollbar-gutter:stable] ' : '') +
+						LIST_LINE}
 					aria-hidden="true"
 				>
 					<span class={LIST_COLS.ref}>Item</span>
@@ -756,11 +784,11 @@
 					<span class={LIST_COLS.updated}>Updated</span>
 				</div>
 				<!-- THE LIST IS AS TALL AS ITS ROWS UP TO 70% OF THE SCREEN, A RUNTIME HEIGHT -->
-				<div style="height:min({data.list.total * (narrow ? 96 : 72)}px, 70dvh);">
+				<div style="height:min({data.list.total * listRowHeight(narrow)}px, 70dvh);">
 					<VirtualList
 						items={listItems}
 						total={data.list.total}
-						rowHeight={narrow ? 96 : 72}
+						rowHeight={listRowHeight(narrow)}
 						keyOf={(r) => r.id}
 						label={`${data.list.total.toLocaleString('en')} items`}
 						class="h-full"

@@ -459,14 +459,15 @@
 							>
 								<a
 									href={hrefFor('all')}
-									class="shrink-0 cursor-pointer hover:text-ink hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+									class="shrink-0 cursor-pointer hover:text-ink hover:underline max-sm:py-3.5"
 									>Notes</a
 								>
 								<span aria-hidden="true">/</span>
 								{#each trail.slice(0, -1) as c (c.id)}
 									<a
 										href={hrefFor(c.id)}
-										class="max-w-48 cursor-pointer truncate hover:text-ink hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+										title={c.name}
+										class="max-w-48 min-w-0 cursor-pointer truncate hover:text-ink hover:underline max-sm:py-3.5"
 										>{c.name}</a
 									>
 									<span aria-hidden="true">/</span>

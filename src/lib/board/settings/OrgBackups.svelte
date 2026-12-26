@@ -429,9 +429,9 @@
 									></span></span
 								>
 							</div>
-							<div class="flex shrink-0 items-center gap-1">
+							<div class="ml-auto flex shrink-0 items-center gap-1">
 								<time
-									class="mr-2 text-xs text-muted tabular-nums"
+									class="mr-2 text-xs whitespace-nowrap text-muted tabular-nums"
 									datetime={new Date(r.createdAt).toISOString()}
 									title={when(r.createdAt)}>{ago(r.createdAt)}</time
 								>
@@ -481,9 +481,9 @@
 										: `${when(last.createdAt)}.`}</span
 								>
 							</div>
-							<div class="flex shrink-0 items-center gap-1">
+							<div class="ml-auto flex shrink-0 items-center gap-1">
 								<time
-									class="mr-2 text-xs text-muted tabular-nums"
+									class="mr-2 text-xs whitespace-nowrap text-muted tabular-nums"
 									datetime={new Date(last.createdAt).toISOString()}
 									title={when(last.createdAt)}>{ago(last.createdAt)}</time
 								>

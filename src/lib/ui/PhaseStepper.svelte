@@ -28,7 +28,7 @@
 				{#each phases as p (p.key)}
 					{@const pct = p.total ? Math.round((p.done / p.total) * 100) : 0}
 					<li
-						class="min-w-32 flex-1 snap-start"
+						class="min-w-32 flex-1 snap-start max-lg:min-w-44"
 						aria-label={`Phase ${p.key} ${p.title}, ${p.done} of ${p.total} steps`}
 					>
 						<div class="h-2 overflow-hidden rounded-full bg-raised">

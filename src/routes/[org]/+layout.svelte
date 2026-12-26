@@ -79,7 +79,8 @@
 	// The tabs of the open item, for the top bar on a wide screen. Null on any other page, and on an item that did not load
 	const itemTabs = $derived(itemTabsFrom(page.route.id, page.data, page.url.searchParams));
 	// Where the person is, shown in the top bar: the open project and its page, or the name of the screen
-	const crumbs = $derived.by(() => {
+	// `page` marks the fixed name of a screen, which the bar never cuts
+	const crumbs = $derived.by((): { label: string; href: string; page?: boolean }[] => {
 		const path = page.url.pathname;
 		if (current) {
 			const tab = tabs.find((t) => (t.exact ? path === t.href : path.startsWith(t.href)));
@@ -89,14 +90,14 @@
 			// The organisation comes first, so a project page never shows one lone word in the bar. It is the switcher, drawn before these crumbs
 			return [
 				{ label: current.name, href: `${base}/${current.key}` },
-				...(tab && !tab.exact ? [{ label: tab.label, href: tab.href }] : []),
+				...(tab && !tab.exact ? [{ label: tab.label, href: tab.href, page: true }] : []),
 				...(master ? [{ label: master.title, href: `${base}/${current.key}/${master.ref}` }] : [])
 			];
 		}
-		if (path === base) return [{ label: 'Projects', href: base }];
+		if (path === base) return [{ label: 'Projects', href: base, page: true }];
 		if (path.startsWith(`${base}/settings`))
-			return [{ label: 'Organisation settings', href: path }];
-		if (path.startsWith(`${base}/search`)) return [{ label: 'Search', href: path }];
+			return [{ label: 'Organisation settings', href: path, page: true }];
+		if (path.startsWith(`${base}/search`)) return [{ label: 'Search', href: path, page: true }];
 		// Any other page of the organisation: the switcher alone names where the person is
 		return [];
 	});
@@ -204,11 +205,14 @@
 						/>
 						{#each crumbs as c, i (c.href)}
 							<span class="text-muted max-md:hidden" aria-hidden="true">/</span>
+							<!-- THE NAME OF THE PAGE IS SHORT AND NEVER CUT. A PROJECT OR A PLAN NAME TAKES THE ELLIPSIS WHEN THE BAR IS NARROW -->
 							<a
 								href={c.href}
+								title={c.label}
 								aria-current={i === crumbs.length - 1 ? 'page' : undefined}
 								class={cn(
-									'truncate max-md:hidden',
+									'max-md:hidden',
+									c.page ? 'shrink-0 whitespace-nowrap' : 'min-w-10 truncate',
 									i === crumbs.length - 1 ? 'font-semibold text-ink' : 'text-muted hover:text-ink'
 								)}>{c.label}</a
 							>
@@ -239,7 +243,7 @@
 						</nav>
 					{/if}
 
-					<div class="ml-auto flex items-center gap-2">
+					<div class="ml-auto flex shrink-0 items-center gap-2">
 						<Button
 							variant="secondary"
 							href={`${base}/search`}
@@ -251,17 +255,18 @@
 								e.preventDefault();
 								void openPalette();
 							}}
-							class="text-muted max-md:size-10 max-md:px-0 md:w-52 md:justify-start"
+							class="text-muted max-lg:w-10 max-lg:shrink-0 max-lg:px-0 max-sm:w-11 lg:w-52 lg:justify-start"
 						>
 							<Search size={18} />
-							<span class="max-md:hidden">Search</span>
+							<!-- BELOW 1024 PX THE BUTTON IS ITS ICON, SO THE BREADCRUMB KEEPS THE ROOM -->
+							<span class="max-lg:hidden">Search</span>
 							<kbd
-								class="ml-auto rounded border border-line px-1.5 text-xs text-muted max-md:hidden"
+								class="ml-auto rounded border border-line px-1.5 text-xs text-muted max-lg:hidden"
 								>/</kbd
 							>
 						</Button>
 						<ThemeToggle />
-						<div class="max-md:hidden">
+						<div class="flex max-md:hidden">
 							<Popover
 								bind:open={account}
 								placement="bottom-end"
@@ -365,7 +370,7 @@
 						class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink hover:bg-raised"
 					>
 						<ProjectTile id={p.id} projectKey={p.key} logoV={p.logoV} size={24} />
-						<span class="font-mono text-xs text-muted">{p.key}</span>
+						<span class="shrink-0 font-mono text-xs whitespace-nowrap text-muted">{p.key}</span>
 						<span class="truncate">{p.name}</span>
 					</a>
 				</li>

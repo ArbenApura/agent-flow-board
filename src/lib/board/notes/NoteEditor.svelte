@@ -13,6 +13,7 @@
 	import { onMount } from 'svelte';
 	import * as Y from 'yjs';
 	// IMPORTED MODULES
+	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import { api, upload } from '#lib/board/api.js';
 	import { TOOLS, applyLink, type Tool, type ToolId } from '#lib/board/notes/editorCommands.js';
 	import {
@@ -468,34 +469,48 @@
 	>
 		<!-- TOOLBAR. A SIDEWAYS ROW ON A PHONE, GROUPS SEPARATED BY A GAP. IT STAYS UNDER THE TOP BAR (65, 57 ON A PHONE) WHILE A LONG NOTE SCROLLS; THE CARD CLIPS INSTEAD OF HIDING SO THE STICKY WORKS -->
 		<div
-			role="toolbar"
-			aria-label="Formatting"
-			class="sticky top-[65px] z-10 flex [scrollbar-width:none]! items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-line bg-raised px-2 max-md:top-[57px] max-md:h-11 md:h-10 [&::-webkit-scrollbar]:hidden"
+			class="group/fade sticky top-[65px] z-10 border-b border-line bg-raised max-md:top-[57px] max-md:h-11 md:h-10"
 		>
-			{#each TOOLS as tool, i (tool.id)}
-				{@const s = stateOf(tool)}
-				{@const Icon = ICONS[tool.id]}
-				{#if i > 0 && TOOLS[i - 1].group !== tool.group}
-					<span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line"></span>
-				{/if}
-				<button
-					type="button"
-					aria-label={tool.label}
-					title={tool.label}
-					aria-pressed={tool.active ? s.active : undefined}
-					disabled={!s.enabled}
-					onmousedown={(e) => e.preventDefault()}
-					onclick={() => press(tool)}
-					data-testid={`tool-${tool.id}`}
-					class={cn(
-						'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 max-md:size-11',
-						s.active &&
-							'bg-accent-soft text-accent-text hover:bg-accent-soft hover:text-accent-text'
-					)}
-				>
-					<Icon size={18} />
-				</button>
-			{/each}
+			<div
+				role="toolbar"
+				aria-label="Formatting"
+				use:scrollFade
+				class="flex h-full [scrollbar-width:none]! items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain px-2 [&::-webkit-scrollbar]:hidden"
+			>
+				{#each TOOLS as tool, i (tool.id)}
+					{@const s = stateOf(tool)}
+					{@const Icon = ICONS[tool.id]}
+					{#if i > 0 && TOOLS[i - 1].group !== tool.group}
+						<span aria-hidden="true" class="mx-1 h-5 w-px shrink-0 bg-line"></span>
+					{/if}
+					<button
+						type="button"
+						aria-label={tool.label}
+						title={tool.label}
+						aria-pressed={tool.active ? s.active : undefined}
+						disabled={!s.enabled}
+						onmousedown={(e) => e.preventDefault()}
+						onclick={() => press(tool)}
+						data-testid={`tool-${tool.id}`}
+						class={cn(
+							'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 max-md:size-11',
+							s.active &&
+								'bg-accent-soft text-accent-text hover:bg-accent-soft hover:text-accent-text'
+						)}
+					>
+						<Icon size={18} />
+					</button>
+				{/each}
+			</div>
+			<!-- FADES WHERE THE ROW CONTINUES SIDEWAYS -->
+			<span
+				aria-hidden="true"
+				class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-[linear-gradient(to_right,var(--raised),transparent)] opacity-0 transition-opacity group-data-[fade-start]/fade:opacity-100 motion-reduce:transition-none"
+			></span>
+			<span
+				aria-hidden="true"
+				class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-[linear-gradient(to_left,var(--raised),transparent)] opacity-0 transition-opacity group-data-[fade-end]/fade:opacity-100 motion-reduce:transition-none"
+			></span>
 		</div>
 
 		<!-- THE LINK BAR OPENS UNDER THE TOOLBAR FROM THE LINK TOOL -->

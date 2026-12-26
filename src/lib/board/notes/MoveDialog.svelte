@@ -105,7 +105,7 @@
 <ResponsiveModal {open} {onclose} title={`Move "${what}"`} size="md" {busy}>
 	<div class="flex flex-col gap-2 text-sm">
 		<p class="text-muted">Which folder should it go in?</p>
-		<div role="radiogroup" aria-label="Folders" class="flex max-h-[50vh] flex-col overflow-y-auto">
+		<div role="radiogroup" aria-label="Folders" class="flex max-h-[50dvh] flex-col overflow-y-auto">
 			{@render option(null, 'Top level, in no folder', 1, null)}
 			{#each targets as f (f.id)}
 				{@render option(f.id, f.name, f.depth, f.path)}

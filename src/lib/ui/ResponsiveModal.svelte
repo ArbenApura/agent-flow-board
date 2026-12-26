@@ -131,7 +131,7 @@
 				onkeydown={onKey}
 				class={cn(
 					'pointer-events-auto flex w-full flex-col overflow-hidden border border-line bg-surface text-ink shadow-[var(--shadow-pop)] transition-[opacity,translate,scale] duration-150 motion-reduce:transition-none',
-					size === 'full' ? 'max-h-[94dvh]' : 'max-h-[90vh]',
+					size === 'full' ? 'max-h-[94dvh]' : 'max-h-[90dvh]',
 					variant === 'drawer'
 						? 'rounded-t-xl sm:h-full sm:max-h-none sm:max-w-[560px] sm:rounded-none sm:border-y-0 sm:border-r-0'
 						: cn('rounded-t-xl sm:rounded-xl', WIDTHS[size]),

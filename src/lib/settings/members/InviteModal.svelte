@@ -177,16 +177,17 @@
 				{#each chips as chip (chip)}
 					<span
 						class={cn(
-							'inline-flex h-7 items-center gap-1 rounded-full pr-1 pl-2.5 text-xs',
+							'inline-flex h-7 max-w-full items-center gap-1 rounded-full pr-1 pl-2.5 text-xs',
 							looksLikeEmail(chip) ? 'bg-raised text-ink' : 'bg-danger-soft text-danger'
 						)}
 					>
-						{chip}
+						<span class="min-w-0 truncate" title={chip}>{chip}</span>
 						<button
 							type="button"
 							aria-label={`Remove ${chip}`}
 							onclick={() => (chips = chips.filter((c) => c !== chip))}
-							class="inline-flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-ink/10"
+							data-expanded-hit
+							class="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full before:absolute before:-inset-3 before:content-[''] hover:bg-ink/10"
 						>
 							<X size={12} />
 						</button>

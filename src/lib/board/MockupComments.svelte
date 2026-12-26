@@ -160,7 +160,7 @@
 				<!-- THE COMMENT IS ONE REAL BUTTON THAT SHOWS ITS PIN. THE ACTIONS BELOW ARE NOT INSIDE IT -->
 				<button
 					type="button"
-					class="flex min-h-8 w-full cursor-pointer gap-2.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+					class="flex min-h-8 w-full cursor-pointer gap-2.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:min-h-11"
 					aria-label={`Show comment ${p.n} on the mockup`}
 					onclick={() => onselect(p.id)}
 				>

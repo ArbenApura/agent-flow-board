@@ -43,13 +43,14 @@
 		title="Search"
 		context="Items, documents, decisions and notes across the organisation."
 	/>
-	<form method="GET" class="flex items-end gap-2">
+	<!-- ON A PHONE THE LABEL, THE FIELD AND THE BUTTON EACH TAKE THE FULL WIDTH -->
+	<form method="GET" class="flex flex-col gap-2 sm:flex-row sm:items-end">
 		<TextField
 			label="Search items, documents, decisions and notes"
 			name="q"
 			type="search"
 			bind:value={q}
-			class="flex-1"
+			class="min-w-0 sm:flex-1"
 			data-testid="search-q"
 		/>
 		{#if data.project}<input type="hidden" name="project" value={data.project} />{/if}
@@ -78,8 +79,11 @@
 						data-testid="search-hit"
 					>
 						<Badge>{KIND[h.kind]}</Badge>
-						<span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{h.title}</span>
-						<span class="font-mono text-xs text-muted">{h.projectKey}</span>
+						<!-- THE TITLE WRAPS TO TWO LINES SO A PHONE READS MORE OF IT. THE KIND AND THE KEY KEEP THEIR WIDTH -->
+						<span class="line-clamp-2 min-w-0 flex-1 text-sm font-medium text-ink">{h.title}</span>
+						<span class="shrink-0 font-mono text-xs whitespace-nowrap text-muted"
+							>{h.projectKey}</span
+						>
 					</a>
 				</li>
 			{/each}

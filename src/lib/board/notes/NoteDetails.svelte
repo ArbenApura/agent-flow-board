@@ -68,7 +68,7 @@
 				{#if folder}
 					<a
 						href={folder.href}
-						class="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-accent-text hover:underline"
+						class="inline-flex max-w-full cursor-pointer items-center gap-1.5 text-accent-text hover:underline max-sm:min-h-11"
 						><FolderIcon size={16} class="shrink-0" /><span class="truncate">{folder.name}</span></a
 					>
 				{:else}

@@ -47,7 +47,8 @@
 	data-badge
 	data-testid={testid}
 	class={cn(
-		'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-badge font-semibold',
+		// One line at every width: the page breaks long words anywhere, which cut a squeezed badge in the middle of its word
+		'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-badge font-semibold whitespace-nowrap',
 		TONES[tone],
 		extra
 	)}

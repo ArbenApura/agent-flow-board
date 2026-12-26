@@ -258,7 +258,9 @@
 								>
 								<div class="min-w-0 flex-1">
 									<p class="text-sm">
-										<span class="font-medium text-ink">{actorDisplay(row.e.actorLabel ?? 'Someone')}</span>
+										<span class="font-medium text-ink"
+											>{actorDisplay(row.e.actorLabel ?? 'Someone')}</span
+										>
 										{verbText(row.e.verb)}
 									</p>
 									<p
@@ -311,7 +313,8 @@
 										>
 										<span class="min-w-0 flex-1 basis-48">
 											<span class="block text-sm">
-												<span class="font-medium text-ink">{actorDisplay(row.first.actorLabel ?? 'Someone')}</span
+												<span class="font-medium text-ink"
+													>{actorDisplay(row.first.actorLabel ?? 'Someone')}</span
 												>
 												{verbText(row.first.verb)}
 												<span
@@ -330,9 +333,14 @@
 														row.first.createdAt
 													)}</span
 												>
+												<!-- ON A PHONE THE TIME SITS ON THIS LINE, SO IT NEVER FALLS UNDER THE CARET -->
+												<span class="whitespace-nowrap tabular-nums sm:hidden"
+													>{ago(row.first.createdAt)}</span
+												>
 											</span>
 										</span>
-										<span class="shrink-0 text-xs text-muted tabular-nums"
+										<span
+											class="shrink-0 text-xs whitespace-nowrap text-muted tabular-nums max-sm:hidden"
 											>{ago(row.first.createdAt)}</span
 										>
 									</button>
@@ -346,11 +354,13 @@
 												>
 													<span class="size-1.5 shrink-0 rounded-full bg-line" aria-hidden="true"
 													></span>
-													<time class="tabular-nums" title={exact(e.createdAt)}
+													<time class="shrink-0 tabular-nums" title={exact(e.createdAt)}
 														>{hhmm(e.createdAt)}</time
 													>
 													<span class="min-w-0 flex-1 truncate text-ink">{verbText(e.verb)}</span>
-													<span class="tabular-nums">{ago(e.createdAt)}</span>
+													<span class="shrink-0 whitespace-nowrap tabular-nums"
+														>{ago(e.createdAt)}</span
+													>
 												</li>
 											{/each}
 										</ul>

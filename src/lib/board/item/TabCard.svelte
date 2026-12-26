@@ -116,18 +116,21 @@
 					aria-expanded={!collapsed}
 					aria-controls={bodyId}
 					onclick={toggle}
-					class="relative flex w-full cursor-pointer flex-wrap items-center gap-x-2 text-left before:absolute before:inset-x-0 before:-inset-y-3"
+					class="relative flex w-full cursor-pointer items-start gap-x-2 text-left before:absolute before:inset-x-0 before:-inset-y-3"
 				>
 					<ChevronDown
 						size={16}
 						class={cn(
-							'shrink-0 text-muted motion-reduce:transition-none',
+							'mt-1.5 shrink-0 text-muted motion-reduce:transition-none',
 							animate && 'transition-transform',
 							collapsed && '-rotate-90'
 						)}
 						aria-hidden="true"
 					/>
-					{#if heading}{@render heading()}{:else}{title}{/if}
+					<!-- THE CARET IS ITS OWN COLUMN, LEVEL WITH THE FIRST LINE, SO A TITLE THAT WRAPS KEEPS ONE LEFT EDGE -->
+					<span class="min-w-0 flex-1">
+						{#if heading}{@render heading()}{:else}{title}{/if}
+					</span>
 				</button>
 			{:else if heading}
 				{@render heading()}

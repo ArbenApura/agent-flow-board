@@ -80,8 +80,8 @@
 					</li>
 				{/each}
 			</ol>
-			<!-- BOTH BUTTONS ARE THE SAME SIZE AND SIT ON ONE ROW, TWO ACROSS ON A PHONE -->
-			<div class="grid grid-cols-2 gap-2 sm:flex" data-testid="agent-setup-actions">
+			<!-- BOTH BUTTONS ARE THE SAME SIZE: STACKED ON A PHONE, ONE ROW THAT WRAPS FROM SM UP -->
+			<div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap" data-testid="agent-setup-actions">
 				<CopyButton text={setup} label="Copy setup" data-testid="agent-setup-copy" />
 				<Button onclick={downloadSetup}
 					><Download size={16} aria-hidden="true" />Download .md</Button

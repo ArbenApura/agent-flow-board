@@ -62,7 +62,6 @@
 
 	const parts = $derived(note.match ? markedParts(note.match.text, note.match.marks) : null);
 	const changed = $derived(ago(note.updatedAt));
-	const meta = $derived([folder, changed].filter(Boolean).join(' · '));
 </script>
 
 <!-- ONE NOTE AS A LIST ROW. THE WHOLE ROW OPENS THE NOTE; THE STAR AND THE MENU SIT ABOVE THE LINK -->
@@ -103,17 +102,24 @@
 				>{note.excerpt}</span
 			>
 		{/if}
-		<span class="truncate text-xs leading-5 text-muted lg:hidden">{meta}</span>
+		<!-- THE FOLDER PATH GIVES WAY; THE TIME IS ALWAYS WHOLE. THEY ARE COLUMNS FROM xl ONLY: AT 1024 THE TREE SITS BESIDE THE LIST AND THE TITLE NEEDS THE ROOM -->
+		<span class="flex min-w-0 items-baseline gap-1 text-xs leading-5 text-muted xl:hidden">
+			{#if folder}
+				<span class="min-w-0 truncate" title={folder}>{folder}</span>
+				<span class="shrink-0" aria-hidden="true">·</span>
+			{/if}
+			<span class="shrink-0 whitespace-nowrap">{changed}</span>
+		</span>
 	</a>
 	{#if folder}
-		<span class="w-48 shrink-0 max-lg:hidden">
+		<span class="w-48 shrink-0 max-xl:hidden">
 			<span
 				class="inline-block max-w-full truncate rounded-md bg-raised px-1.5 text-xs leading-5 font-medium text-muted"
 				>{folder}</span
 			>
 		</span>
 	{/if}
-	<span class="w-20 shrink-0 text-right text-xs text-muted tabular-nums max-lg:hidden"
+	<span class="w-20 shrink-0 text-right text-xs text-muted tabular-nums max-xl:hidden"
 		>{changed}</span
 	>
 	<button

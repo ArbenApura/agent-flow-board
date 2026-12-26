@@ -69,7 +69,7 @@
 				{#each rows as p (p.key)}
 					<li class="flex items-baseline gap-3 py-1.5">
 						<span class="min-w-0 flex-1 truncate font-mono text-xs text-ink">{p.key}</span>
-						<span class="text-xs text-muted">{p.kind}</span>
+						<span class="shrink-0 text-xs whitespace-nowrap text-muted">{p.kind}</span>
 						<span class="w-20 shrink-0 text-right text-xs text-ink tabular-nums">{n(p.chars)}</span>
 					</li>
 				{/each}

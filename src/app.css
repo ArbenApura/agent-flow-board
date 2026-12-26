@@ -336,6 +336,17 @@ body {
 	cursor: pointer;
 	accent-color: var(--accent);
 }
+/* ON A PHONE THE BOX STAYS 16 PX BUT ITS LABEL TAKES A HIT AREA 32 PX WIDE; A ROW IS ABOUT 24 PX HIGH, SO THE AREA GROWS SIDEWAYS ONLY AND NEVER OVER THE NEXT ROW */
+@media (max-width: 639px) {
+	.md ul[data-type='taskList'] li > label {
+		position: relative;
+	}
+	.md ul[data-type='taskList'] li > label::before {
+		content: '';
+		position: absolute;
+		inset: 0 -8px;
+	}
+}
 .md ul[data-type='taskList'] li > div {
 	flex: 1;
 	min-width: 0;
@@ -761,6 +772,10 @@ html[data-org='cards'] .boot-org-cards {
 	}
 }
 @media (max-width: 1023px) {
+	/* SEARCH IS ITS ICON BELOW 1024 PX */
+	.boot-search {
+		width: 40px;
+	}
 	.boot-org-grid {
 		grid-template-columns: 1fr 1fr;
 	}
@@ -840,7 +855,7 @@ html[data-org='welcome'] .boot-home-first {
 	display: grid;
 	grid-template-columns: 5fr 6fr;
 }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
 	html[data-org='welcome'] .boot-home-first {
 		grid-template-columns: 1fr;
 		height: auto;

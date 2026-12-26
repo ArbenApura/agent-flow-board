@@ -4,6 +4,8 @@
 	// IMPORTED DEP-MODULES
 	import { tick } from 'svelte';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
+	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import { enhanceEvidence } from '#lib/board/evidence/enhance.js';
 	import { cn } from '#lib/ui/cn.js';
 	import TabCard from '#lib/board/item/TabCard.svelte';
@@ -29,7 +31,6 @@
 
 	// -- STATES -- //
 
-	let chipRow = $state<HTMLElement>();
 	/** The section card each section keeps open or closed, by section id, so a jump can open one. */
 	let collapsedBy = $state<Record<string, boolean>>({});
 	/** The section last jumped to, so its chip can slide to the middle of the row. */
@@ -60,20 +61,6 @@
 	$effect(() => () => {
 		cancelAnimationFrame(frame);
 		clearTimeout(settleTimer);
-	});
-
-	// On a phone the chip of the section just jumped to slides to the middle of its row, with the row's own scroll so the page never moves
-	$effect(() => {
-		void activeId;
-		const row = chipRow;
-		const current = row?.querySelector<HTMLElement>('[aria-current="location"]');
-		if (!row || !current || row.scrollWidth <= row.clientWidth) return;
-		const left =
-			current.getBoundingClientRect().left -
-			row.getBoundingClientRect().left +
-			row.scrollLeft -
-			(row.clientWidth - current.offsetWidth) / 2;
-		row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
 	});
 
 	// -- FUNCTIONS -- //
@@ -201,30 +188,42 @@
 	<!-- A CONTENTS LIST AT THE SIDE ON A WIDE SCREEN, A ROW OF CHIPS ABOVE THE SECTIONS ON A SMALLER ONE. IT NEEDS TWO SECTIONS OR MORE -->
 	{#if detail.sections.length > 1}
 		<nav aria-label="Sections of this document" class="lg:hidden">
-			<div
-				bind:this={chipRow}
-				class="[scrollbar-width:none]! overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden"
-			>
-				<ul class="flex w-max gap-2">
-					{#each detail.sections as s (s.id)}
-						<li>
-							<a
-								href={`#doc-${s.id}`}
-								aria-current={activeId === s.id ? 'location' : undefined}
-								onclick={(e) => {
-									e.preventDefault();
-									void jump(s.id);
-								}}
-								class={cn(
-									'flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm whitespace-nowrap',
-									activeId === s.id
-										? 'border-ink bg-raised font-medium text-ink'
-										: 'border-line text-muted hover:text-ink'
-								)}>{s.title}</a
-							>
-						</li>
-					{/each}
-				</ul>
+			<!-- ON A PHONE THE CHIP OF THE SECTION JUST JUMPED TO SLIDES TO THE MIDDLE OF ITS ROW, AND A FADE SHOWS WHERE THE ROW CONTINUES -->
+			<div class="group/fade relative">
+				<div
+					use:scrollFade
+					use:centreActive={{ value: activeId, selector: '[aria-current="location"]' }}
+					class="[scrollbar-width:none]! overflow-x-auto overflow-y-hidden overscroll-x-contain [&::-webkit-scrollbar]:hidden"
+				>
+					<ul class="flex w-max gap-2">
+						{#each detail.sections as s (s.id)}
+							<li>
+								<a
+									href={`#doc-${s.id}`}
+									aria-current={activeId === s.id ? 'location' : undefined}
+									onclick={(e) => {
+										e.preventDefault();
+										void jump(s.id);
+									}}
+									class={cn(
+										'flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm whitespace-nowrap',
+										activeId === s.id
+											? 'border-ink bg-raised font-medium text-ink'
+											: 'border-line text-muted hover:text-ink'
+									)}>{s.title}</a
+								>
+							</li>
+						{/each}
+					</ul>
+				</div>
+				<span
+					class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-[linear-gradient(to_right,var(--bg),transparent)] opacity-0 transition-opacity group-data-[fade-start]/fade:opacity-100 motion-reduce:transition-none"
+					aria-hidden="true"
+				></span>
+				<span
+					class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-[linear-gradient(to_left,var(--bg),transparent)] opacity-0 transition-opacity group-data-[fade-end]/fade:opacity-100 motion-reduce:transition-none"
+					aria-hidden="true"
+				></span>
 			</div>
 		</nav>
 	{/if}

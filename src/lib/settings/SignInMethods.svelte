@@ -211,7 +211,8 @@
 			/>
 			<!-- THE ADDRESS TO PASTE INTO GOOGLE CLOUD, WITH ITS COPY BUTTON BESIDE THE FIELD -->
 			<div class="flex flex-col gap-1.5">
-				<div class="flex items-end gap-2">
+				<!-- ON A PHONE THE FIELD TAKES THE FULL WIDTH AND COPY SITS UNDER IT, SO THE LABEL AND THE ADDRESS ARE NOT SQUEEZED -->
+				<div class="flex flex-col gap-2 sm:flex-row sm:items-end">
 					<TextField
 						label="Redirect address to add in Google Cloud"
 						value={methods.redirectUrl}
@@ -219,7 +220,12 @@
 						class="min-w-0 flex-1"
 						data-testid="google-redirect"
 					/>
-					<CopyButton text={methods.redirectUrl} label="Copy" data-testid="copy-redirect" />
+					<CopyButton
+						text={methods.redirectUrl}
+						label="Copy"
+						class="max-sm:w-full"
+						data-testid="copy-redirect"
+					/>
 				</div>
 				<p class="text-xs text-muted">
 					Paste it under Authorised redirect URIs for your OAuth client.

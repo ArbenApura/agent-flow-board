@@ -30,7 +30,7 @@
 	class="overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-[var(--elev-1)]"
 	data-testid="skills-install"
 >
-	<div class="grid lg:grid-cols-3">
+	<div class="grid grid-cols-1 lg:grid-cols-3">
 		<div
 			class="flex flex-col gap-4 border-b border-line bg-band p-4 max-sm:p-3.5 lg:border-r lg:border-b-0"
 			data-testid="skills-release-panel"

@@ -113,7 +113,7 @@
 		data-testid="editor-menu"
 		onmousedown={(e) => e.preventDefault()}
 		style="position:fixed;left:{pos.x}px;top:{pos.y}px;"
-		class="z-[2500] max-h-[min(20rem,calc(100vh-16px))] w-72 max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[var(--elev-1)] shadow-[var(--shadow-pop)]"
+		class="z-[2500] max-h-[min(20rem,calc(100dvh-16px))] w-72 max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[var(--elev-1)] shadow-[var(--shadow-pop)]"
 	>
 		{#each rows as row, i (row.key)}
 			{@const Icon = row.icon}

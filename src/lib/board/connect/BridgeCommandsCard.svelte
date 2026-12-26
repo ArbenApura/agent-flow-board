@@ -3,6 +3,7 @@
 	import type { CommandKind } from '#lib/connect/bridgeCommands.js';
 	// IMPORTED MODULES
 	import { COMMAND_KINDS, bridgeCommands, filterCommands } from '#lib/connect/bridgeCommands.js';
+	import { centreActive } from '#lib/actions/centreActive.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
 	import Search from '@lucide/svelte/icons/search';
@@ -57,6 +58,7 @@
 		<!-- A SIDEWAYS ROW OF CHIPS: NO SCROLLBAR, NO VERTICAL SCROLL -->
 		<div
 			class="-m-1 flex min-w-0 flex-1 [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 [&::-webkit-scrollbar]:hidden"
+			use:centreActive={{ value: kind, selector: '[aria-checked="true"]' }}
 			role="radiogroup"
 			aria-label="Kind of command"
 		>

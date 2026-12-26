@@ -160,7 +160,8 @@
 		onkeydown={onKey}
 		style="position:fixed;left:{pos.x}px;top:{pos.y}px;{width ? `width:${width}px;` : ''}"
 		class={cn(
-			'z-[2500] max-h-[min(24rem,calc(100vh-16px))] min-w-40 origin-top overflow-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[var(--elev-1)] shadow-[var(--shadow-pop)] transition-[opacity,translate,scale] duration-150 ease-out outline-none motion-reduce:transition-none',
+			// The panel scrolls down only: its own scrollbar takes width, and that alone made a second, sideways one
+			'z-[2500] max-h-[min(24rem,calc(100dvh-16px))] max-w-[calc(100vw-16px)] min-w-40 origin-top overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-[var(--elev-1)] shadow-[var(--shadow-pop)] transition-[opacity,translate,scale] duration-150 ease-out outline-none motion-reduce:transition-none',
 			shown
 				? 'translate-y-0 scale-100 opacity-100'
 				: 'pointer-events-none -translate-y-1 scale-95 opacity-0',

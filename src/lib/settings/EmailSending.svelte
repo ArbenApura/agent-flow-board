@@ -100,7 +100,7 @@
 			<ul class="flex flex-wrap gap-2">
 				{#each FLOWS as f (f.key)}
 					<li
-						class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink max-sm:min-h-11"
+						class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm whitespace-nowrap text-ink max-sm:min-h-11"
 					>
 						<span class={isLog ? 'text-warning' : 'text-success'}><f.icon size={16} /></span>
 						{f.label}

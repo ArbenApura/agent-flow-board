@@ -6,6 +6,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
+	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import { ApiError, api, newKey } from '#lib/board/api.js';
 	import { FIDELITY_BADGE, mockupPrompt, screensOf } from '#lib/board/mockups.js';
 	import { ago } from '#lib/board/status.js';
@@ -36,7 +38,6 @@
 
 	// -- STATES -- //
 
-	let chipRow = $state<HTMLElement>();
 	let pickerOpen = $state(false);
 	let historyOpen = $state(false);
 
@@ -109,20 +110,6 @@
 	}
 
 	// -- REACTIVE STATEMENTS -- //
-
-	// The mockup on show slides to the centre of the chip row, which scrolls sideways on a phone
-	$effect(() => {
-		void current?.id;
-		const row = chipRow;
-		const active = row?.querySelector<HTMLElement>('[aria-current="true"]');
-		if (!row || !active) return;
-		const left =
-			active.getBoundingClientRect().left -
-			row.getBoundingClientRect().left +
-			row.scrollLeft -
-			(row.clientWidth - active.offsetWidth) / 2;
-		row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-	});
 </script>
 
 <!-- THE MOCKUPS TAB OF A PLAN: THE PREVIEW OF ITS MOCKUP, AND WHAT TO KEEP AND WHAT IS FREE. A BUILD OF THE PLAN FOLLOWS ITS MOCKUP (AFB-20261110-2331) -->
@@ -174,36 +161,50 @@
 
 			<!-- ONE CHIP FOR EACH MOCKUP OF THE PLAN, ONLY WHEN THERE ARE TWO OR MORE. EACH IS A LINK, SO THE ADDRESS AND THE BACK BUTTON FOLLOW THE CHOICE -->
 			{#if mockups.list.length > 1}
-				<nav
-					bind:this={chipRow}
-					aria-label="Mockups of this plan"
-					class="flex [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-line p-3 max-sm:p-2.5 [&::-webkit-scrollbar]:hidden"
-					data-testid="mockup-switcher"
-				>
-					{#each mockups.list as m (m.id)}
-						{@const on = m.id === current.id}
-						<a
-							href={hrefOf(m.id)}
-							data-sveltekit-noscroll
-							aria-current={on ? 'true' : undefined}
-							class={cn(
-								'flex min-h-14 max-w-72 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border p-1.5 pr-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
-								on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-raised'
-							)}
-						>
-							<span class="w-16 shrink-0"
-								><MockupThumb id={m.id} src={m.thumb} live={m.live} /></span
+				<!-- THE MOCKUP ON SHOW SLIDES TO THE MIDDLE OF THE ROW, AND A FADE SHOWS WHERE THE ROW CONTINUES -->
+				<div class="group/fade relative border-b border-line">
+					<nav
+						use:scrollFade
+						use:centreActive={{ value: current?.id, selector: '[aria-current="true"]' }}
+						aria-label="Mockups of this plan"
+						class="flex [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-3 max-sm:p-2.5 [&::-webkit-scrollbar]:hidden"
+						data-testid="mockup-switcher"
+					>
+						{#each mockups.list as m (m.id)}
+							{@const on = m.id === current.id}
+							<a
+								href={hrefOf(m.id)}
+								data-sveltekit-noscroll
+								aria-current={on ? 'true' : undefined}
+								class={cn(
+									'flex min-h-14 max-w-72 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border p-1.5 pr-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+									on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-raised'
+								)}
 							>
-							<span class="flex min-w-0 flex-col">
-								<span
-									class={cn('truncate text-sm font-semibold', on ? 'text-accent-text' : 'text-ink')}
-									>{m.title}</span
+								<span class="w-16 shrink-0"
+									><MockupThumb id={m.id} src={m.thumb} live={m.live} /></span
 								>
-								<span class="font-mono text-xs text-muted">v{m.currentVersion}</span>
-							</span>
-						</a>
-					{/each}
-				</nav>
+								<span class="flex min-w-0 flex-col">
+									<span
+										class={cn(
+											'truncate text-sm font-semibold',
+											on ? 'text-accent-text' : 'text-ink'
+										)}>{m.title}</span
+									>
+									<span class="font-mono text-xs text-muted">v{m.currentVersion}</span>
+								</span>
+							</a>
+						{/each}
+					</nav>
+					<span
+						class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-[linear-gradient(to_right,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-start]/fade:opacity-100 motion-reduce:transition-none"
+						aria-hidden="true"
+					></span>
+					<span
+						class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-[linear-gradient(to_left,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-end]/fade:opacity-100 motion-reduce:transition-none"
+						aria-hidden="true"
+					></span>
+				</div>
 			{/if}
 
 			<!-- THE VERSION ROW: OLDER AND NEWER ARE LINKS, SO THE ADDRESS AND THE BACK BUTTON FOLLOW THE CHOICE. HISTORY OPENS THE SAME DRAWER AS THE VIEWER -->
@@ -214,7 +215,7 @@
 				>
 					<!-- ONE JOINED CONTROL: THE VERSION BEFORE, THE LIST OF EVERY VERSION, THE VERSION AFTER. THE ARROWS AND THE LIST ROWS ARE LINKS, SO THE ADDRESS AND THE BACK BUTTON FOLLOW THE CHOICE -->
 					<div
-						class="inline-flex h-10 max-w-full overflow-hidden rounded-lg border border-line bg-surface max-sm:h-11"
+						class="inline-flex h-10 max-w-full min-w-0 overflow-hidden rounded-lg border border-line bg-surface max-sm:h-11"
 						data-testid="version-picker"
 					>
 						{#if older !== null}
@@ -243,7 +244,7 @@
 									onclick={toggle}
 									aria-label="Choose a version"
 									data-testid="version-trigger"
-									class="flex min-w-0 cursor-pointer items-center gap-1.5 border-x border-line px-3.5 text-sm hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:min-w-44"
+									class="flex min-w-0 cursor-pointer items-center gap-1.5 border-x border-line px-3.5 text-sm hover:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:px-2.5 sm:min-w-44"
 								>
 									<span class="font-medium whitespace-nowrap text-ink">Version {viewing}</span>
 									<span class="whitespace-nowrap text-muted">of {newest}</span>
@@ -251,7 +252,7 @@
 								</button>
 							{/snippet}
 							{#snippet children({ close })}
-								<ul class="max-h-80 min-w-80 overflow-y-auto p-1 max-sm:min-w-64">
+								<ul class="max-h-80 min-w-[min(20rem,calc(100vw-32px))] overflow-y-auto p-1">
 									{#each versions as v (v.number)}
 										{@const on = v.number === viewing}
 										<li>
@@ -296,8 +297,14 @@
 							>
 						{/if}
 					</div>
-					<Button class="ml-auto" onclick={() => (historyOpen = true)} data-testid="history-button">
-						<History size={16} /> History
+					<!-- ON A PHONE HISTORY IS AN ICON BUTTON, SO IT STAYS BESIDE THE VERSION SWITCHER ON ONE ROW -->
+					<Button
+						class="ml-auto max-sm:w-11 max-sm:px-0"
+						aria-label="History"
+						onclick={() => (historyOpen = true)}
+						data-testid="history-button"
+					>
+						<History size={16} /> <span class="max-sm:sr-only">History</span>
 					</Button>
 				</div>
 				{#if viewing !== newest}

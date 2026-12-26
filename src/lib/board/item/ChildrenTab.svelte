@@ -130,7 +130,9 @@
 										>{k.childNo}</span
 									>
 									<span class="flex min-w-0 flex-1 flex-col max-sm:basis-[calc(100%-2.25rem)]">
-										<span class="truncate text-sm font-semibold text-ink">{k.title}</span>
+										<span class="text-sm font-semibold text-ink max-sm:line-clamp-2 sm:truncate"
+											>{k.title}</span
+										>
 										<span class="font-mono text-xs text-muted">{k.ref}</span>
 									</span>
 									<span class="flex w-56 shrink-0 items-center gap-2.5 max-sm:w-full max-sm:pl-9">

@@ -53,7 +53,7 @@
 	role="menu"
 	label={`Role of ${name}`}
 	offset={6}
-	class="max-h-[min(36rem,calc(100vh-24px))] w-[340px] max-w-[calc(100vw-1.5rem)]"
+	class="max-h-[min(36rem,calc(100dvh-24px))] w-[340px] max-w-[calc(100vw-1.5rem)]"
 >
 	{#snippet trigger({ props, toggle })}
 		<button

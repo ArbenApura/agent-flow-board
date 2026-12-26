@@ -97,9 +97,10 @@
 			<Avatar name={person.name} userId={person.userId} v={person.imageV} />
 		</span>
 		<div class="min-w-0 flex-1 text-sm">
-			<span class="block truncate font-medium text-ink">
-				{person.name}
-				{#if mine}<Badge tone="accent" class="ml-1.5 align-middle">You</Badge>{/if}
+			<!-- THE NAME TAKES THE ELLIPSIS, THE BADGE BESIDE IT STAYS WHOLE -->
+			<span class="flex min-w-0 items-center gap-1.5 font-medium text-ink">
+				<span class="truncate">{person.name}</span>
+				{#if mine}<Badge tone="accent">You</Badge>{/if}
 			</span>
 			<span class="block truncate text-xs text-muted">{person.email}</span>
 			<!-- ON A PHONE THE THIRD LINE SAYS WHY A ROW IS LOCKED, OR WHEN THEY JOINED -->

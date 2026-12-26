@@ -162,7 +162,7 @@
 					>
 				{/if}
 			</div>
-			<div class="grid grid-cols-[11rem_1fr] items-start gap-2 max-sm:grid-cols-1">
+			<div class="grid grid-cols-[11rem_minmax(0,1fr)] items-start gap-2 max-sm:grid-cols-1">
 				<TextField
 					label="Stream"
 					bind:value={row.stream}

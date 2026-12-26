@@ -71,7 +71,8 @@
 			id={uid}
 			bind:value
 			class={cn(
-				'w-full rounded-lg border bg-surface text-sm text-ink shadow-[var(--elev-1)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted',
+				// A value or a hint longer than the field ends in an ellipsis, not in half a letter
+				'w-full rounded-lg border bg-surface text-sm text-ellipsis text-ink shadow-[var(--elev-1)] transition-[border-color,box-shadow] duration-150 placeholder:text-muted',
 				'focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent-soft focus-visible:outline-none',
 				'disabled:cursor-not-allowed disabled:opacity-50',
 				large ? 'h-11' : 'h-10 max-sm:h-11',
@@ -87,7 +88,7 @@
 		{#if isPassword}
 			<button
 				type="button"
-				class="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent max-sm:size-10"
+				class="absolute top-1/2 right-1 inline-flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent max-sm:right-px max-sm:size-11"
 				aria-label={reveal ? 'Hide what you typed' : 'Reveal what you typed'}
 				aria-pressed={reveal}
 				data-icon-only

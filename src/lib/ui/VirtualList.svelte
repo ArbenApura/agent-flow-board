@@ -65,7 +65,7 @@
 <div
 	role="list"
 	aria-label={label}
-	class={cn('relative overflow-y-auto overscroll-contain', extra)}
+	class={cn('relative overflow-x-hidden overflow-y-auto overscroll-contain', extra)}
 	bind:clientHeight={viewport}
 	onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
 >

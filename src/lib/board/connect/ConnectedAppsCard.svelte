@@ -90,7 +90,7 @@
 >
 	{#snippet header()}
 		<span
-			class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent-text"
+			class="inline-flex size-9 shrink-0 items-center justify-center self-start rounded-lg bg-accent-soft text-accent-text"
 			aria-hidden="true"><MonitorSmartphone size={18} /></span
 		>
 		<div class="min-w-0 flex-1">

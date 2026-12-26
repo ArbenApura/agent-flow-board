@@ -477,7 +477,7 @@
 <ResponsiveModal {open} {onclose} {title} {busy} size="lg">
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class={cn('grid gap-5', phase !== 'unreadable' && 'sm:grid-cols-[360px_minmax(0,1fr)]')}
+		class={cn('grid gap-5', phase !== 'unreadable' && 'md:grid-cols-[360px_minmax(0,1fr)]')}
 		onkeydown={onDialogKey}
 	>
 		<!-- THE FILE, THE STAGE AND THE CONTROLS -->

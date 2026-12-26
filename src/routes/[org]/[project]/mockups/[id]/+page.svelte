@@ -408,7 +408,7 @@
 	<Card class="overflow-visible">
 		{#snippet header()}
 			<div class="min-w-0 flex-1">
-				<h2 class="flex items-center gap-2 text-lg leading-6 font-semibold">
+				<h2 class="flex flex-wrap items-center gap-x-2 text-lg leading-6 font-semibold">
 					Preview
 					<Badge tone={viewing === newest ? 'success' : 'neutral'}>v{viewing}</Badge>
 					{#if tierLabel}<Badge>{tierLabel}</Badge>{/if}

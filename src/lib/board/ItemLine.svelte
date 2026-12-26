@@ -7,7 +7,7 @@
 	// IMPORTED MODULES
 	import { draggable } from '#lib/actions/dnd.svelte.js';
 	import { childSummary, parentLine } from '#lib/board/family.js';
-	import { LIST_COLS, STATUS_STYLE, ago, statusLabel } from '#lib/board/status.js';
+	import { LIST_COLS, LIST_LINE, STATUS_STYLE, ago, statusLabel } from '#lib/board/status.js';
 	import { cn } from '#lib/ui/cn.js';
 	import MasterFoot from '#lib/board/MasterFoot.svelte';
 	import Progress from '#lib/ui/Progress.svelte';
@@ -155,7 +155,7 @@
 	<span class="flex items-center justify-between gap-2.5 text-xs text-muted">
 		<!-- THE SAME AVATAR AS THE TOP BAR, AND THE NAME -->
 		{#if creator}
-			<span class="inline-flex min-w-0 items-center gap-2" data-testid="item-creator">
+			<span class="inline-flex max-w-[65%] shrink-0 items-center gap-2" data-testid="item-creator">
 				<Avatar name={creator.name} userId={creator.userId} v={creator.v} size={24} />
 				<span class="truncate font-medium text-ink">{creator.name}</span>
 			</span>
@@ -163,8 +163,10 @@
 			<!-- KEEPS THE AREA CHIP ON THE RIGHT WHEN NO ONE IS SHOWN -->
 			<span aria-hidden="true"></span>
 		{/if}
-		<span class="shrink-0 rounded-md bg-raised px-1.5 font-medium whitespace-nowrap"
-			>{row.stream}/{row.scope}</span
+		<!-- THE CHIP GIVES WAY FIRST, SO THE MAKER'S NAME KEEPS ABOUT 5REM -->
+		<span
+			class="min-w-0 truncate rounded-md bg-raised px-1.5 font-medium whitespace-nowrap"
+			title={`${row.stream}/${row.scope}`}>{row.stream}/{row.scope}</span
 		>
 	</span>
 	<!-- EACH RUNNING SESSION IS ONE FULL-WIDTH STRIP UNDER THE FOOTER, STACKED -->
@@ -241,19 +243,24 @@
 		{/if}
 	</div>
 {:else}
-	<!-- A LIST ROW. THE COLUMNS MATCH THE HEADER ABOVE THE LIST (LIST_COLS) -->
+	<!-- A LIST ROW. FROM sm THE COLUMNS MATCH THE HEADER ABOVE THE LIST (LIST_COLS) AND THE ROW IS 72 PX. BELOW sm IT IS A GRID OF THREE LINES, 96 PX: REFERENCE AND STATUS, TITLE, THEN STEPS, PARENT, RUNNING, MAKER AND TIME -->
 	<a
 		{href}
 		data-testid="item-row"
 		data-row
-		class="flex h-full items-center gap-4 overflow-hidden border-b border-line px-5 py-2 hover:bg-raised max-sm:px-4"
+		class={cn(
+			'grid h-full grid-cols-[minmax(0,1fr)_auto] content-center gap-x-3 gap-y-1 overflow-hidden border-b border-line py-2 hover:bg-raised max-sm:py-1.5 sm:flex sm:items-center',
+			LIST_LINE
+		)}
 	>
 		<span
-			class={cn('font-mono text-xs leading-4 [overflow-wrap:anywhere] text-muted', LIST_COLS.ref)}
-			>{row.ref}</span
+			class={cn(
+				'font-mono text-xs leading-4 [overflow-wrap:anywhere] text-muted max-sm:col-start-1 max-sm:row-start-1',
+				LIST_COLS.ref
+			)}>{row.ref}</span
 		>
-		<span class="flex min-w-0 flex-1 flex-col">
-			<span class="flex items-center gap-1.5 text-sm font-semibold text-ink">
+		<span class="flex min-w-0 flex-col max-sm:col-span-2 max-sm:row-start-2 sm:flex-1">
+			<span class="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink">
 				<span class="truncate">{row.title}</span>
 				{#if row.visibility === 'private'}<Lock
 						size={14}
@@ -266,8 +273,9 @@
 						aria-label="Needs attention"
 					/>{/if}
 			</span>
-			<span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-				<span class="tabular-nums">
+			<!-- ONE LINE ALWAYS: THE STEPS, THE MAKER AND THE TIME KEEP THEIR WIDTH, THE PARENT LINE AND THE RUNNING BADGE GIVE WAY -->
+			<span class="flex min-w-0 flex-nowrap items-center gap-x-2 text-xs text-muted">
+				<span class="shrink-0 whitespace-nowrap tabular-nums">
 					{row.doneSteps} of {row.totalSteps} steps
 				</span>
 				<!-- A CHILD NAMES ITS MASTER, A MASTER SAYS HOW ITS CHILD PLANS STAND -->
@@ -277,30 +285,64 @@
 						<span class="truncate">{parentLine(row.parent)}</span>
 					</span>
 				{:else if isMaster}
-					<span class="tabular-nums" data-testid="master-line">{childSummary(row.kids ?? [])}</span>
+					<span class="min-w-0 truncate tabular-nums" data-testid="master-line"
+						>{childSummary(row.kids ?? [])}</span
+					>
 				{/if}
-				<!-- ON A PHONE THE MADE BY COLUMN IS HIDDEN, SO THE NAME SITS IN THIS LINE -->
-				{#if creator}
-					<span class="inline-flex items-center gap-1.5 md:hidden">
-						<Avatar name={creator.name} userId={creator.userId} v={creator.v} size={24} />
-						<span class="font-medium text-ink">{creator.name}</span>
+				<!-- A PHONE SHOWS ONE RUNNING BADGE, CLIPPED TO ONE LINE, SO THE ROW KEEPS ITS 96 PX -->
+				{#if running.length > 0}
+					<span class="flex max-h-6 min-w-0 items-center gap-1.5 overflow-hidden">
+						{#each running as r, i (r.sessionId)}
+							<span class={cn('flex min-w-0', i > 0 && 'max-sm:hidden')}
+								><RunningBadge
+									tool={r.tool}
+									title={r.title}
+									phase={r.phase ?? undefined}
+									staleMinutes={r.staleMinutes}
+									mockupUnread={r.mockupUnread}
+									reviewIdle={r.reviewIdle}
+									waiting={r.waiting}
+								/></span
+							>
+						{/each}
 					</span>
 				{/if}
-				{#each running as r (r.sessionId)}<RunningBadge
-						tool={r.tool}
-						title={r.title}
-						phase={r.phase ?? undefined}
-						staleMinutes={r.staleMinutes}
-						mockupUnread={r.mockupUnread}
-						reviewIdle={r.reviewIdle}
-						waiting={r.waiting}
-					/>{/each}
+				<!-- BELOW xl THE MADE BY COLUMN IS HIDDEN, SO THE NAME SITS IN THIS LINE -->
+				{#if creator}
+					<!-- A CHILD OR A MASTER ALSO SAYS WHERE IT BELONGS HERE, SO ITS MAKER IS THE PICTURE ALONE -->
+					<span
+						class={cn(
+							'inline-flex max-w-40 items-center gap-1.5 xl:hidden',
+							row.parent || isMaster ? 'shrink-0' : 'min-w-14'
+						)}
+						title={creator.name}
+					>
+						<span class="inline-flex shrink-0">
+							<Avatar name={creator.name} userId={creator.userId} v={creator.v} size={24} />
+						</span>
+						<span
+							class={cn(
+								'truncate font-medium whitespace-nowrap text-ink',
+								(row.parent || isMaster) && 'sr-only'
+							)}>{creator.name}</span
+						>
+					</span>
+				{/if}
+				<!-- ON A PHONE THE UPDATED COLUMN IS HIDDEN, SO THE TIME SITS AT THE END OF THIS LINE -->
+				<span class="ml-auto shrink-0 whitespace-nowrap sm:hidden">{ago(row.lastActivityAt)}</span>
 			</span>
 		</span>
-		<!-- THE STATUS COLUMN. IN A LIST ROW THE REVIEWS PART SITS UNDER THE STATUS, WHERE THE COLUMN HAS ROOM, SO THE ROW KEEPS ITS 72 PX -->
-		<span class={cn('flex flex-col gap-1', LIST_COLS.status)}>
-			<span class="flex items-center gap-2 text-xs font-medium text-ink">
-				<span class={cn('size-2 rounded-full', STATUS_STYLE[row.status].dot)} aria-hidden="true"
+		<!-- THE STATUS COLUMN. IN A LIST ROW THE REVIEWS PART SITS UNDER THE STATUS, WHERE THE COLUMN HAS ROOM, SO THE ROW KEEPS ITS 72 PX. ON A PHONE IT SITS BESIDE THE STATUS ON THE FIRST LINE -->
+		<span
+			class={cn(
+				'flex flex-col gap-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:flex-row max-sm:items-center max-sm:gap-2',
+				LIST_COLS.status
+			)}
+		>
+			<span class="flex items-center gap-2 text-xs font-medium whitespace-nowrap text-ink">
+				<span
+					class={cn('size-2 shrink-0 rounded-full', STATUS_STYLE[row.status].dot)}
+					aria-hidden="true"
 				></span>
 				{statusLabel(row.status)}
 			</span>

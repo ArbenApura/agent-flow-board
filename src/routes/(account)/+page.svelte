@@ -94,11 +94,11 @@
 		<!-- THE FIRST VISIT. ONE CARD IN TWO PANES. ON THE LEFT A WELCOME AND THE THREE STEPS AHEAD, ON THE RIGHT THE FORM FOR THE FIRST STEP, BOTH THE SAME HEIGHT -->
 		<div class="flex flex-1 items-center py-8">
 			<div
-				class="mx-auto grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--elev-2)] md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+				class="mx-auto grid w-full max-w-[980px] overflow-hidden rounded-2xl border border-line bg-surface shadow-[var(--elev-2)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
 				data-card
 			>
 				<div
-					class="flex flex-col justify-between gap-10 border-b border-line bg-gradient-to-br from-accent-soft/60 via-raised/40 to-surface p-8 max-sm:p-5 md:border-r md:border-b-0"
+					class="flex flex-col justify-between gap-10 border-b border-line bg-gradient-to-br from-accent-soft/60 via-raised/40 to-surface p-8 max-sm:p-5 lg:border-r lg:border-b-0"
 				>
 					<div class="flex flex-col gap-2">
 						<p class="text-xs font-medium tracking-wide text-accent-text uppercase">
@@ -155,12 +155,12 @@
 					<a
 						href={o.deleted ? `/deleted/${o.slug}` : `/${o.slug}`}
 						data-card
-						class="flex items-center gap-4 rounded-xl border border-line bg-surface p-5 shadow-[var(--elev-1)] transition-colors hover:border-muted"
+						class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface p-5 shadow-[var(--elev-1)] transition-colors hover:border-muted"
 					>
 						<OrgTile name={o.name} logo={o.logo} palette={o.palette} size={40} />
-						<span class="flex min-w-0 flex-1 flex-col gap-1">
+						<span class="flex min-w-32 flex-1 flex-col gap-1">
 							<span class="truncate text-base font-medium">{o.name}</span>
-							<span class="text-sm text-muted">/{o.slug}</span>
+							<span class="truncate text-sm text-muted">/{o.slug}</span>
 						</span>
 						{#if o.deleted}
 							<Badge tone="warning">Scheduled for deletion</Badge>

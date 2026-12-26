@@ -2,6 +2,7 @@
 	// IMPORTED DEP-MODULES
 	import { MediaQuery } from 'svelte/reactivity';
 	// IMPORTED MODULES
+	import { centreActive } from '#lib/actions/centreActive.js';
 	import { roundIndex, switchIsPicker } from '#lib/board/mockups.js';
 	import Popover from '#lib/ui/Popover.svelte';
 	import { cn } from '#lib/ui/cn.js';
@@ -63,21 +64,7 @@
 
 	// -- REACTIVE STATEMENTS -- //
 
-	// The current chip slides to the centre of its row on a change and on first load. The row scrolls itself, never the page
-	$effect(() => {
-		void current;
-		void items.length;
-		const row = track;
-		const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (!row || !active) return;
-		const left =
-			active.getBoundingClientRect().left -
-			row.getBoundingClientRect().left +
-			row.scrollLeft -
-			(row.clientWidth - active.offsetWidth) / 2;
-		row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-	});
-
+	// The current chip slides to the centre of its row (use:centreActive on the track). The row scrolls itself, never the page
 	$effect(() => {
 		const row = track;
 		if (!row) return;
@@ -146,6 +133,7 @@
 	{:else}
 		<div
 			bind:this={track}
+			use:centreActive={{ value: `${current}:${items.length}`, selector: '[aria-current="page"]' }}
 			onscroll={measure}
 			class={cn(
 				'flex h-14 min-w-0 flex-1 [scrollbar-width:none]! gap-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-lg border border-line bg-raised p-1 [&::-webkit-scrollbar]:hidden',

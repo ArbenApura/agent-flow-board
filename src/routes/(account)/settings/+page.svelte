@@ -459,8 +459,9 @@
 						{/each}
 					</ul>
 					<div>
-						<a class="text-sm text-accent-text hover:underline" href="/connect"
-							>Connect another tool</a
+						<a
+							class="text-sm text-accent-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+							href="/connect">Connect another tool</a
 						>
 					</div>
 				{/if}

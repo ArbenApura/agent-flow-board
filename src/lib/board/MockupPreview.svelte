@@ -37,6 +37,7 @@
 		validChoice,
 		visibleOptions
 	} from '#lib/board/mockups.js';
+	import { scrollFade } from '#lib/actions/scrollFade.js';
 	import { fileKey } from '#lib/board/thumbLoad.js';
 	import DeviceFrame from '#lib/board/DeviceFrame.svelte';
 	import MockupScreenStrip from '#lib/board/MockupScreenStrip.svelte';
@@ -121,7 +122,6 @@
 	let shownKey = untrack(() => fileKey(src));
 	let root = $state<HTMLElement>();
 	let stage = $state<HTMLElement>();
-	let switchRow = $state<HTMLElement>();
 	let frame = $state<HTMLIFrameElement>();
 	let available = $state(0);
 	/** The height of the stage. It is read only in full screen, where the screen fixes it. In the card it follows the frame, so reading it there would feed back on itself. */
@@ -450,20 +450,6 @@
 		};
 	});
 
-	// The chosen device slides to the centre of the switch row, which scrolls sideways on a phone
-	$effect(() => {
-		void device;
-		const row = switchRow;
-		const active = row?.querySelector<HTMLElement>('[aria-checked="true"]');
-		if (!row || !active) return;
-		const left =
-			active.getBoundingClientRect().left -
-			row.getBoundingClientRect().left +
-			row.scrollLeft -
-			(row.clientWidth - active.offsetWidth) / 2;
-		row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
-	});
-
 	// -- LIFECYCLES -- //
 
 	// Full screen needs the browser, so it is looked up on the client only. Where it is missing (iPhone Safari) the button is not drawn
@@ -500,10 +486,8 @@
 		data-testid="mockup-toolbar"
 	>
 		{#if showsSwitch(screens)}
-			<div
-				bind:this={switchRow}
-				class="max-w-full [scrollbar-width:none]! overflow-x-auto overflow-y-hidden overscroll-x-contain max-sm:min-w-0 max-sm:flex-1 [&::-webkit-scrollbar]:hidden"
-			>
+			<!-- THE SWITCH SCROLLS AND CENTRES ITSELF WHEN IT DOES NOT FIT -->
+			<div class="max-w-full max-sm:min-w-0 max-sm:flex-1">
 				<SegmentedControl
 					label="Device"
 					value={device}
@@ -551,30 +535,41 @@
 					/>
 				{/if}
 				{#if shownOptions.length}
-					<div
-						class="flex min-w-0 [scrollbar-width:none]! items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain sm:gap-3 [&::-webkit-scrollbar]:hidden"
-						data-testid="mockup-options"
-					>
-						{#each shownOptions as o (o.key)}
-							<div class="shrink-0">
-								{#if o.values.length <= 3}
-									<SegmentedControl
-										label={o.label}
-										value={choices[o.key]}
-										options={o.values}
-										onchange={(v) => choose(o.key, v)}
-									/>
-								{:else}
-									<Select
-										label={o.label}
-										prefix={o.label}
-										value={choices[o.key]}
-										options={o.values}
-										onchange={(v) => choose(o.key, v)}
-									/>
-								{/if}
-							</div>
-						{/each}
+					<div class="group/fade relative flex min-w-0">
+						<div
+							use:scrollFade
+							class="flex min-w-0 [scrollbar-width:none]! items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain sm:gap-3 [&::-webkit-scrollbar]:hidden"
+							data-testid="mockup-options"
+						>
+							{#each shownOptions as o (o.key)}
+								<div class="shrink-0">
+									{#if o.values.length <= 3}
+										<SegmentedControl
+											label={o.label}
+											value={choices[o.key]}
+											options={o.values}
+											onchange={(v) => choose(o.key, v)}
+										/>
+									{:else}
+										<Select
+											label={o.label}
+											prefix={o.label}
+											value={choices[o.key]}
+											options={o.values}
+											onchange={(v) => choose(o.key, v)}
+										/>
+									{/if}
+								</div>
+							{/each}
+						</div>
+						<span
+							aria-hidden="true"
+							class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-[linear-gradient(to_right,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-start]/fade:opacity-100 motion-reduce:transition-none"
+						></span>
+						<span
+							aria-hidden="true"
+							class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-[linear-gradient(to_left,var(--surface),transparent)] opacity-0 transition-opacity group-data-[fade-end]/fade:opacity-100 motion-reduce:transition-none"
+						></span>
 					</div>
 				{/if}
 			</div>

@@ -58,7 +58,13 @@
 			{@render header()}
 		</div>
 	{:else if title}
-		<div class="flex items-center gap-3 border-b border-line px-4 py-3 max-sm:px-3.5">
+		<!-- THE ICON SITS AT THE TOP BESIDE A TITLE WITH A LINE UNDER IT, SO IT STAYS BY THE TITLE WHEN THE TEXT WRAPS -->
+		<div
+			class={cn(
+				'flex gap-3 border-b border-line px-4 py-3 max-sm:px-3.5',
+				description ? 'items-start' : 'items-center'
+			)}
+		>
 			{#if Icon}
 				<span
 					class={cn(

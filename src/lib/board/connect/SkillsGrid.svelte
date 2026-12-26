@@ -5,6 +5,7 @@
 	import type { SkillIcon, SkillKind } from '#lib/connect/skillKinds.js';
 	// IMPORTED MODULES
 	import { filterSkills, skillInfo, SKILL_KINDS } from '#lib/connect/skillKinds.js';
+	import { centreActive } from '#lib/actions/centreActive.js';
 	import { cn } from '#lib/ui/cn.js';
 	// IMPORTED DEP-COMPONENTS
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
@@ -100,6 +101,7 @@
 	<!-- A SIDEWAYS ROW OF CHIPS: NO SCROLLBAR, NO VERTICAL SCROLL -->
 	<div
 		class="-m-1 flex min-w-0 flex-1 [scrollbar-width:none]! gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain p-1 [&::-webkit-scrollbar]:hidden"
+		use:centreActive={{ value: kind, selector: '[aria-checked="true"]' }}
 		role="radiogroup"
 		aria-label="Kind of skill"
 	>
@@ -136,7 +138,10 @@
 		</div>
 	</Card>
 {:else}
-	<ul class="stagger grid gap-6 sm:grid-cols-2 xl:grid-cols-3" data-testid="skills-list">
+	<ul
+		class="stagger grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3"
+		data-testid="skills-list"
+	>
 		{#each shown as s, i (s.name)}
 			{@const Icon = ICONS[s.icon]}
 			<li

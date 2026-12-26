@@ -203,12 +203,15 @@
 						onkeydown={null}
 						data-testid="palette-entry"
 					>
-						<span class="min-w-0 flex-1 truncate">{e.label}</span>
-						<Badge>{e.hint}</Badge>
+						<span class="min-w-0 flex-1 truncate" title={e.label}>{e.label}</span>
+						<span class="shrink-0"><Badge>{e.hint}</Badge></span>
 					</li>
 				{/each}
 			</ul>
 		{/if}
-		<p class="px-1 text-xs text-muted">Arrow keys to move, Enter to open, Escape to close.</p>
+		<!-- A TOUCH SCREEN HAS NO ARROW KEYS, SO THE HINT IS LEFT OUT THERE -->
+		<p class="px-1 text-xs text-muted [@media(hover:none)]:hidden">
+			Arrow keys to move, Enter to open, Escape to close.
+		</p>
 	</div>
 </ResponsiveModal>

@@ -116,6 +116,12 @@
 			d.item.status !== 'COMPLETED' &&
 			d.item.status !== 'REMOVED'
 	);
+	// On a phone the actions and the menu are cells of a grid of three columns. The last cell takes what the row leaves, so no empty grey cell shows
+	const lastCellSpan = $derived.by(() => {
+		const cells = (canContinue ? CONTINUE_ACTIONS.length : 0) + (env.canWrite ? 1 : 0);
+		const left = cells % 3;
+		return left === 1 ? 'max-sm:col-span-3' : left === 2 ? 'max-sm:col-span-2' : '';
+	});
 
 	// The streamed part (discussion, files, activity) is kept as the last answer that arrived. Every change in the project
 	// fetches a new promise, and a promise that is still pending would swap the tab for a skeleton and throw away a comment
@@ -360,7 +366,7 @@
 						<span class="shrink-0">Child {parent.childNo} of {parent.childTotal} ·</span>
 						<a
 							href={`/${org}/${d.project.key}/${parent.ref}`}
-							class="min-w-0 cursor-pointer truncate text-accent-text hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+							class="min-w-0 cursor-pointer truncate text-accent-text hover:underline max-sm:-my-3 max-sm:py-3"
 							>{parent.title}</a
 						>
 					</span>
@@ -380,11 +386,11 @@
 				</div>
 			{/if}
 			<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-				<div class="min-w-0 flex-1 basis-72">
+				<div class={cn('min-w-0 flex-1 basis-72', !canContinue && 'max-sm:basis-48')}>
 					<!-- THE BREADCRUMB IN THE TOP BAR ALREADY NAMES THE PROJECT ON A WIDE SCREEN, SO THIS LINK IS FOR PHONES, WHERE THE BREADCRUMB IS HIDDEN -->
 					<a
 						href={`/${org}/${d.project.key}`}
-						class="mb-1 inline-block text-sm text-accent-text hover:underline md:hidden"
+						class="relative mb-1 inline-block text-sm text-accent-text before:absolute before:inset-x-0 before:-inset-y-3 hover:underline md:hidden"
 						>{d.project.name}</a
 					>
 					<div
@@ -397,7 +403,7 @@
 							onclick={copyRef}
 							title="Copy the reference"
 							aria-label={`Copy ${d.item.ref}`}
-							class="group -mx-1.5 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.97] motion-reduce:transition-none"
+							class="group relative -mx-1.5 inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 transition-colors before:absolute before:inset-x-0 before:-inset-y-1.5 hover:bg-raised hover:text-ink focus-visible:outline-2 focus-visible:outline-accent active:scale-[0.97] motion-reduce:transition-none"
 						>
 							{d.item.ref}
 							{#if refCopied}
@@ -421,15 +427,20 @@
 								data-testid="master-tag">Master</span
 							>{/if}
 						{#if d.item.tabName}<span
-								class="rounded-md border border-line px-1.5 py-0.5 leading-none"
+								class="max-w-full truncate rounded-md border border-line px-1.5 py-0.5 leading-none"
 								title="The name this item gives a coding session">{d.item.tabName}</span
 							>{/if}
 					</div>
 				</div>
 				<!-- THE WORKFLOWS A CODING TOOL CAN RUN FOR THIS ITEM. RESUME IS THE ONE PRIMARY ACTION OF THE PAGE -->
+				<!-- WITH NO ACTIONS (A COMPLETED PLAN) THE MENU ALONE IS A PLAIN ICON BUTTON AT THE END OF THE FIRST ROW, NOT A GRID. THE LAST CELL OF THE GRID TAKES THE ROOM LEFT IN ITS ROW, SO NO EMPTY GREY CELL SHOWS -->
 				<!-- ON A PHONE THE FIVE BUTTONS AND THE ITEM MENU ARE ONE OUTLINED GRID OF THREE COLUMNS: HAIRLINES BETWEEN THE CELLS, THE CELLS TAKE THE COLOUR OF THE BAND. FROM SM UP THIS WRAPPER LAYS NOTHING OUT -->
 				<div
-					class="contents max-sm:grid max-sm:basis-full max-sm:grid-cols-3 max-sm:gap-px max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-line"
+					class={cn(
+						'contents',
+						canContinue &&
+							'max-sm:grid max-sm:basis-full max-sm:grid-cols-3 max-sm:gap-px max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-line max-sm:bg-line'
+					)}
 				>
 					{#if canContinue}
 						<div
@@ -444,8 +455,9 @@
 									size="sm"
 									variant="subtle"
 									class={cn(
-										'max-sm:w-full max-sm:rounded-none max-sm:border-0 max-sm:bg-band',
-										a === 'resume' && 'max-sm:[&_svg]:text-accent'
+										'max-sm:w-full max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-band max-sm:px-0',
+										a === 'resume' && 'max-sm:[&_svg]:text-accent',
+										!env.canWrite && a === CONTINUE_ACTIONS.at(-1) && lastCellSpan
 									)}
 									onclick={() => openContinue(a)}
 									data-testid={`continue-${a}`}
@@ -459,7 +471,12 @@
 					{#if env.canWrite}
 						<!-- THE SIXTH CELL OF THE PHONE GRID: THE MENU BUTTON FILLS IT -->
 						<div
-							class="flex max-sm:bg-band max-sm:[&_button]:size-full max-sm:[&_button]:rounded-none max-sm:[&>span]:w-full"
+							class={cn(
+								'flex',
+								canContinue &&
+									'max-sm:bg-band max-sm:[&_button]:size-full max-sm:[&_button]:rounded-none max-sm:[&>span]:w-full',
+								canContinue && lastCellSpan
+							)}
 						>
 							<ActionMenu
 								size="sm"

@@ -207,7 +207,9 @@
 				onchange={setShow}
 			/>
 			<div class="flex flex-wrap items-center gap-3">
-				<span class="text-sm text-muted tabular-nums">{doneSteps} of {totalSteps} steps done</span>
+				<span class="text-sm whitespace-nowrap text-muted tabular-nums"
+					>{doneSteps} of {totalSteps} steps done</span
+				>
 				{#if next}
 					<Button size="sm" onclick={jump} data-testid="jump-next"
 						><ArrowDown size={14} aria-hidden="true" /> Jump to next step</Button
@@ -238,6 +240,7 @@
 			data-testid="phase"
 		>
 			{#snippet heading()}
+				<!-- ONE RUN OF TEXT, SO A LONG TITLE WRAPS UNDER "PHASE N" ON THE SAME LEFT EDGE -->
 				<span class="text-muted">Phase {ph.key}</span>
 				<span class="text-ink">{ph.title}</span>
 			{/snippet}
@@ -259,7 +262,7 @@
 					label={`Phase ${ph.key} progress`}
 					size={28}
 				/>
-				<span class="text-sm text-muted tabular-nums"
+				<span class="shrink-0 text-sm whitespace-nowrap text-muted tabular-nums"
 					>{p.done} of {p.counted}{p.skipped ? `, ${p.skipped} waived` : ''}</span
 				>
 			{/snippet}
