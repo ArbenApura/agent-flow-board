@@ -815,6 +815,15 @@ describe('the modules and the new skills keep their own rules', () => {
 		);
 		expect(text).toContain('build the plan as plain `/flow`');
 		expect(text).toContain('Never leave a worker running when the turn ends.');
+		// AFB-20261226-1108: a worker settles or reports, never guesses; a resume keeps its file baseline
+		expect(text).toContain('build nothing on an assumed answer or a placeholder');
+		expect(text).toContain('- Questions:');
+		expect(text).toContain('into the `lanes` section before the call');
+		expect(text).toContain('`Mode: orchestrate (read the lanes section)`');
+		expect(text).toContain('**The held-back step with parked work.**');
+		expect(text).toContain('Settle what a worker reported');
+		expect(skill('flow-autopilot')).toContain('"Never accepted by a go" list, and here also');
+		expect(skill('flow-decide')).toContain('"Never accepted by a go" list');
 		// The autopilot finish line is read, not copied: its pre-stop line is not repeated here
 		expect(text).not.toMatch(/Open: <n>\. Stop reason:/);
 		// The pointers from the skills it composes with

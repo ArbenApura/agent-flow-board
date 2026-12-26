@@ -1,6 +1,6 @@
 {
 	"bundle": {
-		"version": "1.57.0",
+		"version": "1.58.0",
 		"releasedAt": "2026-12-26"
 	},
 	"skills": {
@@ -715,7 +715,7 @@
 			]
 		},
 		"flow-decide": {
-			"version": "1.1.0",
+			"version": "1.2.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -732,6 +732,10 @@
 				{
 					"version": "1.1.0",
 					"hash": "3ac674ecc6cca0d381b67fb3522256e27426765d8015496e43e6bfb9578d25b2"
+				},
+				{
+					"version": "1.2.0",
+					"hash": "f0edff2ad48d72e75b1f49aadc934ba30ceb7996f863c74c7ac0f3df71db74af"
 				}
 			]
 		},
@@ -790,7 +794,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.5.0",
+			"version": "1.6.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -831,6 +835,10 @@
 				{
 					"version": "1.5.0",
 					"hash": "f9ae6016dbd1e32d1a8a625da37bde4b498211b0ab4a35bc3573553eb5427cd4"
+				},
+				{
+					"version": "1.6.0",
+					"hash": "6dcc2627a0b8b2c85322dafee2f6586ba331e0423064bd3abdf861b2b3df8c4e"
 				}
 			]
 		},
@@ -905,7 +913,7 @@
 			]
 		},
 		"flow-orchestrate": {
-			"version": "1.3.0",
+			"version": "1.4.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -926,6 +934,10 @@
 				{
 					"version": "1.3.0",
 					"hash": "83dcf95390fe067110e038e3eb0f4feeabd5642ec14655f64fbd347182b21846"
+				},
+				{
+					"version": "1.4.0",
+					"hash": "28767e25c187c0e7072abe413ba802aa2298b9ce7aac1ed237e817cf9f699314"
 				}
 			]
 		},
@@ -940,6 +952,29 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.58.0",
+			"date": "2026-12-26",
+			"notes": [
+				"flow-orchestrate, flow-decide, flow-autopilot (AFB-20261226-1108): a parallel worker settles what the evidence settles and reports the rest as questions instead of guessing, the lead parks them, a resumed run keeps its file baseline, and decide and autopilot point to the one never-accepted list of flow and name their extras; decide reads official documentation before defaulting on how a library behaves."
+			],
+			"skills": {
+				"flow": "1.38.0",
+				"flow-audit": "1.6.0",
+				"flow-interview": "1.4.0",
+				"flow-mockup": "1.12.1",
+				"flow-align": "1.13.0",
+				"flow-commit": "1.1.0",
+				"flow-decide": "1.2.0",
+				"flow-update-skills": "1.0.2",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.6.0",
+				"flow-critic": "2.8.0",
+				"flow-preferences": "1.4.0",
+				"flow-orchestrate": "1.4.0",
+				"flow-brainstorm": "1.0.0"
+			}
+		},
 		{
 			"version": "1.57.0",
 			"date": "2026-12-26",

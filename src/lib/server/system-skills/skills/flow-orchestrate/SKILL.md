@@ -25,7 +25,7 @@ Why: the work finishes sooner, and the lead's context holds summaries and diffs 
 3. **Lanes.** Group the rest into lanes: a lane is a set of steps that together own a set of files no other lane of the same wave writes. Steps that depend on each other stay in one lane, in order, or go to a later wave.
 4. **Waves.** A wave is a set of lanes that run at the same time. A lane waits for the waves that build what it reads. Two lanes of one wave never share a file in their write allowlists.
 5. **Hold back the last step.** The plan's last open counted step is never given to a worker (the last in the plan's order of phases and steps; when other steps depend on it, the lead holds back the last step nothing depends on instead): the lead builds and records it, after writing the `lessons` (`/flow` section 3 step 6c), because it moves the item to IN REVIEW.
-6. **Write the map to the board** before the first dispatch, as a section with the slug `lanes` (`item_update`): one block per wave, and for each lane its name, its step keys, its write allowlist, its read-only files and the waves it waits for. Update it when a join changes it. It is how a resumed session continues. A plan built as plain `/flow` (section 2) writes no `lanes` section.
+6. **Write the map to the board** before the first dispatch, as a section with the slug `lanes` (`item_update`): one block per wave, and for each lane its name, its step keys, its write allowlist, its read-only files and the waves it waits for. Update it when a join changes it. It is how a resumed session continues. With the map, before the first dispatch, write `Mode: orchestrate (read the lanes section)` in `resume-here`, so a resumed session stays an orchestrating lead. A plan built as plain `/flow` (section 2) writes no `lanes` section.
 
 ## 2. Sizing (when not to fan out)
 
@@ -63,6 +63,12 @@ Files the person handed over that your lane needs (the lead pulled them with `ag
 The contract you code against (built in wave 0 or earlier waves): {CONTRACTS}
 What binds the result: {SPEC_AND_DECISION_LINES}
 {MOCKUP_OR_SCREEN_SPEC_SLICE}
+Already parked for the user (never decide these): {PARKED_QUESTIONS}
+
+Deciding:
+- Never yours: money, limits or billing; legal, privacy or safety wording; access or credentials; a change to data that exists or is live; anything live; a push or a commit; a process the user started; deleting for good or sending a message to a person; new wording or a visible design choice the lines above and the existing screens do not settle; anything that contradicts a settled decision or the rulebook; a choice the rulebook marks as its owner's and still open.
+- Everything else that is cheap to change you settle yourself from the code and the lines above, and report under "Decided" with its source. A new table, column or file your steps describe is not a change to data.
+- For what is never yours: build nothing on an assumed answer or a placeholder, do not call step_done for a step it holds, skip the steps that depend on it, finish the rest and report it under "Questions".
 
 Rules:
 1. Edit only the files of your allowlist. If a step needs another file, do not touch it: finish what you can and report the file and why under "Needs".
@@ -75,6 +81,8 @@ Report, and nothing else:
 - Done: <step keys recorded>
 - Files changed: <paths>
 - Not done: <step keys and why>
+- Decided: <choice and source, or none>
+- Questions: <question, your recommended answer, what you checked, the step keys it holds, or none>
 - Needs: <file outside the allowlist and why, or none>
 - Deviations from the contract or the spec: <or none>
 - Surprises and follow-ups: <or none>
@@ -82,16 +90,18 @@ Report, and nothing else:
 
 ## 5. Dispatch and the join
 
-1. **Dispatch a wave in one message**, one subagent call per lane, so they run in parallel (in Claude Code one `Agent` call each, `subagent_type: "general-purpose"`, no `model` for writers). Before it, note the files the tree already shows as changed (other sessions edit the same tree). Wait quietly for every worker; never poll.
+1. **Dispatch a wave in one message**, one subagent call per lane, so they run in parallel (in Claude Code one `Agent` call each, `subagent_type: "general-purpose"`, no `model` for writers). Before it, note the files the tree already shows as changed (other sessions edit the same tree). Wait quietly for every worker; never poll. Write that list and the lanes being sent into the `lanes` section before the call: a resumed lead reads there which files were already changed by others and which lanes went out, checks their steps and diffs as a join, and never sends a lane twice without that check. A lane with no report is unreported: its "Decided", "Questions" and "Needs" lines are lost, so check its open steps against the worker's never-yours list before building or re-sending them, and read the decisions of its done steps from the diff.
 2. **The join, after every wave**, before the next one:
    - Compare the files the tree shows changed now with the list from before the wave and with each lane's allowlist and report. A file outside every allowlist, or in another lane's, is a finding.
    - Read the diffs of each lane (not whole files) against its steps, the contract and the spec. Re-read each worker's records with `item_get`.
    - Correct a wrong or out-of-lane edit with an explicit edit, or reopen the step with `record` and give it to the next wave or do it yourself. **Never undo with `git checkout`, `git restore`, `git stash` or `git clean`**: they would also destroy other lanes' work and other sessions' work in the same tree.
    - Build what a worker reported under "Needs", in the lead or in a lane of the next wave.
+   - Settle what a worker reported: record each "Decided" line that shapes the work as a `settled` decision, and treat one that falls on the never-yours list as a question instead, its code corrected or its step reopened. For each "Questions" line, answer your own question first (`/flow` "Defaults and questions"): what the evidence settles is recorded and built in the next wave, or by the lead when none is left; only the rest is parked as an `owed` line of kind `question` (`/flow` "Open points and parking"). Reopen with `record` a held step that was recorded done, and take held steps and the steps that depend on them out of the later waves.
    - Rewrite `resume-here` for every phase that closed during the wave (`/flow` section 3 step 6a), and update the `lanes` section.
    - Answer a nudge at once: the workers' edits count on the lead's session.
 3. **The failure ladder.** A worker that failed, stopped or came back wrong gets one retry with a sharper brief (what went wrong, the exact lines). Then the lead does the step itself. Then the blocked ladder of `/flow-autopilot` section 4 applies. A blocked step stays open.
-4. **Stops.** Only the six reasons of `/flow` "Keep going" stop the build, and what the user must answer is parked first (`/flow` "Open points and parking"): its steps leave the waves, the others are built, and the lead writes `Mode: orchestrate` and the `question` lines. With a step parked, the lead holds back nothing that would block the end: it writes the lessons and runs the end over what was built. A stop that needs the user is the lead's: it waits for the running workers, joins them, records the reason and calls `work_waiting` and `work_stop` as `/flow` says. Never leave a worker running when the turn ends.
+4. **Stops.** Only the six reasons of `/flow` "Keep going" stop the build, and what the user must answer is parked first (`/flow` "Open points and parking"): its steps leave the waves, the others are built. A stop that needs the user is the lead's, and comes only when no independent step is left: it waits for the running workers, joins them, runs section 7 over what was built, up to and not including its `work_stop`, records the reason and calls `work_waiting` and `work_stop` as `/flow` says. Never leave a worker running when the turn ends.
+5. **The held-back step with parked work.** While any step is parked, the held-back step, if nothing holds it, is built and recorded by the lead like any other step (a parked step keeps the item out of IN REVIEW), and the end of section 7 then runs over what was built. If the held-back step is itself parked, the end runs without it.
 
 ## 6. Master and child plans
 
