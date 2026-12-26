@@ -15,6 +15,9 @@
 // agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
 // agent-flow-board attach <file>... --server <url> --org <slug> --item <ref> [--kind <k>] [--caption <text>] [--ref a,b] [--public] [--allow-repo]   save handed-over files on the plan (also --pasted, --clipboard)
 // agent-flow-board files pull --server <url> --org <slug> --item <ref> --dir <folder> [--kind <k>]   save a plan's files into a folder outside any repo
+// agent-flow-board agents setup|remove|print [--project [--dir <repo>]]   the light read-only critic of /flow-critic for Claude Code (one marked file, never another's)
+// agent-flow-board review packet --out <folder> [--repo <dir>] [--base <commit>] [--head <commit>] [-- <path>...]   the change under review for the critics: diff, new files, what was left out, the files it calls (never sent)
+// agent-flow-board usage [--days <n>] [--session <id>] [--item <ref>] [--json]   what the Claude Code sessions on this computer cost in tokens: numbers only, nothing is sent (--reads <subagent id> lists the files it opened)
 // (the report and theme commands were removed with the PDF reports: agent-flow-board report|theme ... prints one line and exits 1)
 // agent-flow-board mockup push <file.html> --server <url> --org <slug> --item <ref>   upload one mockup file (never queued)
 // agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key>   upload the project's kit (its built stylesheet and fonts)
@@ -33,7 +36,7 @@ import { sweepBrowserWhenDue } from './hooks/browserSweep.js';
 import { callHook } from './hooks/call.js';
 import { checkCommit, installGitHook, lastCommitMessage, uninstallGitHook } from './hooks/gitHook.js';
 import { commandAnswer } from './hooks/commandCheck.js';
-import { handoverLine } from './hooks/handover.js';
+import { conversationOfSession, handoverLine } from './hooks/handover.js';
 import { hookSettings, validServer } from './hooks/settings.js';
 import { runSetup } from './hooks/setup.js';
 import { applyStatusFile, readDue, statusName } from './hooks/statusFile.js';
@@ -491,6 +494,67 @@ async function main() {
                 '\n');
             process.exitCode = 1;
         }
+        return;
+    }
+    if (cmd === 'agents') {
+        // The light read-only critic of /flow-critic for Claude Code: one marked file, and only that file (AFB-20261226-0520)
+        const project = args.includes('--project') ? (flag('--dir') ?? process.cwd()) : undefined;
+        if (!['setup', 'remove', 'print'].includes(args[1] ?? '')) {
+            log("Usage: agent-flow-board agents setup|remove [--project [--dir <repo>]]\n       agent-flow-board agents print\nWrites the light critic of /flow-critic, afb-critic.md, into your own Claude Code agents folder (--project: into the repository's .claude/agents). It replaces or removes only a file this command wrote. Claude Code only; print shows the file and writes nothing.");
+            process.exit(2);
+        }
+        const agents = await import('./agents.js');
+        if (args[1] === 'print') {
+            process.stdout.write(agents.CRITIC_FILE);
+            return;
+        }
+        const folder = agents.agentsFolder(project);
+        const did = args[1] === 'setup' ? agents.setupAgents(folder) : agents.removeAgents(folder);
+        process.stdout.write(JSON.stringify(did) + '\n');
+        if (did.done === 'written' || did.done === 'updated')
+            log('The next Claude Code session can use it. An open session may need a restart.');
+        return;
+    }
+    if (cmd === 'review') {
+        // The change under review written down once for every critic, in a folder outside any repository; nothing is sent (AFB-20261226-0520)
+        const out = flag('--out');
+        if (args[1] !== 'packet' || !out || out.startsWith('--')) {
+            log('Usage: agent-flow-board review packet --out <new folder outside every repo> [--repo <dir>] [--base <commit>] [--head <commit>] [-- <path from the repo root>...]\nWrites index.md and the changes in parts: the diff against --base (HEAD when left out), the new files, what was left out and the files outside the change that it calls. Prints one JSON line.');
+            process.exit(2);
+        }
+        const { writePacket } = await import('./reviewPacket.js');
+        const split = args.indexOf('--');
+        const packet = writePacket({
+            repo: flag('--repo') ?? process.cwd(),
+            out,
+            base: flag('--base'),
+            head: flag('--head'),
+            paths: split < 0 ? undefined : args.slice(split + 1)
+        });
+        process.stdout.write(JSON.stringify({ ...packet, called: packet.called.map((c) => c.file) }) + '\n');
+        return;
+    }
+    if (cmd === 'usage') {
+        // What the coding sessions on this computer cost, counted from their own transcripts: numbers only, nothing is sent (AFB-20261226-0520)
+        const usage = await import('./usage.js');
+        const daysRaw = flag('--days');
+        const item = flag('--item');
+        const asked = flag('--session');
+        const agent = flag('--reads');
+        const days = daysRaw === undefined ? (item || asked || agent ? undefined : 7) : Number(daysRaw);
+        if (args.includes('--help') || (days !== undefined && !(days > 0 && days <= 3650))) {
+            log('Usage: agent-flow-board usage [--days <n, 7 when nothing else is named>] [--session <conversation or board session id>] [--item <ref>] [--json]\n       agent-flow-board usage --reads <subagent id> [--session <id>]\nCounts the tokens of the Claude Code sessions on this computer. Prints numbers only and sends nothing. --reads lists the files one subagent opened.');
+            process.exit(2);
+        }
+        // A board session id names its conversation through the status file the hooks keep
+        const session = asked ? (conversationOfSession(configDir(), asked) ?? asked) : undefined;
+        const query = { projectsDir: usage.projectsFolder(), days, session, item };
+        if (agent) {
+            process.stdout.write((await usage.fileReads(query, agent)).join('\n') + '\n');
+            return;
+        }
+        const report = await usage.measureUsage(query);
+        process.stdout.write((args.includes('--json') ? JSON.stringify(report) : usage.usageText(report)) + '\n');
         return;
     }
     if (cmd === 'report' || cmd === 'theme') {

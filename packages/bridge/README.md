@@ -32,13 +32,32 @@ Needs Node 20 or later. Run it with no arguments to see its usage; the list shou
 
 The easy way to set everything up is the **Bridge** tab on the board's **Connect a tool** page: copy its prompt into Claude Code and the agent does the steps, asking you once before it writes anything.
 
+## What your sessions cost
+
+`agent-flow-board usage` counts the tokens of the Claude Code sessions on this computer, by kind of agent (the main conversation, critics, builders and so on), from Claude Code's own transcripts. It prints numbers only and sends nothing.
+
+- `--days <n>`: the last days (7 when nothing else is named).
+- `--session <id>`: one conversation, by its own id or its board session id.
+- `--item <ref>`: the sessions whose board calls named that plan. A session that worked on two plans counts for both.
+- `--json`: the same numbers for a script.
+- `--reads <subagent id>`: the files one subagent opened, to check what a review really read. A file named only in a shell command is listed when it still exists, so a password in a command is never printed.
+
+A weighted token is one plain input token: a cache read counts 0.025 to 0.1 by model, a cache write 1.25 or 2, an output token 5. A subscription may count differently. `CLAUDE_CONFIG_DIR` is followed when yours is not `~/.claude`.
+
+## On trial for the flow reviews
+
+These two commands work, but `/flow-critic` does not use them yet: a planted-bug test of the reviews has to show first that they cost less and find at least as much.
+
+- `agent-flow-board review packet --out <new folder outside every repo> [--repo <dir>] [--base <commit>] [--head <commit>] [-- <path>...]` writes a change down once for every critic: the code and its tests, the code outside the change that it calls, and the documents apart. It names what it left out, such as a file whose name marks it as a secret.
+- `agent-flow-board agents setup` writes a light read-only critic, `afb-critic.md`, into your own Claude Code agents folder (`--project` for the repository's `.claude/agents`). It replaces or removes only a file it wrote itself; `agents remove` takes it out again and `agents print` shows it. Claude Code only. It has no editing tool, but it has a shell to read with: that it changes nothing there is an instruction, not a lock.
+
 ## What it writes
 
 - Your sign in: in the operating system keychain (an encrypted file where there is none).
 - `~/.agent-flow-board/status/<conversation id>.json`: what the board says a conversation works on. It holds no token and is removed when the conversation ends.
 - `~/.agent-flow-board/backups/`: backups of settings files that `setup` changed.
 - `~/.agent-flow-board/transcripts/<conversation id>.json`: where a Claude Code conversation's transcript is, so `attach --pasted` can find the pictures pasted into it.
-- `<temp folder>/afb-handover/`: a message longer than 4000 characters, saved word for word by the prompt hook so the agent can attach it as a handover; removed after 2 days. The prompt hook reads your message only on this computer: its text is never sent to the board.
+- `<temp folder>/afb-handover/`: a message longer than 4000 characters, saved word for word by the prompt hook so the agent can attach it as a handover; removed after 2 days. The prompt hook reads your message only on this computer: its text is never sent to the board. A message that is only a helper agent's report or a background task's notice is not a handover, so nothing is saved for it.
 
 ## Licence
 
