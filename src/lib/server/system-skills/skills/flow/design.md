@@ -15,7 +15,7 @@ Write it before you present the plan. Every line names its source. It holds:
 
 (example) the design document is `DESIGN.md`, the tokens are in `src/lib/theme/` and the components in `src/lib/ui/`.
 
-**Strictly from the sources.** A visible choice with no source copies the nearest similar component. With no source and nothing similar, never invent it and never settle it with a recommended default: write it as an open line of the hand-over ("not built until you answer", with a "Checked" line) and do not ask it with a question tool. A plan with no visible change, or a fix that restores the existing look, writes one line in the spec saying so and has no brief.
+**Strictly from the sources.** A visible choice with no source copies the nearest similar component. With no source and nothing similar, never invent it and never settle it with a recommended default on your own: write it as an open line of the hand-over with the default you propose and a "Checked" line, and do not ask it with a question tool. Only a go on that hand-over accepts it (`/flow` "Open points and parking"); otherwise it is parked. A plan with no visible change, or a fix that restores the existing look, writes one line in the spec saying so and has no brief.
 
 ## Screen spec
 
@@ -24,7 +24,7 @@ A new screen, or a change of structure or behaviour, has no mockup unless the us
 1. **Layout:** the ordered structure top to bottom and left to right, the container, the sibling file it copies (path), the tokens and scale values for spacing and size. A small text sketch is allowed for a layout that is not obvious.
 2. **Responsive:** what changes at 1440, 820 and 390 (what stacks, hides or becomes a sheet or drawer, the tap target size).
 3. **States:** only the states this screen has, each with what the person sees: default, hover, focus, pressed, disabled, loading, empty, error, long list.
-4. **Copy:** every label, button, empty message and error text, written out. Wording nobody has settled is an open line of the hand-over, not a default.
+4. **Copy:** every label, button, empty message and error text, written out. Wording nobody has settled is an open line of the hand-over with a proposed default, never settled on your own; legal, privacy, safety and money wording is never accepted by a go.
 5. **Motion:** for each transition or animation the trigger, property, duration, easing and reduced-motion behaviour. The project's existing motion is the default; a new one needs a reason.
 6. **Interaction:** keyboard order, where focus goes after open and close, what Esc does, what is saved and when, how to undo.
 7. **Data:** sample rows for the realistic cases (short, long, missing value).

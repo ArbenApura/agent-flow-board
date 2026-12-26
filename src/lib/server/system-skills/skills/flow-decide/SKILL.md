@@ -17,7 +17,7 @@ This is the working method behind the "Defaults and questions" and "Keep going" 
 
 **Stop and ask (never decide alone)** when the choice is on the `/flow` list above: anything live or shared (a deploy, a migration on a database the user keeps, a secret, a wide or destructive statement, a merge or push), money or billing rules, legal, privacy or safety wording, a choice the repo marks as owned by its owner and still open, a request that contradicts a settled decision or the rulebook that the user has not seen, credentials or access you do not have. Ask once, batched, with a "Checked" line saying what you looked at and your recommended answer first, and keep building everything that does not depend on the reply.
 
-"You decide" covers the technical choices. It never widens that list.
+"You decide" covers the technical choices. It never widens that list. In an approved plan such a question is parked, not asked mid-run (`/flow` "Open points and parking"), and only a go on a hand-over that showed its default settles the ones `/flow` lets a go accept (never money, legal, privacy or safety wording, access, existing data or anything live).
 
 ## 2. Gather evidence, in this order (stop when settled)
 

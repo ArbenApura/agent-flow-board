@@ -91,7 +91,7 @@ Report, and nothing else:
    - Rewrite `resume-here` for every phase that closed during the wave (`/flow` section 3 step 6a), and update the `lanes` section.
    - Answer a nudge at once: the workers' edits count on the lead's session.
 3. **The failure ladder.** A worker that failed, stopped or came back wrong gets one retry with a sharper brief (what went wrong, the exact lines). Then the lead does the step itself. Then the blocked ladder of `/flow-autopilot` section 4 applies. A blocked step stays open.
-4. **Stops.** Only the six reasons of `/flow` "Keep going" stop the build. A stop that needs the user is the lead's: it waits for the running workers, joins them, records the reason and calls `work_waiting` and `work_stop` as `/flow` says. Never leave a worker running when the turn ends.
+4. **Stops.** Only the six reasons of `/flow` "Keep going" stop the build, and what the user must answer is parked first (`/flow` "Open points and parking"): its steps leave the waves, the others are built, and the lead writes `Mode: orchestrate` and the `question` lines. With a step parked, the lead holds back nothing that would block the end: it writes the lessons and runs the end over what was built. A stop that needs the user is the lead's: it waits for the running workers, joins them, records the reason and calls `work_waiting` and `work_stop` as `/flow` says. Never leave a worker running when the turn ends.
 
 ## 6. Master and child plans
 

@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.56.0",
+		"version": "1.57.0",
 		"releasedAt": "2026-12-26"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.37.0",
+			"version": "1.38.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -282,11 +282,15 @@
 				{
 					"version": "1.37.0",
 					"hash": "ef5f09ba1b6b6c381fe4ff045da3842be20ae17d0f2a469bb8cfbedce6175eb0"
+				},
+				{
+					"version": "1.38.0",
+					"hash": "7e7a29ad91b1ec84c45fc729ab0e0d0ca3221dfabb266e3236a32a832e3c5a78"
 				}
 			]
 		},
 		"flow-audit": {
-			"version": "1.5.1",
+			"version": "1.6.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -391,11 +395,15 @@
 				{
 					"version": "1.5.1",
 					"hash": "2e5609f7edecedd33292b1c05a24a591599072838343354ec6caf9eb7acf920d"
+				},
+				{
+					"version": "1.6.0",
+					"hash": "0d69834f5d78f4cc371854d4663afa972b4d5df0c22055c744a5f3897f523529"
 				}
 			]
 		},
 		"flow-interview": {
-			"version": "1.3.0",
+			"version": "1.4.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -480,6 +488,10 @@
 				{
 					"version": "1.3.0",
 					"hash": "e612f118b9898010d104b7a68fd2922b6bffb5c634c2b45b28f2c8d6ef94cc68"
+				},
+				{
+					"version": "1.4.0",
+					"hash": "6201569d14ee48b2c3f62a7c7f65f184fd6f24c48358cf3b7fc4c026200fd29c"
 				}
 			]
 		},
@@ -703,7 +715,7 @@
 			]
 		},
 		"flow-decide": {
-			"version": "1.0.2",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -716,6 +728,10 @@
 				{
 					"version": "1.0.2",
 					"hash": "af578e4a527ba39c7282503cf74795e68ad716534b465de0c2a993ec6c772bd5"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "3ac674ecc6cca0d381b67fb3522256e27426765d8015496e43e6bfb9578d25b2"
 				}
 			]
 		},
@@ -774,7 +790,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.4.0",
+			"version": "1.5.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -811,11 +827,15 @@
 				{
 					"version": "1.4.0",
 					"hash": "1badf47acb86cf15a48545e4c33d5b3c7485ad992ea38e9ed16d9c7522438a3c"
+				},
+				{
+					"version": "1.5.0",
+					"hash": "f9ae6016dbd1e32d1a8a625da37bde4b498211b0ab4a35bc3573553eb5427cd4"
 				}
 			]
 		},
 		"flow-critic": {
-			"version": "2.7.0",
+			"version": "2.8.0",
 			"history": [
 				{
 					"version": "2.0.0",
@@ -852,6 +872,10 @@
 				{
 					"version": "2.7.0",
 					"hash": "4529ef8dda65d3d606d2bb9f6c19db3217ff2ed267ada00d95329d36d302e985"
+				},
+				{
+					"version": "2.8.0",
+					"hash": "7e5034a1ee1a7f305ff638ef6f20d56e49e386fe78b054ccf5aa2b0171bf684c"
 				}
 			]
 		},
@@ -881,7 +905,7 @@
 			]
 		},
 		"flow-orchestrate": {
-			"version": "1.2.0",
+			"version": "1.3.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -898,6 +922,10 @@
 				{
 					"version": "1.2.0",
 					"hash": "652ff69704deb6fcaf19af6c797c009feaf2abec24a2b0aaa5f454a04f666c28"
+				},
+				{
+					"version": "1.3.0",
+					"hash": "83dcf95390fe067110e038e3eb0f4feeabd5642ec14655f64fbd347182b21846"
 				}
 			]
 		},
@@ -912,6 +940,29 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.57.0",
+			"date": "2026-12-26",
+			"notes": [
+				"flow, flow-autopilot, flow-orchestrate (AFB-20261226-1025): an approved plan runs unattended. A go accepts the defaults the hand-over showed for ordinary wording and visible design (never money, legal or safety wording, access, existing data or anything live); what only the person can answer is parked as a question line in owed while everything else is built; differences from a mockup or brief come as one list at the end of the plan; the go is recorded on the board and a claim is no approval. flow-critic, flow-audit, flow-decide and flow-interview agree."
+			],
+			"skills": {
+				"flow": "1.38.0",
+				"flow-audit": "1.6.0",
+				"flow-interview": "1.4.0",
+				"flow-brainstorm": "1.0.0",
+				"flow-mockup": "1.12.1",
+				"flow-align": "1.13.0",
+				"flow-commit": "1.1.0",
+				"flow-decide": "1.1.0",
+				"flow-update-skills": "1.0.2",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.5.0",
+				"flow-critic": "2.8.0",
+				"flow-preferences": "1.4.0",
+				"flow-orchestrate": "1.3.0"
+			}
+		},
 		{
 			"version": "1.56.0",
 			"date": "2026-12-26",

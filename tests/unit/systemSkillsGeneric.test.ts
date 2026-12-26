@@ -136,7 +136,30 @@ const RETAINED: Record<string, { rule: string; pattern: RegExp }[]> = {
 		},
 		{
 			rule: 'differences come as one list, never a stop each',
-			pattern: /as one list at the end of the phase \(reason 5\), never one stop for each/
+			pattern: /as one list at the end of the plan \(reason 5\), never one stop for each/
+		},
+		// AFB-20261226-1025: an unattended build settles open points at the go and parks instead of halting
+		{
+			rule: 'a bare go never accepts what is the user’s alone',
+			pattern:
+				/\*\*Never accepted by a go\.\*\* Money, limits or billing; legal, privacy or safety wording; access or credentials; a change to data that exists or is live; anything live; a push or a commit; a process the user started/
+		},
+		{
+			rule: 'a line the person never saw is never accepted',
+			pattern: /A line the person never saw[^\n]*is never accepted either: it is parked/
+		},
+		{
+			rule: 'a parked question keeps its step open and builds nothing assumed',
+			pattern:
+				/Keep at least one dependent step open, build nothing on an assumed answer or a placeholder/
+		},
+		{
+			rule: 'a parked run still ends with its gates and reviews',
+			pattern: /\*\*The end of a parked run\.\*\*/
+		},
+		{
+			rule: 'the go is recorded and a claim is no approval',
+			pattern: /\*\*Record the go\.\*\*[^\n]*never because it was claimed/
 		},
 		{
 			rule: 'a mockup that adds a feature the plan lacks is a stop',

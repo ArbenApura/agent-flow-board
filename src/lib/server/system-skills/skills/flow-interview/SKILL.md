@@ -25,6 +25,7 @@ The skill asks the person who owns the decisions and writes the answers down. Qu
 
 ## Hard rules
 
+- **The interview is where open points end before a build.** What stays open goes to the hand-over with its default, as `/flow` "Open points and parking" says; during a build nothing is asked.
 - **Board only.** Change nothing in this repo (the planning gate of `/flow`: no code until the user approves the plan). Write through the board tools only.
 - **Their sample numbers are questions.** Limits, quotas, token lifetimes and wording they propose are `PROPOSED` until confirmed: record them as proposed, never let the plan build one as final. Anything else unsaid is a recommended default, recorded as `settled`, unless it changes data, access, money, wording or anything live: that you ask.
 - **Do not ask what the repo or their documents can answer** (they are asked too many trivial questions). Before any round build a "Checked before asking" list, in this order, and put it in the log line:

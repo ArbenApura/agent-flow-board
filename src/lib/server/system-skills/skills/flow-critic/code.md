@@ -79,7 +79,7 @@ git ls-files --others --exclude-standard             # UNTRACKED files: invisibl
 - **Migration renumbers show up as `D` + `??`**. Pair them up, list old and new names in `{RENAMES}`, and compare the bodies: `git show HEAD:<migrations folder>/<old>.sql | diff - <migrations folder>/<new>.sql`. A renumber that also changed the body is reviewed as a change. Check the migration journal or snapshot metadata agrees with the files, when the migration tool keeps one.
 - **Other sessions' changes**: scope to the files that belong to this work; list files you cannot place as "unclear owner" and leave them out.
 - **Excluded noise**: lockfiles (review the package manifest instead), build output, framework caches, the board tool's local folders, test result folders, dependency folders, generated migration snapshots (check they exist). Mention they changed; do not paste them.
-- **Protected surfaces**: if the diff touches one without the user's explicit instruction, stop and ask before reviewing further.
+- **Protected surfaces**: if the diff touches one without the user's explicit instruction, stop and ask before reviewing further. A protected-surface change the plan itself names counts as instructed. Inside an approved build nothing is asked: park it (`/flow` "Open points and parking"), review the rest and go on.
 
 ### Step 2 - Gather requirements
 The critics judge against intent. In order of preference:
