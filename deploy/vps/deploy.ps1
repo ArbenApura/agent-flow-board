@@ -354,6 +354,9 @@ fi
 # The new app serves, so a failure after this line must not bring the old one back
 trap - EXIT
 docker image prune -f >/dev/null
+# THE BUILD CACHE GROWS WITH EVERY DEPLOY (10 GB by 2026-12-26), so only the most recently used 2 GB stay. The new app already serves, so a
+# failed trim is only reported
+timeout 120 docker builder prune -f --max-used-space 2gb >/dev/null || echo 'The Docker build cache could not be trimmed. The deploy itself is fine.'
 docker ps --filter label=com.docker.compose.project=agent-flow-board --format '{{.Names}} {{.Status}}'
 
 # MEMORY AFTER THE DEPLOY. An unreadable kernel log says unknown, never a false 0
