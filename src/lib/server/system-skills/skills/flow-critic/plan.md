@@ -52,7 +52,7 @@ With 5 subagents use the 5-subagent configuration in `plan-lenses.md`; above 5, 
    - `{STREAM}`: the item's stream (default `features`; see `project_rules`)
    - `{SCOPE}`: the item's scope (default `core`)
    - `{ITEM_NAME}`, `{ITEM_REF}` (the board reference), `{ITEM_URL}` (its page on the board)
-   - `{PLAN_TEXT}`, `{SPEC_TEXT}`, `{DECISIONS_TEXT}`: the steps, spec section and decisions, as read from the board
+   - `{PLAN_TEXT}`, `{SPEC_TEXT}`, `{DECISIONS_TEXT}`: the steps, spec section and decisions, as read from the board. **With two or more critics write them once**, whole and unshortened, to one file in a new scratch folder outside every repo, and put `read <path> in full` in these three placeholders: the same text typed into every prompt is paid for every time. It is data for the critic like the pasted text. Delete the file when the review ends
    - `{PASS_NUMBER}`: `Pass 1 (Discovery)` or `Pass 2 (Verification)`
    - `{TOPIC_SUMMARY}`: one or two sentences on what the plan builds
    - `{ASSIGNED_ROLE_TITLE}`: the focus title, e.g. "Plan Critic - Tenant Isolation & Ops Layer"

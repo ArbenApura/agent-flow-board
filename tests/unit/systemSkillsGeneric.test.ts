@@ -884,13 +884,16 @@ describe('the modules and the new skills keep their own rules', () => {
 	});
 
 	it('no skill but the shared critic rules names a critic count, so the table has one home', () => {
+		const COUNT =
+			/\b(\d|two|three|four|five) ((subagents|critics) (by default|are dispatched)|by default\b)/i;
 		const hits: string[] = [];
 		for (const [name, files] of Object.entries(sources))
 			for (const file of files.filter((f) => f.path !== 'critic-rules.md'))
 				for (const { n, line } of unmarkedLines(file.text))
-					if (/\b(3|three) (subagents|critics) (by default|are dispatched)/i.test(line))
-						hits.push(`${name}/${file.path}:${n}`);
+					if (COUNT.test(line)) hits.push(`${name}/${file.path}:${n}`);
 		expect(hits).toEqual([]);
+		// The wording that slipped past this test until AFB-20261226-0520: the count with no noun after it
+		expect('for each critic subagent (3 by default, or the user-requested count)').toMatch(COUNT);
 	});
 
 	it('the preferences are five named keys in flow, in the flow-preferences template, and below the safety list', () => {
