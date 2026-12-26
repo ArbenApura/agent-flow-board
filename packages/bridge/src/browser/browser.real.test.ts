@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // IMPORTED MODULES
 import { pngSize } from './capture.js';
+import { listPages } from './cdp.js';
 import { browserStatus } from './service.js';
-import { readState, writeState } from './state.js';
+import { readRegistry, readState, UNOWNED_MS, writeRegistry, writeState } from './state.js';
 import { runBrowserCommand } from './wrapper.js';
 
 // -- CONSTANTS -- //
@@ -32,7 +33,7 @@ const HAS_BROWSER =
 const A = 's_real_a';
 const B = 's_real_b';
 const PAGE = (name: string) =>
-	`<!doctype html><title>PAGE-${name}</title><style>body{margin:0}h1{position:absolute;left:100px;top:1500px;width:200px;height:50px;margin:0}div{height:3000px}</style><div></div><h1 id="h">${name}</h1>`;
+	`<!doctype html><title>PAGE-${name}</title><style>body{margin:0}h1{position:absolute;left:100px;top:1500px;width:200px;height:50px;margin:0}div{height:3000px}</style><div></div><h1 id="h">${name}</h1><a id="pop" href="/b" target="_blank" rel="opener" style="position:absolute;left:0;top:0;width:200px;height:60px">pop</a>`;
 
 // -- FUNCTIONS -- //
 
@@ -201,5 +202,123 @@ describe.skipIf(!HAS_BROWSER)('AFB Browser with a real Chromium', { timeout: 240
 			(await run(['eval', '() => "cookies:" + document.cookie.length', '--session', B])).out
 		).toContain('cookies:0');
 		expect((await run(['tab-list', '--session', B])).out).toContain('[clean]');
+	});
+
+	// -- MANY SESSIONS AT ONCE (AFB-20261226-0140) -- //
+
+	it('a slow page of one session holds up nobody else', async () => {
+		let slowEnded = 0;
+		const slow = run([
+			'eval',
+			'() => new Promise((r) => setTimeout(() => r("slow is done"), 12000))',
+			'--session',
+			A
+		]).then((r) => {
+			slowEnded = Date.now();
+			return r;
+		});
+		await new Promise((r) => setTimeout(r, 3000));
+		const quick = await run(['eval', '() => document.title', '--session', B]);
+		const quickEnded = Date.now();
+		expect(quick.out).toContain('PAGE-A');
+		// Opening a tab does not wait for it either
+		expect((await run(['open', `${origin}/b`, '--session', 's_real_c'])).code).toBe(0);
+		expect((await slow).out).toContain('slow is done');
+		expect(quickEnded).toBeLessThan(slowEnded);
+		expect((await run(['done', '--session', 's_real_c'])).code).toBe(0);
+	});
+
+	it('two helpers of one lead work at the same time, each on its own page', async () => {
+		const lead = ['--session', 's_real_lead'];
+		const one = [...lead, '--helper', 'one'];
+		const two = [...lead, '--helper', 'two'];
+		const opened = await Promise.all([
+			run(['open', `${origin}/a`, ...one]),
+			run(['open', `${origin}/b`, ...two])
+		]);
+		for (const r of opened) expect(r.code, r.log).toBe(0);
+		for (let round = 0; round < 3; round++) {
+			const [first, second] = await Promise.all([
+				run(['goto', `${origin}/a`, ...one]).then(() =>
+					run(['eval', '() => document.title', ...one])
+				),
+				run(['goto', `${origin}/b`, ...two]).then(() =>
+					run(['eval', '() => document.title', ...two])
+				)
+			]);
+			expect(first.out, first.log).toContain('PAGE-A');
+			expect(second.out, second.log).toContain('PAGE-B');
+		}
+		// The lead may open one more, and that is all
+		expect((await run(['open', `${origin}/a`, ...lead])).code).toBe(0);
+		expect((await run(['open', `${origin}/a`, ...one])).log).toContain(
+			'helpers already own 3 tabs'
+		);
+		const before = (await listPages(readState()!.port)).length;
+		expect((await run(['done', ...lead])).out).toContain('Closed 3 tabs');
+		expect(await listPages(readState()!.port)).toHaveLength(before - 3);
+	});
+
+	it('a pop-up becomes the tab of the session that opened it, and goes with it', async () => {
+		const own = ['--session', 's_real_pop'];
+		expect((await run(['open', `${origin}/a`, ...own])).code).toBe(0);
+		const before = await listPages(readState()!.port);
+		const clicked = await run(['click', '#pop', ...own]);
+		const list = await run(['tab-list', ...own]);
+		const said = clicked.out + list.out;
+		expect(said, clicked.log).toContain('which is now yours');
+		const handle = /now yours: (t\d+)/.exec(said)?.[1] ?? '';
+		expect((await run(['tab-select', handle, ...own])).code).toBe(0);
+		expect((await run(['eval', '() => document.title', ...own])).out).toContain('PAGE-B');
+		expect((await run(['done', ...own])).out).toContain('Closed 2 tabs');
+		expect(await listPages(readState()!.port)).toHaveLength(before.length - 1);
+	});
+
+	it('an open that does not load leaves no tab behind', async () => {
+		const own = ['--session', 's_real_dead'];
+		const before = (await listPages(readState()!.port)).length;
+		const dead = await run(['open', 'http://127.0.0.1:1/', ...own]);
+		expect(dead.code).toBe(1);
+		expect(dead.log).toContain('closed again');
+		expect(await listPages(readState()!.port)).toHaveLength(before);
+		await run(['done', ...own]);
+	});
+
+	it('sweep closes a page nobody owns, and leaves live sessions and their commands alone', async () => {
+		const { createPage } = await import('./cdp.js');
+		const { port } = readState()!;
+		const stray = await createPage(port, `${origin}/b`);
+		expect((await run(['sweep'])).code).toBe(0);
+		expect((await listPages(port)).some((p) => p.id === stray)).toBe(true);
+		const registry = readRegistry();
+		registry.unowned = { [stray]: Date.now() - UNOWNED_MS - 1 };
+		writeRegistry(registry);
+		const [reads] = await Promise.all([
+			Promise.all(
+				Array.from({ length: 3 }, () => run(['eval', '() => document.title', '--session', A]))
+			),
+			run(['sweep']),
+			run(['sweep'])
+		]);
+		for (const r of reads) expect(r.out, r.log).toContain('PAGE-A');
+		expect((await listPages(port)).some((p) => p.id === stray)).toBe(false);
+		const status = JSON.parse((await run(['status'])).out) as {
+			memoryMB: number;
+			processes: number;
+			tabs: number;
+		};
+		expect(status.memoryMB).toBeGreaterThan(50);
+		expect(status.processes).toBeGreaterThan(1);
+	});
+
+	it('sweep stops the browser once nobody has used it for half an hour', async () => {
+		// The done of one session leaves the browser to the other
+		expect((await run(['done', '--session', B])).out).toContain('still use');
+		writeState({ ...readState()!, startedAt: new Date(Date.now() - 31 * 60_000).toISOString() });
+		await run(['sweep']);
+		expect((await browserStatus()).running).toBe(true);
+		writeRegistry({ ...readRegistry(), sessions: {} });
+		expect((await run(['sweep'])).out).toContain('it is stopped');
+		expect((await browserStatus()).running).toBe(false);
 	});
 });

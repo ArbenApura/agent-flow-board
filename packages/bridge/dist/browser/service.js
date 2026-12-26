@@ -123,13 +123,6 @@ export async function attachPoint(port) {
     const url = doorPort ? await doorAddress(doorPort) : null;
     return doorPort && url ? { key: doorPort, url } : { key: port, url: endpointOf(port) };
 }
-/** The page tabs of the running browser, with their stable ids. */
-export async function listTargets(port) {
-    const res = await fetch(`${endpointOf(port)}/json/list`, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok)
-        throw new Error('The browser did not answer. Run: agent-flow-board browser status');
-    return (await res.json()).filter((t) => t.type === 'page');
-}
 /** Closes one tab by its stable id. True when the browser closed it. */
 export async function closeTarget(port, targetId) {
     try {

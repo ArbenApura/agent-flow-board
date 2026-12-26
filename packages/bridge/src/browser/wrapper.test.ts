@@ -320,7 +320,7 @@ describe('browser sessions: tabs are owned by id, never by position', () => {
 			targetId: `T${i}`
 		}));
 		await expect(
-			openTab(r, entry, 9, noCli, { url: 'https://x.test/', clean: false })
+			openTab(r, 's_full', 9, noCli, { url: 'https://x.test/', clean: false })
 		).rejects.toThrow(/already owns 3 tabs \(t1, t2, t3\).*goto.*tab-close/);
 		expect(entry.tabs).toHaveLength(MAX_TABS_PER_SESSION);
 	});

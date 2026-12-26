@@ -75,7 +75,7 @@ const COMMANDS: { kind: CommandKind; args: string; text: string }[] = [
 	{
 		kind: 'Browser',
 		args: 'browser status',
-		text: 'Say whether it runs, and whether it is your Chrome or the bridge’s own Chromium.'
+		text: 'Say whether it runs, whether it is your Chrome or the bridge’s own Chromium, and how much memory, how many tabs and sessions it has.'
 	},
 	{
 		kind: 'Browser',

@@ -2,11 +2,12 @@
 // The profile folder holds the person's sign-ins. Nothing in the bridge deletes it except `browser reset-profile --yes`.
 
 // IMPORTED DEP-MODULES
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 // IMPORTED MODULES
 import { renameRetry, withRetry } from '../inspect/fsretry.js';
-import { acquireLock } from '../inspect/lock.js';
+import { acquireLock, type Lock } from '../inspect/lock.js';
 import { locksDir } from '../inspect/paths.js';
 import { configDir } from '../tokenStore.js';
 
@@ -74,14 +75,39 @@ export type SessionEntry = {
 	/** The handle its commands act on, or null when it owns no tab. */
 	current: string | null;
 	lastUsed: number;
+	/** For a helper agent: the session it works for. It shares that session's tab allowance and ends with it. */
+	parent?: string;
+	/** The last name of the folder the session works in, shown only to the person (`status --who`). */
+	folder?: string;
 };
 
-export type Registry = { nextTab: number; sessions: Record<string, SessionEntry> };
+export type Registry = {
+	nextTab: number;
+	sessions: Record<string, SessionEntry>;
+	/** Pages no session owns, by stable id, with the time each was first seen so. Only kept for a browser with no window. */
+	unowned?: Record<string, number>;
+	/** When a session was last done, so a helper's command that was already waiting then does not start the helper again. */
+	ended?: Record<string, number>;
+};
+
+/** What a command spent its time on, in milliseconds, for the log. */
+export type Timing = { wait: number; held: number };
 
 // -- CONSTANTS -- //
 
-/** The one lock every browser command holds, so two sessions never change the registry or the browser's tabs at the same moment. */
+/**
+ * THE LOCKS, ALWAYS TAKEN IN THIS ORDER (AFB-20261226-0140): the session's own lock, then a work slot, then the browser lock. Whoever holds
+ * the browser lock never waits for one of the other two, it only tries, so two commands can never wait for each other.
+ * - The session lock keeps two commands of one session apart, for the whole command.
+ * - A work slot is held while a page works, so a dozen agents never load a dozen pages at the same moment.
+ * - The browser lock keeps the registry and the list of tabs true. It is held for moments only, never while a page works (a capture is the
+ *   one exception: its tab must stay the one in front).
+ * An older bridge knows only the browser lock, so its name and the fields of the registry stay as they are.
+ */
 export const BROWSER_LOCK = 'afb-browser';
+/** How many pages may work at the same moment, over all sessions of this computer. */
+export const WORK_SLOTS = 4;
+const SLOT_NAMES = Array.from({ length: WORK_SLOTS }, (_, i) => `afb-browser-slot-${i}`);
 /** A command that holds the lock longer than this lost its process: the lock is taken over. */
 export const LOCK_STALE_MS = 150_000;
 const LOCK_WAIT_MS = 120_000;
@@ -91,6 +117,12 @@ export const SESSION_IDLE_MS = 30 * 60_000;
 export const MAX_TABS_PER_SESSION = 3;
 /** A session id as the board gives it, or a plain name. It becomes a folder and a CLI session name, so nothing else is accepted. */
 export const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/;
+/** The short name of a helper agent under a session. */
+export const HELPER_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+/** What a session id looks like when the board made it. Another name works too, but no hook can end it. */
+const BOARD_SESSION = /^s_[A-Za-z0-9_-]{16}$/;
+/** A page no session owns is closed once it was seen so for this long. The time covers a pop-up whose session has not claimed it yet. */
+export const UNOWNED_MS = 5 * 60_000;
 
 // -- FUNCTIONS -- //
 
@@ -207,33 +239,113 @@ export const writeRegistry = (registry: Registry) => writeJson(registryFile(), r
 
 export const profileExists = () => existsSync(profileDir());
 
+/** The name of a helper's entry. The dot is in no session id, so a helper is never taken for a session. It is also a folder name. */
+export const helperKey = (session: string, helper: string) => `${session}.${helper}`;
+export const isBoardSession = (session: string) => BOARD_SESSION.test(session);
+
+/** The names of a session's family in the registry: the session itself and the helpers that work for it. */
+export const familyOf = (registry: Registry, session: string): string[] =>
+	Object.keys(registry.sessions).filter(
+		(name) => name === session || registry.sessions[name].parent === session
+	);
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/**
- * Runs `fn` while holding the browser lock, waiting for another command to finish. A holder whose process is gone, or that held it past
- * LOCK_STALE_MS, loses it. Throws one plain sentence when the wait ran out.
- */
-export async function withBrowserLock<T>(fn: () => Promise<T>): Promise<T> {
+/** A session id can be longer than a lock name may be, and a helper's entry has a dot, so the lock is named by a hash. */
+const sessionLock = (key: string) =>
+	`afb-browser-s-${createHash('sha256').update(key).digest('hex').slice(0, 24)}`;
+
+/** Takes the first of `names` that is free, waiting up to `waitMs`. Null when the wait ran out. */
+async function takeOne(names: string[], waitMs: number): Promise<Lock | null> {
 	dir(locksDir());
-	const until = Date.now() + LOCK_WAIT_MS;
-	let lock = acquireLock(BROWSER_LOCK, { staleMs: LOCK_STALE_MS });
-	while (!lock) {
-		if (Date.now() > until)
-			throw new Error(
-				'Another browser command has been running for two minutes. Try again in a moment.'
-			);
-		await sleep(40);
-		lock = acquireLock(BROWSER_LOCK, { staleMs: LOCK_STALE_MS });
+	const until = Date.now() + waitMs;
+	// The wait between two looks grows, so a queue of waiting commands does not keep the disk and the processor busy
+	for (let pause = 25; ; pause = Math.min(250, pause * 1.5)) {
+		for (const name of names) {
+			const lock = acquireLock(name, { staleMs: LOCK_STALE_MS });
+			if (lock) return lock;
+		}
+		if (Date.now() >= until) return null;
+		await sleep(pause);
 	}
-	// The lock is touched while its command runs, so a long capture is never taken for a dead holder; a holder whose process is gone
-	// still loses it at once, and one that stopped touching (a frozen process) loses it after LOCK_STALE_MS
-	const held = lock;
-	const alive = setInterval(() => held.touch(), 20_000);
+}
+
+/**
+ * Runs `fn` while holding a lock. The lock is touched while its command runs, so a long capture is never taken for a dead holder; a holder
+ * whose process is gone still loses it at once, and one that stopped touching (a frozen process) loses it after LOCK_STALE_MS.
+ */
+async function holding<T>(lock: Lock, fn: () => Promise<T>): Promise<T> {
+	const alive = setInterval(() => lock.touch(), 20_000);
 	alive.unref();
 	try {
 		return await fn();
 	} finally {
 		clearInterval(alive);
-		held.release();
+		lock.release();
 	}
+}
+
+async function waitAndHold<T>(
+	names: string[],
+	busy: string,
+	fn: () => Promise<T>,
+	timing?: Timing
+): Promise<T> {
+	const from = Date.now();
+	const lock = await takeOne(names, LOCK_WAIT_MS);
+	if (timing) timing.wait += Date.now() - from;
+	if (!lock) throw new Error(busy);
+	return holding(lock, fn);
+}
+
+/** Runs `fn` while holding the browser lock. Throws one plain sentence when the wait ran out. Never wait for another lock inside `fn`. */
+export async function withBrowserLock<T>(fn: () => Promise<T>, timing?: Timing): Promise<T> {
+	return waitAndHold(
+		[BROWSER_LOCK],
+		'Another browser command has been running for two minutes. Try again in a moment.',
+		async () => {
+			const from = Date.now();
+			try {
+				return await fn();
+			} finally {
+				if (timing) timing.held += Date.now() - from;
+			}
+		},
+		timing
+	);
+}
+
+/** Runs `fn` as the only command of one session (or helper). Taken before every other lock. */
+export const withSessionLock = <T>(
+	key: string,
+	fn: () => Promise<T>,
+	timing?: Timing
+): Promise<T> =>
+	waitAndHold(
+		[sessionLock(key)],
+		'Another command of this session has been running for two minutes. Run one command at a time, or give each helper agent its own --helper name.',
+		fn,
+		timing
+	);
+
+/** Runs `fn` while one of the few work slots is held. Never call it with the browser lock held. */
+export const withWorkSlot = <T>(fn: () => Promise<T>, timing?: Timing): Promise<T> =>
+	waitAndHold(
+		SLOT_NAMES,
+		`${WORK_SLOTS} other pages have been working for two minutes. Try again in a moment.`,
+		fn,
+		timing
+	);
+
+/**
+ * Runs `fn` for a session that no command is using. With no `waitMs` it only looks once, which is what a caller that holds the browser
+ * lock must do. Answers `busy` when a command of that session is running.
+ */
+export async function whenSessionFree<T>(
+	key: string,
+	fn: () => Promise<T>,
+	waitMs = 0
+): Promise<{ busy: true } | { busy: false; value: T }> {
+	const lock = await takeOne([sessionLock(key)], waitMs);
+	return lock ? { busy: false, value: await holding(lock, fn) } : { busy: true };
 }

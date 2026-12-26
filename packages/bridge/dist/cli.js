@@ -29,6 +29,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runBridge } from './bridge.js';
 import { ADAPTERS, runHook } from './hooks/adapters.js';
+import { sweepBrowserWhenDue } from './hooks/browserSweep.js';
 import { callHook } from './hooks/call.js';
 import { checkCommit, installGitHook, lastCommitMessage, uninstallGitHook } from './hooks/gitHook.js';
 import { commandAnswer } from './hooks/commandCheck.js';
@@ -174,7 +175,8 @@ async function main() {
         const { runBrowserCommand } = await import('./browser/wrapper.js');
         const code = await runBrowserCommand(args.slice(1), {
             out: (text) => process.stdout.write(text),
-            log
+            log,
+            person: Boolean(process.stdout.isTTY)
         });
         process.exit(code);
     }
@@ -197,6 +199,9 @@ async function main() {
                     // A conversation that ends gives its browser tabs back, so a forgotten tab never stays open (AFB-20261128-1126)
                     if (event.event === 'end')
                         tidyBrowser(event.externalId);
+                    // Every hook of every session and project also looks, at most once in five minutes, for what others left open (AFB-20261226-0140)
+                    else
+                        sweepBrowserWhenDue(join(configDir(), 'browser'), process.argv[1]);
                     const answer = await callHook({ server, token, fetch: fetchImpl }, event);
                     // The status goes to this conversation's file, never to the tool. A failed write never fails the hook.
                     applyStatusFile(join(configDir(), 'status'), event, answer, asked);
