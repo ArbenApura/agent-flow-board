@@ -36,3 +36,14 @@ A tool that has the board's MCP connected needs no copy and paste. The connectio
 - On one yes the agent installs everything the plan marks `install` or `update`, backs up any file before overwriting, checks every sha256 and asks only about a skill marked `ask`. The sha256 shows a file arrived whole; it does not prove who sent it, so the yes is the trust step.
 
 `workflow_get` still serves the same texts, with the front matter removed, for a harness that cannot install files.
+
+## Measuring the code critic
+
+A change to `flow-critic` is tried on planted bugs before it ships (AFB-20261226-0520). `tests/critic-bench/cases.json` holds two real commits with three bugs planted in each, one of them visible only through a file outside the diff.
+
+1. `yarn tsx scripts/critic-bench.ts build <case> <folder outside the repo>` writes the case as an uncommitted change in a fresh repository, with no answers in it.
+2. `yarn tsx scripts/critic-bench.ts prompt <case> <folder> --skill HEAD --out <file>` fills today's prompt from the committed skill text, and `--skill working` the changed one (`--packet <folder>` when the template takes a packet). It prints the hash of the skill text.
+3. An agent starts one critic per prompt, three times for each case and each version. A bug counts as found when the report names its file and its mechanism.
+4. `agent-flow-board usage --session <id>` gives the tokens, and `--reads <subagent id>` shows a run that left its folder: that run is thrown away.
+
+Fix the pass line before the first run. The one used so far: at least as many bugs in total, no bug lost that two or more old runs found, and fewer weighted tokens.

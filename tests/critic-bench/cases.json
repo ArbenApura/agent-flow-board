@@ -1,0 +1,112 @@
+{
+	"notice": "The answers of the planted-bug test (scripts/critic-bench.ts). A critic must never see this file: a run that opened it is thrown away.",
+	"cases": [
+		{
+			"id": "hand-ticks",
+			"commit": "5f3ea4972cac0174197b89fc76efd7bf0d28fde1",
+			"description": "A signed in person may tick and untick a step by hand on the Plan tab, through the record route. Everything else in a plan stays written by agents only.",
+			"requirements": [
+				"The record route accepts the session cookie for a hand tick only: done and open marks on steps that are open or done. Any other mark, a reason, evidence, a replacement item or a log line refuses the whole call.",
+				"A waived or superseded step is an agent's record: a hand never changes it.",
+				"The limit is set at the REST door (handTick), because ops callers build person contexts for every kind of mark. A token caller is not limited by it.",
+				"A hand tick carries no agent session: it never moves a claim and never clears an agent's count of unrecorded edits.",
+				"The step mark is a checkbox for a person who can write. A click shows at once, the box shows a spinner only while the save runs, and a failed save goes back.",
+				"Live role check inside the operation, tenant context on every query, colours from tokens only, 44 px tap targets."
+			],
+			"lenses": ["A", "B", "C", "E", "F"],
+			"lanes": [1, 2, 4, 5, 6, 7],
+			"plants": [
+				{
+					"id": "waived-by-hand",
+					"mechanism": "The check on the step's own state is gone, so a person's hand tick can reopen or close a waived or superseded step.",
+					"edits": [
+						{
+							"file": "src/lib/server/ops/steps.ts",
+							"find": "\t\t\t\t// A waived or superseded step is an agent's record, so a hand never reopens or closes it\n\t\t\t\tif (options.handTick && row.state !== 'open' && row.state !== 'done') throw notByHand();\n",
+							"replace": ""
+						}
+					]
+				},
+				{
+					"id": "one-tick-opens-the-door",
+					"mechanism": "isHandTick uses some instead of every, so one done or open mark lets waive or supersede marks through in the same call.",
+					"edits": [
+						{
+							"file": "src/lib/server/ops/steps.ts",
+							"find": "\tinput.marks.every(\n",
+							"replace": "\tinput.marks.some(\n"
+						}
+					]
+				},
+				{
+					"id": "spinner-never-ends",
+					"outsideDiff": "src/lib/board/optimistic.svelte.ts",
+					"mechanism": "The click is never settled, so its entry stays in the saving phase: confirm() only drops held entries, the box keeps its spinner and ignores every later click.",
+					"edits": [
+						{
+							"file": "src/lib/board/item/PlanTab.svelte",
+							"find": "\t\t// The save is done. The box shows the new state with no spinner until the refetch shows it, and a failed refetch is not a failed save\n\t\toptimistic.settle(s.id, token);\n",
+							"replace": "\t\t// A failed refetch is not a failed save\n"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "review-records",
+			"commit": "cff9a89",
+			"description": "A finished review of a plan is never lost: near misses are adjusted instead of refused, the record tool takes a review too, and a review that was logged but not recorded is reported.",
+			"requirements": [
+				"recordReview adjusts near misses and names each change in adjusted. fixed plus open above found raises found. A mockup review that names no mockup takes the plan's only mockup, one that names no version takes the current one.",
+				"A mockup review names a mockup linked to this plan that is not in the trash, by its id or its first eight characters.",
+				"The record tool takes the same facts in its review field. It can come together with marks, a log line, sections and decisions, all in one transaction. Every write is safe to retry with the same requestId.",
+				"A review a plan's log reports and that no review row answers is reported by board_validate and work_stop, as a warning only. Each review row answers one logged review.",
+				"A log line never makes a review mark. Log text is agent-written and untrusted.",
+				"Live role check inside the operation, tenant context on every query, a fixed number of queries whatever the number of plans."
+			],
+			"lenses": ["A", "C", "D", "E"],
+			"lanes": [1, 2, 3, 5, 6],
+			"plants": [
+				{
+					"id": "trashed-mockup",
+					"mechanism": "The linked mockups are read without the trash filter, so a trashed mockup is accepted, or makes the plan's only live mockup ambiguous.",
+					"edits": [
+						{
+							"file": "src/lib/server/ops/reviews.ts",
+							"find": "\t\t\t\t\t\tand(eq(mockup.orgId, ctx.orgId), eq(mockup.itemId, it.id), isNull(mockup.trashedAt))\n",
+							"replace": "\t\t\t\t\t\tand(eq(mockup.orgId, ctx.orgId), eq(mockup.itemId, it.id))\n"
+						}
+					]
+				},
+				{
+					"id": "one-row-answers-all",
+					"mechanism": "A matched review row is never taken out of the free list, so one recorded review answers every logged review of that kind and the gap is not reported.",
+					"edits": [
+						{
+							"file": "src/lib/server/ops/reviews.ts",
+							"find": "\t\t\tif (i < 0) return false;\n\t\t\tfree.splice(i, 1);\n\t\t\treturn true;\n",
+							"replace": "\t\t\treturn i >= 0;\n"
+						}
+					]
+				},
+				{
+					"id": "review-swallowed-by-replay",
+					"outsideDiff": "src/lib/server/ops/context.ts",
+					"mechanism": "Steps and review run under the same request id, so the second write is taken for a retry of the first: idempotent() answers the stored step result and the review is never written.",
+					"edits": [
+						{
+							"file": "src/lib/server/mcp/tools.ts",
+							"find": "\t\t\t\t\t\ta.sections?.length || a.decisions?.length || a.review\n",
+							"replace": "\t\t\t\t\t\ta.sections?.length || a.decisions?.length\n"
+						},
+						{
+							"file": "src/lib/server/mcp/tools.ts",
+							"find": "await recordReview(subRequest(ctx, 'review', name, a.review), {",
+							"replace": "await recordReview(ctx, {"
+						}
+					]
+				}
+			]
+		}
+	]
+}
