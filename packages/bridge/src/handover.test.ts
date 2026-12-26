@@ -79,6 +79,38 @@ describe('handed-over files in a prompt', () => {
 		).toContain('--org <slug>');
 	});
 
+	it('takes nothing the harness wrote for a handover, and still knows a person who pastes such a report', () => {
+		const report = `<agent-message from="a4a0c49ed53f33496">\n[Subagent hand-back] See "${join(dir, 'brief.pdf')}"\n${'z'.repeat(5000)}\n</agent-message>`;
+		const notice = `<task-notification>\n<task-id>a4</task-id>\n<result>${'z'.repeat(5000)}</result>\n</task-notification>`;
+		const quiet = { ...ctx, conversation: 'conv-harness-01', handoverDir: join(dir, 'quiet') };
+		const path = join(dir, 'harness.jsonl');
+		for (const prompt of [
+			report,
+			`${report}\n\n${notice}`,
+			`[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated event.\n\n${notice}\n`
+		])
+			expect(
+				handoverLine({ prompt, transcript_path: path }, quiet),
+				prompt.slice(0, 40)
+			).toBeNull();
+		expect(existsSync(join(dir, 'quiet'))).toBe(false);
+		// A hook must stay quick on a very long prompt, whether its block ends or not
+		const started = Date.now();
+		const long = `<agent-message from="a4">${'z'.repeat(1_500_000)}`;
+		expect(handoverLine({ prompt: `${long}</agent-message>` }, quiet)).toBeNull();
+		expect(handoverLine({ prompt: long }, quiet)).toContain('word for word');
+		expect(handoverLine({ prompt: `${long}${long}</agent-message>` }, quiet)).toContain('word');
+		expect(Date.now() - started).toBeLessThan(3000);
+		// The transcript is still remembered, or attach --pasted could not find a later picture
+		expect(transcriptOf(quiet.configDir, quiet.conversation)).toBe(path);
+		for (const prompt of [
+			`Here is what the other agent said:\n${report}`,
+			`${report}\nPlease plan from this.`,
+			`${'My own brief. '.repeat(400)}\nIt mentions <task-notification> once.`
+		])
+			expect(handoverLine({ prompt }, quiet), prompt.slice(0, 40)).toContain('word for word');
+	});
+
 	it('finds the conversation of a board session from the status files', () => {
 		const status = join(ctx.configDir, 'status');
 		mkdirSync(status, { recursive: true });

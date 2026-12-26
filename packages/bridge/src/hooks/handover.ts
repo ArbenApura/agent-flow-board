@@ -94,6 +94,14 @@ const SECRET_TEXT =
 	/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bafb_[A-Za-z0-9_-]{20,}|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abpr]-[A-Za-z0-9-]{10,}/;
 /** The markers a harness writes where a picture was pasted. */
 const PASTED_MARK = /\[Image #\d+\]|\[Image: source:/g;
+/** No helper's report is this long; above it the pattern below could run out of stack, so the text counts as a person's. */
+const HARNESS_MAX = 2_000_000;
+/**
+ * A prompt that is nothing but blocks the harness wrote: a helper agent's report, a background task's notice. Claude Code sends
+ * these through the same hook as a person's words. One word outside the blocks makes it a person's message again.
+ */
+const HARNESS_ONLY =
+	/^(?:\s*\[SYSTEM NOTIFICATION[^\]\n]*\][^<]*)?(?:\s*<(agent-message|task-notification)\b[^>]*>(?:(?!<\/\1>)[\s\S])*<\/\1>)+\s*$/;
 
 // -- FUNCTIONS -- //
 
@@ -192,7 +200,8 @@ export function handoverLine(payload: Record<string, unknown>, c: HandoverContex
 		if (c.tool === 'claude-code' && typeof transcript === 'string')
 			recordTranscript(c.configDir, c.conversation, transcript);
 		const prompt = typeof payload.prompt === 'string' ? payload.prompt : '';
-		if (!prompt) return null;
+		// Nobody handed anything over in a helper's report: no copy on disk and no reminder (AFB-20261226-0520)
+		if (!prompt || (prompt.length <= HARNESS_MAX && HARNESS_ONLY.test(prompt))) return null;
 		const files = handedOverPaths(prompt, { cwd: c.cwd });
 		const pasted = c.tool === 'claude-code' ? (prompt.match(PASTED_MARK) ?? []).length : 0;
 		// A long text that holds a key or a token is never written to disk or offered
