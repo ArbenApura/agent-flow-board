@@ -171,7 +171,7 @@ async function openStepsReminder(
 	if (s.remindedAt && s.remindedAt.getTime() >= s.lastRecordAt.getTime()) return null;
 	const open = await openStepKeys(ctx, mine.id, null, 3);
 	if (!open.length) return null;
-	return `${mine.ref} still has open steps (next: ${open.join(', ')}). Carry on with the next one, unless you are waiting for the user's answer. When the work is finished, call work_stop so the Running badge clears.`;
+	return `${mine.ref} still has open steps (next: ${open.join(', ')}). Carry on with the next one that no parked question holds, unless you are waiting for the user's answer and nothing else is left to build: a parked question (an owed line of kind question) holds only its own steps. When the work is finished, call work_stop so the Running badge clears.`;
 }
 
 /**

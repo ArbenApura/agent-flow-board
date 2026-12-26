@@ -40,6 +40,18 @@ const BASE: ReanchorData = {
 // -- FUNCTIONS -- //
 
 describe('the re-anchor brief, formatted', () => {
+	it('keeps a parked question when the board text is cut (AFB-20261226-1025)', () => {
+		const text = formatReanchor({
+			...BASE,
+			resumeHere: Array.from({ length: 15 }, () => 'n'.repeat(300)).join('\n'),
+			files: Array.from({ length: 15 }, (_, i) => `src/${'f'.repeat(150)}${i}.ts`),
+			owed: ['question: which wording', 'deploy: ship it']
+		});
+		expect(text).toContain('(cut: read the rest with item_get)');
+		expect(text).toContain('- question: which wording');
+		expect(text).toContain('A step held by an open owed line of kind question is parked');
+	});
+
 	it('names the claim, the open steps, the unrecorded edits, the files, the note and the rules', () => {
 		const text = formatReanchor(BASE);
 		expect(text).toContain(

@@ -15,7 +15,14 @@ import { plainSnippet } from './relatedNotes';
 // -- CONSTANTS -- //
 
 export const OWED_SLUG = 'owed';
-export const OWED_KINDS = ['migration', 'deploy', 'owner-check', 'test-data', 'proof'] as const;
+export const OWED_KINDS = [
+	'question',
+	'migration',
+	'deploy',
+	'owner-check',
+	'test-data',
+	'proof'
+] as const;
 export type OwedKind = (typeof OWED_KINDS)[number];
 /** Only the head of a body is read, and only this many lines come back: an owed list is short by nature. */
 const READ_CHARS = 20000;
@@ -32,7 +39,10 @@ export type OwedLine = { kind: OwedKind | 'other'; text: string };
 
 // -- FUNCTIONS -- //
 
-/** The open (unticked) owed lines of a section body, at most ten, plain. A ticked line is done and left out. */
+/**
+ * The open (unticked) owed lines of a section body, at most ten, plain. A ticked line is done and left out. Parked questions
+ * come first, so a long list never hides what the person has to answer.
+ */
 export function parseOwed(body: string | null | undefined, max = OWED_LINES_MAX): OwedLine[] {
 	if (!body) return [];
 	const out: OwedLine[] = [];
@@ -42,9 +52,11 @@ export function parseOwed(body: string | null | undefined, max = OWED_LINES_MAX)
 		const kind = (OWED_KINDS as readonly string[]).includes(word) ? (word as OwedKind) : 'other';
 		const text = plainSnippet(m[3], LINE_CHARS);
 		if (text) out.push({ kind, text });
-		if (out.length >= max) break;
 	}
-	return out;
+	// The sort is stable, so the other lines keep the order they were written in
+	return out
+		.sort((a, b) => Number(b.kind === 'question') - Number(a.kind === 'question'))
+		.slice(0, max);
 }
 
 /**
@@ -73,15 +85,20 @@ export async function childrenOwed(
 				)
 			)
 	);
-	const out: { ref: string; owed: OwedLine[] }[] = [];
-	let total = 0;
-	for (const k of kids) {
-		const body = rows.find((r) => r.itemId === k.id)?.body;
-		const owed = parseOwed(body, Math.min(OWED_LINES_MAX, CHILDREN_OWED_MAX - total));
-		if (!owed.length) continue;
-		out.push({ ref: k.ref, owed });
-		total += owed.length;
-		if (total >= CHILDREN_OWED_MAX) break;
-	}
-	return out;
+	const parsed = kids.map((k) => ({
+		ref: k.ref,
+		owed: parseOwed(rows.find((r) => r.itemId === k.id)?.body)
+	}));
+	// Every child's parked questions take their share of the total before any other line does
+	let questions = CHILDREN_OWED_MAX;
+	let rest = Math.max(
+		0,
+		CHILDREN_OWED_MAX - parsed.flatMap((p) => p.owed).filter((l) => l.kind === 'question').length
+	);
+	return parsed
+		.map((p) => ({
+			ref: p.ref,
+			owed: p.owed.filter((l) => (l.kind === 'question' ? questions-- > 0 : rest-- > 0))
+		}))
+		.filter((p) => p.owed.length);
 }

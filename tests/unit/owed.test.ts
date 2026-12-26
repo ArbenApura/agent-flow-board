@@ -37,6 +37,14 @@ describe('owed lines', () => {
 		expect(parseOwed(null)).toEqual([]);
 	});
 
+	it('names a parked question and puts it first, so the ten line cut never hides it (AFB-20261226-1025)', () => {
+		const many = Array.from({ length: 12 }, (_, i) => `- [ ] proof: item ${i}`).join('\n');
+		const owed = parseOwed(`${many}\n- [ ] question: which wording`);
+		expect(owed).toHaveLength(10);
+		expect(owed[0]).toEqual({ kind: 'question', text: 'which wording' });
+		expect(owed[1]).toEqual({ kind: 'proof', text: 'item 0' });
+	});
+
 	it('stays fast on hostile text', () => {
 		const t0 = Date.now();
 		parseOwed(`- [ ] proof: ${'['.repeat(100_000)}\n`.repeat(3));
