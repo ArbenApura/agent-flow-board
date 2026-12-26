@@ -697,7 +697,7 @@ export const routes: Route[] = [
 		method: 'POST',
 		path: '/orgs/{org}/hooks',
 		summary:
-			'One hook event of a coding tool (brief, title, heartbeat, close question, stop reminder). The bridge adapters call this.',
+			'One hook event of a coding tool (brief, title, heartbeat, stop reminder). The bridge adapters call this.',
 		tag: 'Hooks',
 		body: hookInput,
 		handler: ({ ctx, body }) => handleHook(ctx, body as never)

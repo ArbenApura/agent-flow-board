@@ -1,4 +1,4 @@
-// WHAT A TOOL'S HOOKS DO ON THE SERVER: THE BRIEF, THE SESSION TITLE, THE HEARTBEAT, THE CLOSE QUESTION AND THE STOP REMINDER (SPEC 9.3)
+// WHAT A TOOL'S HOOKS DO ON THE SERVER: THE BRIEF, THE SESSION TITLE, THE HEARTBEAT AND THE STOP REMINDER (SPEC 9.3)
 // The adapters in the bridge turn each tool's own hook payload into one small event and turn the answer back. Every rule lives
 // here, so Claude Code, Antigravity and Gemini CLI behave alike. Hooks warn and ask, they never block work (ADR-014).
 
@@ -18,7 +18,7 @@ import { updateNotice } from '../editor-status/version';
 import { notifyChange } from '../realtime/notify';
 import { SESSION_PREFIX, displayTitle } from '../mcp/sessions';
 import { requireCap, run } from './context';
-import { findItem, mayView } from './resolve';
+import { mayView } from './resolve';
 import { reanchorBrief, reanchorRules } from './reanchor';
 import { logSessionEvent } from './sessionEvents';
 import { recordSessionFile } from './sharedFiles';
@@ -64,8 +64,6 @@ export type HookOutput = {
 	context?: string;
 	/** The tab or conversation title, TAB_NAME: REF. */
 	title?: string;
-	/** A question to show the person before a tool call runs. */
-	ask?: string;
 	/** A reminder that asks the agent to carry on and record. */
 	block?: string;
 	/** Waiting-for-a-person blocker text shown instead of blocking or asking the agent to carry on (D.5). */
@@ -469,22 +467,9 @@ async function handleEvent(
 			nudge: `${staleProgressNote(mine.ref, counted.edits)} Steps still open: ${open.join(', ')}. If none is finished yet, carry on and record the moment one is.`
 		};
 	}
-	if (input.event === 'closing') {
-		const targets = (input.closing ?? []).filter((c) =>
-			(CLOSING_STATUSES as string[]).includes(c.status.toUpperCase())
-		);
-		if (!targets.length) return {};
-		const mine = await claimedItem(ctx, s);
-		for (const t of targets) {
-			const found = await run(ctx, (tx) => findItem(tx, ctx, t.item)).catch(() => null);
-			if (!found || found.id === mine?.id) continue;
-			const name = (r: { ref: string; title: string }) => `${r.ref} (${r.title})`;
-			return {
-				ask: `${mine ? `This session works on ${name(mine)}.` : 'This session works on no item.'} You are closing ${name(found)}.`
-			};
-		}
-		return {};
-	}
+	// Closing any item from any session runs without a question (owner, 2026-12-26: one prompt per item was spam). The event stays
+	// accepted because installed bridges still send it; the server's own `confirmed` check in tracking.ts is what remains
+	if (input.event === 'closing') return {};
 	// stop: one reminder per code change, never twice for the same one
 	if (input.stopActive) {
 		// The turn ends after a reminder was already answered. Nothing is said twice, but a turn that ends with edits no record

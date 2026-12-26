@@ -354,7 +354,7 @@ describe('tracking', () => {
 		expect(await run(person(), (tx) => trackingNotes(tx, id, new Date()))).toEqual([]);
 	});
 
-	it('hooks: the brief, the session by the tool id, the title once, code changes, the close question and one stop reminder per change', async () => {
+	it('hooks: the brief, the session by the tool id, the title once, code changes, no close question and one stop reminder per change', async () => {
 		const it = await newItem('Hooked');
 		const input = (event: string, extra: Record<string, unknown> = {}) => ({
 			tool: 'claude-code' as const,
@@ -433,12 +433,10 @@ describe('tracking', () => {
 		const ask = await handleHook(ctx(), { ...l, event: 'stop' });
 		expect(ask.block).toMatch(/works on no item/);
 		expect(await handleHook(ctx(), { ...l, event: 'stop' })).toEqual({});
-		// The close question names both items, only for a session bound to another one
+		// Closing any item, bound or not, never prompts the person
 		const target = await newItem('Close target');
 		const closing = [{ item: target.ref, status: 'COMPLETED' }];
-		const q = await handleHook(ctx(), input('closing', { closing }));
-		expect(q.ask).toContain(it.ref);
-		expect(q.ask).toContain(target.ref);
+		expect(await handleHook(ctx(), input('closing', { closing }))).toEqual({});
 		expect(
 			await handleHook(
 				ctx(),

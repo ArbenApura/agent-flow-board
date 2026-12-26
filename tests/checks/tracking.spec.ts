@@ -34,7 +34,7 @@ async function setup(page: Page) {
 	return { key, ref: made.ref as string, id: made.id as string };
 }
 
-test('M9 a tool hook call over the API gives a brief, a title once, a close question and one stop reminder per code change', async ({
+test('M9 a tool hook call over the API gives a brief, a title once, no close question and one stop reminder per code change', async ({
 	browser,
 	baseURL,
 	request
@@ -97,11 +97,9 @@ test('M9 a tool hook call over the API gives a brief, a title once, a close ques
 	await hook({ event: 'tool', action: { kind: 'edit', file: 'src/b.ts' } });
 	await mcp('step_done', { sessionId, keys: ['1.1'] });
 	expect(await hook({ event: 'stop' })).toEqual({});
-	// A close of an item the session is not bound to is a question naming it, and the server asks the agent the same thing
-	const ask = await hook({ event: 'closing', closing: [{ item: other.ref, status: 'COMPLETED' }] });
-	expect(ask.ask).toContain(other.ref);
+	// The hook never prompts the person about a close; the server asks the agent once, through `confirmed`
 	expect(
-		await hook({ event: 'closing', closing: [{ item: other.ref, status: 'IN REVIEW' }] })
+		await hook({ event: 'closing', closing: [{ item: other.ref, status: 'COMPLETED' }] })
 	).toEqual({});
 	const confirm = await mcp('item_status', {
 		sessionId,
