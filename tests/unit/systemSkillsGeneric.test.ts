@@ -22,8 +22,12 @@ const FORBIDDEN: { name: string; pattern: RegExp }[] = [
 	{ name: 'a local path', pattern: /[A-Za-z]:[\\/]|\/Users\/|\/home\/[a-z]/ },
 	{ name: 'a fixed port or database port', pattern: /\b(5433|5180|5190|7173|7174)\b/ },
 	{ name: 'HAPR', pattern: /\bHAPR\b/ },
-	// "AFB Browser" is the product's name for its shared browser (AFB-20261128-1126), not this repo's project key, so it alone is allowed
-	{ name: 'the bare project key AFB', pattern: /\bAFB\b(?!-| Browser)/ },
+	// "AFB Browser" is the product's name for its shared browser (AFB-20261128-1126), not this repo's project key, so it is allowed.
+	// So is the folder agent files go in, which is named AFB on every computer (AFB-20261227-0707): "AFB folder" and <Documents>/AFB only
+	{
+		name: 'the bare project key AFB',
+		pattern: /(?<!<Documents>\/)\bAFB\b(?!-| Browser| folder)/
+	},
 	{
 		name: 'a gate command',
 		pattern: /\byarn (check|eslint|prettier|vitest|test|build|db:|deploy)/

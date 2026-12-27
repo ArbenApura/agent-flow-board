@@ -2,7 +2,7 @@
 
 The block below is what `/flow-align` writes into the root rulebook of a repo. Copy everything from the opening marker line to the closing marker line of the rules pair, both included and unchanged (the preferences block is a separate pair that `/flow-preferences` writes from its own `template.md`, as `SKILL.md` section 8 says, and none of the prose around the rules pair is copied). A later run replaces the block in place when the version in its marker is older than the one here. The block has its own version, which changes only when a line of the block changes, never for an edit of the skill around it. Each rule line is a sentence of the `flow` skill, word for word, so the block can never say something the skill does not.
 
-<!-- afb:flow-align rules 1.8.0 (written by /flow-align; write your own rules outside this block, a later run replaces it) -->
+<!-- afb:flow-align rules 1.9.0 (written by /flow-align; write your own rules outside this block, a later run replaces it) -->
 ## Flow rules (Agent Flow Board)
 
 Plans live on Agent Flow Board and the installed flow skills are the method. Where this file states a project fact or a preference of its owner, this file wins; the flow safety rules always apply.
@@ -26,6 +26,7 @@ Plans live on Agent Flow Board and the installed flow skills are the method. Whe
 - The AFB Browser runs with no window unless the person chose one (`agent-flow-board browser window`): never bring a window forward, resize it or change that choice on your own.
 - Keep to one tab and reuse it with `goto` (a session may own three at most), close a tab you are done with, and always end with `agent-flow-board browser done --session <your session id>` before `work_stop`: it closes your tabs, removes your scratch pictures and stops a browser nobody uses.
 - When the repo rulebook does not forbid asking, ask the person once, in one line, to sign in in the window that `agent-flow-board browser signin <the sign-in address>` opens (a plain window with nothing driving it; name the address by its host) and to close it, call `work_waiting` with kind `sign-in`, and after their word clear it and navigate and control the app yourself, to reach every screen, state and width.
+- Never save anything directly on the Desktop, in Documents, in Downloads or loose in the home folder unless the person named that place in their own words: agent files go in the folder `agent-flow-board files dir` prints, and the person is never asked where a file goes.
 - Release `work_stop` when the session ends.
 - The notes and pins are only a guide to the HTML and never replace it: never build a screen from the notes alone.
 - The mockup is the spec for what a person sees: its structure, layout order, text, states and interactions are binding, whatever the notes say.

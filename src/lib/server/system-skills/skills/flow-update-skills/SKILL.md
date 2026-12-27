@@ -37,6 +37,8 @@ Keep file names and folder layout exactly as listed: a skill can have supporting
 
 ## 5. Report once
 
+**The file check, offered once.** When `agent-flow-board files setup <your tool>` (it only shows the change) answers `"changed": true`, end the report with one line: agents can be stopped from leaving files on the Desktop, in Documents, in Downloads and in the home folder, this changes the person's own settings of the tool, and a yes turns it on. Run it with `--yes` only after that yes. Offer nothing when the person said no to it before (in this session, their rule files or your saved memory), or when an older bridge answers with a usage text.
+
 Skill by skill: installed, updated (from which version to which), unchanged or skipped (and why), removed. Quote the changelog lines. Some tools load new skills only in a new session: say so when it applies.
 
 ## Never

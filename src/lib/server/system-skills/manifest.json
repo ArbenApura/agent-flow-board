@@ -1,11 +1,11 @@
 {
 	"bundle": {
-		"version": "1.58.0",
-		"releasedAt": "2026-12-26"
+		"version": "1.59.0",
+		"releasedAt": "2026-12-27"
 	},
 	"skills": {
 		"flow": {
-			"version": "1.38.0",
+			"version": "1.39.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -286,6 +286,10 @@
 				{
 					"version": "1.38.0",
 					"hash": "7e7a29ad91b1ec84c45fc729ab0e0d0ca3221dfabb266e3236a32a832e3c5a78"
+				},
+				{
+					"version": "1.39.0",
+					"hash": "417783baa8bb9e33d2dda9ae1b22e1ba6805f72c07c534528c3cdd33dc4e407a"
 				}
 			]
 		},
@@ -609,7 +613,7 @@
 			]
 		},
 		"flow-align": {
-			"version": "1.13.0",
+			"version": "1.14.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -686,6 +690,10 @@
 				{
 					"version": "1.13.0",
 					"hash": "baccbc9a42519932531a5cc1be174bcd1b5b14fc4baaab40b2009aff48b68112"
+				},
+				{
+					"version": "1.14.0",
+					"hash": "44c4321597300a185af4f4f1bb120b6060f1bfedab86c50500b3d27b0fad970f"
 				}
 			]
 		},
@@ -740,7 +748,7 @@
 			]
 		},
 		"flow-update-skills": {
-			"version": "1.0.2",
+			"version": "1.1.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -753,6 +761,10 @@
 				{
 					"version": "1.0.2",
 					"hash": "4656dd1eac3c0300be61a38307cf890fbb5cc829d486f380d759ba83e746ce58"
+				},
+				{
+					"version": "1.1.0",
+					"hash": "a89b2a2f25995841a6ac86daee2c339fa61f80c19f313ca6b787967f99f404e9"
 				}
 			]
 		},
@@ -888,7 +900,7 @@
 			]
 		},
 		"flow-preferences": {
-			"version": "1.4.0",
+			"version": "1.5.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -909,11 +921,15 @@
 				{
 					"version": "1.4.0",
 					"hash": "9f78d8ee68110b81e50967fc32bbe124fd2a773ea95a6389a0ee2724cafc23bc"
+				},
+				{
+					"version": "1.5.0",
+					"hash": "b40229fa61e46b3a92d924429522d21d293467c39209a53e7be724777ff56039"
 				}
 			]
 		},
 		"flow-orchestrate": {
-			"version": "1.4.0",
+			"version": "1.5.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -938,6 +954,10 @@
 				{
 					"version": "1.4.0",
 					"hash": "28767e25c187c0e7072abe413ba802aa2298b9ce7aac1ed237e817cf9f699314"
+				},
+				{
+					"version": "1.5.0",
+					"hash": "7ceaecf94871417bebff66637b128dddeb0058771d8e77c374790c3ed6f01e33"
 				}
 			]
 		},
@@ -952,6 +972,30 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.59.0",
+			"date": "2026-12-27",
+			"notes": [
+				"flow (AFB-20261227-0707): agent files have one place on the person's computer, Documents/AFB/<project>/<plan or date> <title>, with a _temp folder that is cleaned on its own; nothing is saved directly on the Desktop, in Documents, in Downloads or loose in the home folder unless the person named that place, and the person is never asked where a file goes. The commands need bridge 0.23.0; without it the folder is made by hand.",
+				"flow-align rules block 1.9.0 carries the rule; flow-orchestrate gives every worker the plan's one folder; flow-preferences shows the folder; flow-update-skills offers the file check once."
+			],
+			"skills": {
+				"flow": "1.39.0",
+				"flow-audit": "1.6.0",
+				"flow-interview": "1.4.0",
+				"flow-mockup": "1.12.1",
+				"flow-align": "1.14.0",
+				"flow-commit": "1.1.0",
+				"flow-decide": "1.2.0",
+				"flow-update-skills": "1.1.0",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.6.0",
+				"flow-critic": "2.8.0",
+				"flow-preferences": "1.5.0",
+				"flow-orchestrate": "1.5.0",
+				"flow-brainstorm": "1.0.0"
+			}
+		},
 		{
 			"version": "1.58.0",
 			"date": "2026-12-26",
