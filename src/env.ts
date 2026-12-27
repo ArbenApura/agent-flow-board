@@ -149,6 +149,11 @@ export const variables = defineEnvVars({
 			return n;
 		}
 	},
+	AFB_BRIDGE_CHECK: {
+		description:
+			'Set to 0 to stop the server asking the npm registry once a day for the newest bridge version. Nobody is then told that their bridge is old.',
+		schema: (value) => value !== '0'
+	},
 	AFB_PWNED_CHECK: {
 		description: 'Set to 0 to skip the breached password check (local checks only).',
 		schema: (value) => value !== '0'

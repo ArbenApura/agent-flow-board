@@ -91,6 +91,8 @@ if (!buildOnly) {
 			env: {
 				...process.env,
 				AFB_ENABLE_GALLERY: '1',
+				// A test never asks npm for the newest bridge
+				AFB_BRIDGE_CHECK: '0',
 				DATABASE_URL: database.url,
 				DATABASE_OWNER_URL: database.url
 			}

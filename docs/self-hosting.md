@@ -27,6 +27,8 @@ openssl rand -base64 48 | tr -d '/+=' | cut -c1-40
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                          | Optional Google sign in.                                                                                                                                                               |
 | `MOCKUP_ORIGIN`, `MOCKUP_DOMAIN`                                    | Optional, recommended. A second hostname that serves mockups (see "Mockup hostname" below). Leave both empty to serve mockups from the board host, for local development only.         |
 
+**The one call to npm.** The server asks `registry.npmjs.org` once a day for the newest version of the bridge, so agents can say when a person's bridge is old. The request holds nothing about you or your board, and no page or conversation waits for it. Without internet access the server simply does not know, and says nothing. Set `AFB_BRIDGE_CHECK=0` to turn it off.
+
 ## 2. Start it
 
 ```

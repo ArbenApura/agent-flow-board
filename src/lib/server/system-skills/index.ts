@@ -21,6 +21,11 @@ import { zipStored } from './zip';
 
 export type Manifest = {
 	bundle: { version: string; releasedAt: string };
+	/**
+	 * The oldest bridge that has every command the skills name with no way to do it by hand (AFB-20261227-0929). Raise it when a skill
+	 * starts to need a newer command, never above the version in packages/bridge/package.json.
+	 */
+	needsBridge: string;
 	skills: Record<string, { version: string; history: { version: string; hash: string }[] }>;
 	changelog: { version: string; date: string; notes: string[]; skills: Record<string, string> }[];
 	/** Skills that were part of an earlier bundle and are gone. An install plan offers to remove an installed copy of one (AFB-20261116-1457). */

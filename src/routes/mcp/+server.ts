@@ -15,7 +15,8 @@ async function deps() {
 		storage: s.storage,
 		baseUrl: s.baseUrl!,
 		mockupSecret: s.mockupSecret,
-		mockupOrigin: s.mockupOrigin
+		mockupOrigin: s.mockupOrigin,
+		latestBridge: s.latestBridge
 	};
 }
 

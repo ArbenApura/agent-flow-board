@@ -8,6 +8,7 @@ import type { DbHandle } from '../db/client';
 import { searchBoard } from '../ops/board';
 import type { Capability, Ctx } from '../ops/context';
 import type { TokenAuth } from '../ops/tokens';
+import type { SetupLine } from '../setup/check';
 // IMPORTED DEP-MODULES
 import { createHash } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -67,6 +68,8 @@ import { trackingNotes } from '../ops/tracking';
 import { clearWaitingForPerson, setWaitingForPerson } from '../ops/waiting';
 import { WAITING_KINDS } from '../db/schema/activity';
 import { claim, renewedSession, requireSession, startSession } from './sessions';
+import { setupLines, setupText } from '../setup/check';
+import { servedSetup } from '../setup/served';
 import { MANIFEST, servedSkillFile, systemSkills } from '../system-skills';
 import {
 	HARNESSES,
@@ -92,6 +95,8 @@ export type McpDeps = {
 	baseUrl: string;
 	mockupSecret?: string;
 	mockupOrigin?: string;
+	/** The newest bridge on npm, or null while it is not known (AFB-20261227-0929). */
+	latestBridge?: () => string | null;
 };
 type Shape = z.ZodRawShape;
 type ReplyContent =
@@ -505,7 +510,19 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				.optional()
 				.describe(
 					'The afb-bundle value of your installed flow SKILL.md, or none when you found no flow skill'
-				)
+				),
+			// Anything that is not a plain version says nothing, so a pasted command output never refuses the start
+			bridge: z.string().max(2000).optional().describe('Version of the installed bridge, if any'),
+			rulesBlock: z
+				.string()
+				.max(2000)
+				.optional()
+				.describe('Version in the afb:flow-align rules marker of the repo rulebook'),
+			prefsBlock: z
+				.string()
+				.max(2000)
+				.optional()
+				.describe('Version in the afb:flow-preferences marker')
 		},
 		{},
 		async (a, { ctx }) => {
@@ -513,7 +530,22 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			const reused = a.sessionId ? await requireSession(ctx, a.sessionId).catch(() => null) : null;
 			const s = reused ? { sessionId: reused.id } : await startSession(ctx, { tool: a.tool });
 			const skills = skillsNotice(a.skillsBundle, MANIFEST.bundle.version);
-			const notice = skills ? { skillsNotice: skills } : {};
+			// A hook session already heard its setup lines at the start, so they are for a tool without hooks. The skills stay with skillsNotice
+			let old: SetupLine[] = [];
+			try {
+				if (!reused)
+					old = setupLines(
+						{ bridge: a.bridge, rules: a.rulesBlock, prefs: a.prefsBlock },
+						servedSetup(deps.latestBridge?.() ?? null)
+					);
+			} catch (e) {
+				// A courtesy: the session is made already, and a problem here must not cost it
+				console.error('setupLines failed', e instanceof Error ? e.message : 'unknown error');
+			}
+			const notice = {
+				...(skills ? { skillsNotice: skills } : {}),
+				...(old.length ? { setupNotice: setupText(old.map((l) => l.text)) } : {})
+			};
 			if (!a.item)
 				return { sessionId: s.sessionId, displayTitle: null, org: auth.orgId, ...notice };
 			const c = await claim(

@@ -15,6 +15,8 @@ import { commits, isCodeFile } from '../../shared/code';
 import { item, phase, session, step } from '../db/schema';
 import { modVersion } from '../editor-status';
 import { updateNotice } from '../editor-status/version';
+import { oldBridgeLine, setupLines, setupText, SETUP_SAY, type SetupLine } from '../setup/check';
+import { servedSetup } from '../setup/served';
 import { notifyChange } from '../realtime/notify';
 import { SESSION_PREFIX, displayTitle } from '../mcp/sessions';
 import { requireCap, run } from './context';
@@ -25,6 +27,33 @@ import { recordSessionFile } from './sharedFiles';
 import { sessionStatusForRow } from './sessionStatus';
 import { CLOSING_STATUSES, nudgeLevel, renewSession, staleProgressNote } from './tracking';
 import { formatWaitingBlocker } from './waiting';
+
+// -- CONSTANTS -- //
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Only plain versions and hashes are ever kept from a report. A part that is not one is dropped alone, so it never costs the rest. */
+const reportedVersion = z
+	.string()
+	.regex(/^\d{1,6}\.\d{1,6}\.\d{1,6}$/)
+	.optional()
+	.catch(undefined);
+const reportedSkill = z
+	.object({
+		/** Missing for a copy with no stamp, which is known by its hash only. */
+		name: z
+			.string()
+			.regex(/^flow[a-z0-9-]{0,60}$/)
+			.optional(),
+		scope: z.enum(['user', 'project']),
+		version: reportedVersion,
+		hash: z
+			.string()
+			.regex(/^[a-f0-9]{64}$/)
+			.optional()
+			.catch(undefined)
+	})
+	.nullable()
+	.catch(null);
 
 // -- TYPES -- //
 
@@ -56,7 +85,23 @@ export const hookInput = z.object({
 	/** The version of the editor status mod the person has installed, sent on a start. Anything that is not a plain version is ignored. */
 	modVersion: z.string().max(20).optional(),
 	/** Why the session started. compact and resume answer the re-anchor brief; an unknown value is dropped, never refused. */
-	startSource: z.enum(['startup', 'resume', 'clear', 'compact', 'fork']).optional().catch(undefined)
+	startSource: z
+		.enum(['startup', 'resume', 'clear', 'compact', 'fork'])
+		.optional()
+		.catch(undefined),
+	/**
+	 * The versions of what this person has installed, sent on a start (AFB-20261227-0929). A report that is there but not readable
+	 * becomes an empty one, which says nothing: only a missing report means a bridge too old to send one.
+	 */
+	setup: z
+		.object({
+			bridge: reportedVersion,
+			skills: z.array(reportedSkill).max(60).optional().catch(undefined),
+			rules: reportedVersion,
+			prefs: reportedVersion
+		})
+		.optional()
+		.catch({})
 });
 export type HookInput = z.infer<typeof hookInput>;
 export type HookOutput = {
@@ -74,9 +119,43 @@ export type HookOutput = {
 	status?: SessionStatus;
 	/** A line for the person at the start of a conversation: a newer editor status mod is available. */
 	notice?: string;
+	/** What of the person's setup is out of date. The bridge decides which lines it already showed today (AFB-20261227-0929). */
+	setup?: { say: string; lines: SetupLine[] };
 };
 
+// -- STATES -- //
+
+/** When each person was last told about a bridge that cannot report, by person and tool. Lost on a restart, which repeats a line at worst once. */
+const oldBridgeTold = new Map<string, number>();
+
 // -- FUNCTIONS -- //
+
+/**
+ * What a new conversation is told about an outdated setup: lines for a bridge that reports, or one text for the brief when the bridge
+ * is too old to report. Nothing after a compaction or a resume. A courtesy: a problem here says nothing and never costs the brief.
+ */
+function setupFindings(ctx: Ctx, input: HookInput): { setup?: HookOutput['setup']; old?: string } {
+	try {
+		if (input.startSource === 'compact' || input.startSource === 'resume') return {};
+		const latest = ctx.services?.latestBridge?.() ?? null;
+		if (input.setup) {
+			const skills = input.setup.skills?.filter((s) => s !== null);
+			const lines = setupLines({ ...input.setup, skills }, servedSetup(latest));
+			return lines.length ? { setup: { say: SETUP_SAY, lines } } : {};
+		}
+		const line = oldBridgeLine(latest);
+		if (!line) return {};
+		const who = `${ctx.actor.userId}:${input.tool}`;
+		const now = Date.now();
+		if (now - (oldBridgeTold.get(who) ?? 0) < DAY_MS) return {};
+		if (oldBridgeTold.size > 10_000) oldBridgeTold.clear();
+		oldBridgeTold.set(who, now);
+		return { old: setupText([line]) };
+	} catch (e) {
+		console.error('setupFindings failed', e instanceof Error ? e.message : 'unknown error');
+		return {};
+	}
+}
 
 async function sessionFor(ctx: Ctx, input: HookInput) {
 	return run(ctx, async (tx) => {
@@ -364,7 +443,13 @@ async function handleEvent(
 		} catch {
 			notice = null;
 		}
-		return { context, ...(title ? { title } : {}), ...(notice ? { notice } : {}) };
+		const found = setupFindings(ctx, input);
+		return {
+			context: found.old ? `${context}\n${found.old}` : context,
+			...(title ? { title } : {}),
+			...(notice ? { notice } : {}),
+			...(found.setup ? { setup: found.setup } : {})
+		};
 	}
 	if (input.event === 'prompt') {
 		const [title, nudge] = await Promise.all([titleFor(ctx, s), unrecordedNote(ctx, s)]);

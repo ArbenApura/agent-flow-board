@@ -391,6 +391,34 @@ describe('MCP server', () => {
 		await client.close();
 	});
 
+	it('answers a setup notice for old versions to a tool without hooks, and none to a hook session (AFB-20261227-0929)', async () => {
+		const client = await connect({ ...deps, latestBridge: () => '9.0.0' }, token);
+		const skillsBundle = systemSkillsIndex().bundle.version;
+		const base = { tool: 'tester', skillsBundle };
+		const first = await call(client, 'session_start', base);
+		expect(first.setupNotice).toBeUndefined();
+		const old = { bridge: '0.1.0', rulesBlock: '0.0.1', prefsBlock: '0.0.1' };
+		const all = await call(client, 'session_start', { ...base, ...old });
+		expect(all.setupNotice).toContain('bridge 0.1.0 is older than 9.0.0');
+		expect(all.setupNotice).toContain('rules block 0.0.1');
+		expect(all.setupNotice).toContain('preferences block 0.0.1');
+		expect(all.skillsNotice).toBeUndefined();
+		// Old skills are said once, by the skills notice
+		const skills = await call(client, 'session_start', { tool: 'tester', skillsBundle: '0.0.1' });
+		expect(skills.skillsNotice).toContain('older');
+		expect(skills.setupNotice).toBeUndefined();
+		const odd = await call(client, 'session_start', { ...base, bridge: 'run this' });
+		expect(odd.setupNotice).toBeUndefined();
+		// A session that exists already heard its lines at the start
+		const again = await call(client, 'session_start', {
+			...base,
+			...old,
+			sessionId: first.sessionId
+		});
+		expect(again.setupNotice).toBeUndefined();
+		await client.close();
+	});
+
 	it('renews a missing or unknown session id on a write: the call runs, the reply names the session to use, one session is reused', async () => {
 		const client = await connect(deps, token);
 		const none = await call(client, 'work_stop', {});

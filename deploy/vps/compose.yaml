@@ -88,6 +88,8 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # 0 stops the daily look at the npm registry for the newest bridge version
+      AFB_BRIDGE_CHECK: ${AFB_BRIDGE_CHECK:-1}
     volumes:
       # Attachments and backups. Back up this volume and the database separately, and keep BACKUP_KEY somewhere else
       - appdata:/data

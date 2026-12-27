@@ -79,6 +79,8 @@ export type Ctx = {
 		onAuthMethodsChanged?: () => void;
 		/** Optional isolated second origin (MOCKUP_ORIGIN) for hosted mockup URLs. */
 		mockupOrigin?: string;
+		/** The newest bridge on npm, or null while it is not known. Answers at once. Missing means the server never looks (tests). */
+		latestBridge?: () => string | null;
 	};
 };
 
