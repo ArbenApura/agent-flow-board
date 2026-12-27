@@ -153,6 +153,38 @@ export function backupPath(configDir, file, now = Date.now()) {
     const stamp = new Date(now).toISOString().replace(/[:.]/g, '-');
     return join(configDir, 'backups', `${key}-${stamp}.bak`);
 }
+/**
+ * The file a settings path really is. A linked settings file (a dotfiles repo) is written through the link, with its own permissions, so
+ * the link stays. A link whose target does not exist yet is followed too, so a dotfiles link is never replaced by a plain file.
+ */
+export function settingsTarget(file) {
+    if (existsSync(file))
+        return realpathSync(file);
+    if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
+        return resolve(dirname(file), readlinkSync(file));
+    return file;
+}
+/** Writes a settings file in one move, with the old text backed up first. Answers where the backup is, or null when there was no file. */
+export function writeSettingsFile(target, text, existing, configDir, now) {
+    let backup = null;
+    if (existing !== null) {
+        backup = backupPath(configDir, target, now);
+        mkdirSync(dirname(backup), { recursive: true, mode: 0o700 });
+        writeFileSync(backup, existing, { mode: 0o600 });
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    const temp = `${target}.${process.pid}.tmp`;
+    try {
+        writeFileSync(temp, text, existing !== null ? { mode: statSync(target).mode & 0o777 } : {});
+        renameSync(temp, target);
+    }
+    catch (error) {
+        // No stray temp file is left in the repo to be committed by accident
+        rmSync(temp, { force: true });
+        throw error;
+    }
+    return backup;
+}
 /** The hook file Codex reads: the repo's, or the person's own (which fixes one organisation for every repo). */
 const codexFile = (root) => join(root, '.codex', 'hooks.json');
 /** Runs the setup for one repo folder. Writes the file atomically; backs the old one up first. Never throws. */
@@ -182,13 +214,7 @@ export function runSetup(options) {
         }
         if (options.onPath === false)
             warnings.push('agent-flow-board was not found on the PATH, and the hook command needs it. Install it once with: npm install -g @agent-flow-board/bridge');
-        // A linked settings file (a dotfiles repo) is written through the link, with its own permissions, so the link stays
-        // A link whose target does not exist yet is followed too, so a dotfiles link is never replaced by a plain file
-        let target = file;
-        if (existsSync(file))
-            target = realpathSync(file);
-        else if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
-            target = resolve(dirname(file), readlinkSync(file));
+        const target = settingsTarget(file);
         const existing = existsSync(target) ? readFileSync(target, 'utf8') : null;
         // The local Claude file is read next to the shared one, so a hook the shared file runs is not written here again
         const sharedFile = join(options.repo, '.claude', 'settings.json');
@@ -211,23 +237,7 @@ export function runSetup(options) {
                 backup: null,
                 warnings
             };
-        let backup = null;
-        if (existing !== null) {
-            backup = backupPath(options.configDir, target, options.now);
-            mkdirSync(dirname(backup), { recursive: true, mode: 0o700 });
-            writeFileSync(backup, existing, { mode: 0o600 });
-        }
-        mkdirSync(dirname(target), { recursive: true });
-        const temp = `${target}.${process.pid}.tmp`;
-        try {
-            writeFileSync(temp, plan.text, existing !== null ? { mode: statSync(target).mode & 0o777 } : {});
-            renameSync(temp, target);
-        }
-        catch (error) {
-            // No stray temp file is left in the repo to be committed by accident
-            rmSync(temp, { force: true });
-            throw error;
-        }
+        const backup = writeSettingsFile(target, plan.text, existing, options.configDir, options.now);
         return {
             ok: true,
             file,

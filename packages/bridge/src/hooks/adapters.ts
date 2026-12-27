@@ -294,15 +294,15 @@ export const gemini: Adapter = {
 
 // Source of the next four constants: the Codex hooks documentation. NOT CAPTURED on a real install yet (the first real session after
 // the person has reviewed the hooks is compared with this adapter, AFB-20261115-1503).
-const PATCH_PATH = /^\*\*\* (?:Update File|Add File|Delete File|Move to): (.+?)\s*$/gm;
+export const PATCH_PATH = /^\*\*\* (?:Update File|Add File|Delete File|Move to): (.+?)\s*$/gm;
 const CODEX_CODE_EXT =
 	/\.(?:ts|tsx|js|jsx|mjs|cjs|svelte|vue|astro|py|rb|go|rs|java|kt|cs|php|swift|c|h|cc|cpp|hpp|css|scss|less|html|sql|sh|ps1|bat|lua|dart|ex|exs)$/i;
 const CODEX_NOT_CODE_DIR =
 	/(?:^|\/)(?:\.git|\.board|\.claude|\.agents|\.gemini|\.vscode|\.idea|node_modules|dist|build|\.svelte-kit|coverage|docs?|\.afb)(?:\/|$)/i;
-const CODEX_SHELL = /^(Bash|exec_command|shell|local_shell)$/;
+export const CODEX_SHELL = /^(Bash|exec_command|shell|local_shell)$/;
 
 /** The patch text of an apply_patch call: the tool input as a string, or the first of its likely keys. */
-function patchText(input: unknown): string {
+export function patchText(input: unknown): string {
 	if (typeof input === 'string') return input;
 	const o = obj(input);
 	return text(o.command) || text(o.patch) || text(o.input) || text(o.cmd);

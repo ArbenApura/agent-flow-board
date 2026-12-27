@@ -15,6 +15,8 @@
 // agent-flow-board evidence push <file> --item <ref> --caption <text> [--mark kind:x,y,w,h:text]... [--redact x,y,w,h]... [--private|--public] --server <url> --org <slug>   upload one evidence picture of a finding (boxes in picture pixels; prints its Markdown line, never queued)
 // agent-flow-board attach <file>... --server <url> --org <slug> --item <ref> [--kind <k>] [--caption <text>] [--ref a,b] [--public] [--allow-repo]   save handed-over files on the plan (also --pasted, --clipboard)
 // agent-flow-board files pull --server <url> --org <slug> --item <ref> --dir <folder> [--kind <k>]   save a plan's files into a folder outside any repo
+// agent-flow-board files dir|home|sweep|setup   the folder for agent files, its cleanup and the redirect (this computer only, nothing is sent)
+// agent-flow-board hook files-claude|files-codex|files-gemini|files-antigravity   the file check before a tool call: a new item in the person's main folders is refused once
 // agent-flow-board agents setup|remove|print [--project [--dir <repo>]]   the light read-only critic of /flow-critic for Claude Code (one marked file, never another's)
 // agent-flow-board review packet --out <folder> [--repo <dir>] [--base <commit>] [--head <commit>] [-- <path>...]   the change under review for the critics: diff, new files, what was left out, the files it calls (never sent)
 // agent-flow-board usage [--days <n>] [--session <id>] [--item <ref>] [--json]   what the Claude Code sessions on this computer cost in tokens: numbers only, nothing is sent (--reads <subagent id> lists the files it opened)
@@ -186,6 +188,24 @@ async function main() {
     if (cmd === 'hook') {
         // A hook prints exactly one JSON object and always exits 0, so it can never break the tool that runs it
         let out = {};
+        // The file check has a door of its own: no server, no sign in, nothing sent (AFB-20261227-0707). An older bridge answers {} here
+        if (args[1]?.startsWith('files-')) {
+            try {
+                const { runFileHook } = await import('./hooks/fileHook.js');
+                out = args.includes('--probe')
+                    ? { files: 1 }
+                    : runFileHook(args[1].slice('files-'.length), await readStdin(), {
+                        configDir: configDir(),
+                        program: process.argv[1]
+                    });
+            }
+            catch {
+                // An empty answer refuses the call in Antigravity, so a pass is said in words there
+                out = args[1] === 'files-antigravity' ? { decision: 'allow' } : {};
+            }
+            process.stdout.write(JSON.stringify(out));
+            return;
+        }
         try {
             const adapter = ADAPTERS[args[1] ?? ''];
             const server = (flag('--server') ?? process.env.AFB_SERVER ?? '').replace(/\/$/, '');
@@ -449,11 +469,22 @@ async function main() {
         return;
     }
     if (cmd === 'files') {
+        // The folder for agent files, its cleanup and the redirect: on this computer only, with no sign in (AFB-20261227-0707)
+        const { FILES_USAGE, runFilesCommand } = await import('./files/command.js');
+        const code = runFilesCommand(args.slice(1), {
+            out: (text) => process.stdout.write(text),
+            log,
+            program: process.argv[1]
+        });
+        if (code !== null) {
+            process.exitCode = code;
+            return;
+        }
         // The plan's files saved into a scratch folder, so an agent can read a handover, a PDF or a picture (AFB-20261210-1227)
         const item = flag('--item');
         const dir = flag('--dir');
         if (args[1] !== 'pull' || !item || !dir) {
-            log('Usage: agent-flow-board files pull --item <ref> --dir <scratch folder outside the repo> --server <url> --org <slug> [--kind <kind>]\nPrints one JSON line with the path of each file.');
+            log(`${FILES_USAGE}\npull prints one JSON line with the path of each file.`);
             process.exit(2);
         }
         const server = serverUrl();

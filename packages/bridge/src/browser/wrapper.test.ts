@@ -3,9 +3,10 @@
 // IMPORTED DEP-MODULES
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { afterAll, describe, expect, it, onTestFinished } from 'vitest';
 // IMPORTED MODULES
+import { configDir } from '../tokenStore.js';
 import { outPath, parseBox, parseMarks, pngSize } from './capture.js';
 import { hidePort, hostOf, redact, REDACTED } from './redact.js';
 import { brandProfile, rememberPlacement, windowFlags } from './service.js';
@@ -157,6 +158,23 @@ describe('browser wrapper: addresses, files and sizes', () => {
 		);
 		expect(() => outPath('s_test_out', 'home.jpg')).toThrow(/\.png/);
 		expect(() => outPath('s_test_out', join(process.cwd(), 'home.png'))).toThrow(/never in a repo/);
+	});
+
+	it('also keeps a capture in the AFB folder, unless that is in a repo', () => {
+		// The settings are written into the test's own bridge folder, never the person's
+		const file = join(configDir(), 'files.json');
+		const root = join(process.cwd(), 'node_modules', 'afb-test-root');
+		mkdirSync(configDir(), { recursive: true });
+		try {
+			writeFileSync(file, JSON.stringify({ root }));
+			expect(() => outPath('s_test_out', join(root, 'P', 'home.png'))).toThrow(/never in a repo/);
+			const free = join(parse(process.cwd()).root, 'afb-test-root');
+			writeFileSync(file, JSON.stringify({ root: free }));
+			expect(outPath('s_test_out', join(free, 'P', 'home.png'))).toBe(join(free, 'P', 'home.png'));
+			expect(() => outPath('s_test_out', join(free, '..', 'home.png'))).toThrow(/AFB folder/);
+		} finally {
+			rmSync(file, { force: true });
+		}
 	});
 
 	it('splits flags from positionals', () => {

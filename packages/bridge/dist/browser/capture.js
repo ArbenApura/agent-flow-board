@@ -9,6 +9,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
 // IMPORTED MODULES
+import { places, readSettings } from '../files/places.js';
+import { insideRepo } from '../mockup.js';
 import { hostOf } from './redact.js';
 import { pageOfTarget, withBridge } from './service.js';
 import { readState, scratchDir } from './state.js';
@@ -68,7 +70,7 @@ export function parseBox(out) {
         return null;
     }
 }
-/** Where a picture may be written: the session's scratch folder (a bare name lands there) or the system's temporary folder. Never a repo. */
+/** Where a picture may be written: the session's scratch folder (a bare name lands there), the AFB folder or the system's temporary folder. Never a repo. */
 export function outPath(session, raw) {
     const scratch = scratchDir(session);
     if (raw === undefined || raw === true)
@@ -76,9 +78,13 @@ export function outPath(session, raw) {
     const file = isAbsolute(raw) ? resolve(raw) : join(scratch, raw);
     if (extname(file).toLowerCase() !== '.png')
         throw new Error('The picture is saved as a .png file.');
-    if (!isInside(scratch, file) && !isInside(tmpdir(), file))
-        throw new Error(`A capture is saved in the scratch folder (${scratch}) or the system's temporary folder, never in a repo.`);
-    return file;
+    if (isInside(scratch, file) || isInside(tmpdir(), file))
+        return file;
+    // The AFB folder holds the pictures a piece of work keeps, such as a QA run (AFB-20261227-0707)
+    const { root } = readSettings(places());
+    if (isInside(root, file) && !insideRepo(dirname(file)))
+        return file;
+    throw new Error(`A capture is saved in the scratch folder (${scratch}), the AFB folder (${root}) or the system's temporary folder, never in a repo.`);
 }
 /**
  * Takes the picture. Returns the exit code: 0 with one JSON line on stdout, or 1 with a named result (a sign-in wall, a marker element
