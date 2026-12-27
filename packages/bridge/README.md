@@ -63,6 +63,24 @@ What was tried on a real install, and what follows the documentation only (Decem
 | Windows                    | Folders and Recycle Bin tried for real                                                                         |
 | macOS, Linux               | Automated tests only                                                                                           |
 
+## What is out of date
+
+From 0.24.0 the bridge tells the board, when a conversation starts, which versions you have. When something is old, your agent says so once and names the fix. Nothing is ever updated without your yes, and nothing is said when all is current.
+
+| Line                                    | Fix                                                   |
+| --------------------------------------- | ----------------------------------------------------- |
+| The bridge is older than the one on npm | `npm install -g @agent-flow-board/bridge@<version>`   |
+| The flow skills are older               | `/flow-update-skills` (`project` for a repo's copies) |
+| The rules block of this repo is older   | `/flow-align`                                         |
+| Only the preferences block is older     | `/flow-preferences`                                   |
+
+- **How often.** Once a day for each finding on this computer. Only a bridge that is too old for the flow skills is named in every new conversation. Nothing is said after a compaction or a resume.
+- **What is sent.** Version numbers, the names of the flow skills the board installed, and a hash of a flow skill folder that carries no version. The check adds no path and no text of a file to what the hooks already send (which includes the working folder).
+- **What is read.** The `flow` and `flow-*` folders in your tool's skills folder, and `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` at the top of the repo.
+- **Turn it off.** Set the environment variable `AFB_UPDATE_NOTICES=off`. A bridge that is too old for the flow skills is still named.
+
+Claude Code also shows you the line itself. In Codex, Gemini CLI and Antigravity only the agent hears it; those three follow their documentation and were not tried on a real install.
+
 ## What your sessions cost
 
 `agent-flow-board usage` counts the tokens of the Claude Code sessions on this computer, by kind of agent (the main conversation, critics, builders and so on), from Claude Code's own transcripts. It prints numbers only and sends nothing.
@@ -88,6 +106,7 @@ These two commands work, but `/flow-critic` does not use them yet: a planted-bug
 - `~/.agent-flow-board/status/<conversation id>.json`: what the board says a conversation works on. It holds no token and is removed when the conversation ends.
 - `~/.agent-flow-board/backups/`: backups of settings files that `setup` changed.
 - `~/.agent-flow-board/files.json` and `files-places.json`: the AFB folder, the days temporary files stay, and where your main folders are. `files-seen/` holds which refusals were already given, as hashes without a path, for a day.
+- `~/.agent-flow-board/setup-notices.json`: which lines about something out of date were shown, as hashes with a time, for a week.
 - `~/.agent-flow-board/transcripts/<conversation id>.json`: where a Claude Code conversation's transcript is, so `attach --pasted` can find the pictures pasted into it.
 - `<temp folder>/afb-handover/`: a message longer than 4000 characters, saved word for word by the prompt hook so the agent can attach it as a handover; removed after 2 days. The prompt hook reads your message only on this computer: its text is never sent to the board. A message that is only a helper agent's report or a background task's notice is not a handover, so nothing is saved for it.
 

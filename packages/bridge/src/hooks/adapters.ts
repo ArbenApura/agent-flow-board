@@ -239,7 +239,8 @@ export const gemini: Adapter = {
 		if (!sessionId) return null;
 		const base = { tool: 'gemini' as const, externalId: sessionId, cwd: text(p.cwd) || undefined };
 		const hook = text(p.hook_event_name);
-		if (hook === 'SessionStart') return { ...base, event: 'start' };
+		// Documented, not captured on a real install: the source tells a resumed conversation from a new one
+		if (hook === 'SessionStart') return { ...base, event: 'start', ...sourceOf(p) };
 		if (hook === 'BeforeAgent') return { ...base, event: 'prompt' };
 		if (hook === 'AfterAgent')
 			return { ...base, event: 'stop', stopActive: p.stop_hook_active === true };

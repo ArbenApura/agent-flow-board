@@ -8,6 +8,8 @@ import type { Fetch } from '../device.js';
 import type { ShellCall } from './commandCheck.js';
 import { configDir } from '../tokenStore.js';
 import { installedModVersion } from './modVersion.js';
+import { linesToShow, noticeForAgent, type SetupAnswer } from './setupNotice.js';
+import { repoRoot, setupReport } from './setupReport.js';
 import { purgeStatus, statusName } from './statusFile.js';
 
 // -- TYPES -- //
@@ -48,6 +50,8 @@ export type HookAnswer = {
 	status?: unknown;
 	/** A line for the person: a newer editor status mod is available. Claude Code shows it at the start of a conversation. */
 	notice?: string;
+	/** What of this person's setup is out of date (AFB-20261227-0929). Taken out here: the lines to show go into context and notice. */
+	setup?: SetupAnswer;
 	/** Set by the command check on this computer: the shell call certainly hangs, refused with the fixed command. */
 	deny?: string;
 	/** Set by the command check on this computer: what the shell call might get wrong, read by the agent before it runs. */
@@ -152,6 +156,36 @@ let warned = false;
 
 // -- FUNCTIONS -- //
 
+/**
+ * The answer of a start with the lines of the setup check put where they are read: in the context, which every tool hands to its agent,
+ * and for Claude Code also in the line the person sees. An answer with nothing to show comes back without the field.
+ */
+function withSetup(
+	answer: HookAnswer,
+	event: HookEvent,
+	from: string,
+	env: NodeJS.ProcessEnv = process.env
+): HookAnswer {
+	const { setup, ...rest } = answer;
+	if (!setup || typeof setup !== 'object' || event.event !== 'start') return rest;
+	const lines = linesToShow(setup, {
+		dir: configDir(),
+		from,
+		tool: event.tool,
+		root: event.cwd ? repoRoot(event.cwd) : null,
+		off: /^(off|0|false)$/i.test(env.AFB_UPDATE_NOTICES ?? '')
+	});
+	if (!lines.length) return rest;
+	return {
+		...rest,
+		context: [rest.context, noticeForAgent(setup, lines)].filter(Boolean).join('\n'),
+		...(event.tool === 'claude-code'
+			? // No full stop at the end: a line ends in a command, and the stop would be copied with it
+				{ notice: [rest.notice, `AFB setup: ${lines.join('; ')}`].filter(Boolean).join(' ') }
+			: {})
+	};
+}
+
 /** A hook still answers empty when it cannot reach the board, but says why once on stderr so the failure is not silent. */
 function warnOnce(reason: string) {
 	if (warned) return;
@@ -185,10 +219,18 @@ export async function callHook(
 			event.tool === 'claude-code' && event.event === 'start'
 				? installedModVersion(o.home)
 				: undefined;
+		// Every start says that this bridge can report. After a compaction or a resume the board answers no line, so nothing is read then
+		const again = event.startSource === 'compact' || event.startSource === 'resume';
+		const setup =
+			event.event !== 'start' ? undefined : again ? {} : setupReport(event.tool, event.cwd, o.home);
 		const res = await o.fetch(`${o.server}/api/v1/orgs/${org}/hooks`, {
 			method: 'POST',
 			headers: { authorization: `Bearer ${o.token}`, 'content-type': 'application/json' },
-			body: JSON.stringify(modVersion ? { ...event, modVersion } : event),
+			body: JSON.stringify({
+				...event,
+				...(modVersion ? { modVersion } : {}),
+				...(setup ? { setup } : {})
+			}),
 			signal: deadline ?? AbortSignal.timeout(TIMEOUT_MS)
 		});
 		if (!res.ok) {
@@ -196,7 +238,7 @@ export async function callHook(
 			noteOutage(o.server, event, `status-${Math.trunc(res.status)}`);
 			return null;
 		}
-		const answer = (await res.json()) as HookAnswer;
+		const answer = withSetup((await res.json()) as HookAnswer, event, `${o.server}|${org}`);
 		// The board is back: say once that it was not, in the answer this event's output carries
 		// Taken only where the output can show it: Claude Code at a start, a prompt or a tool call (a closing check, a stop that waits or
 		// blocks and the other tools' adapters would drop it), so the line is never consumed unseen

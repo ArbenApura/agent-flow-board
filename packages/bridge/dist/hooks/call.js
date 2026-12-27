@@ -5,6 +5,8 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { configDir } from '../tokenStore.js';
 import { installedModVersion } from './modVersion.js';
+import { linesToShow, noticeForAgent } from './setupNotice.js';
+import { repoRoot, setupReport } from './setupReport.js';
 import { purgeStatus, statusName } from './statusFile.js';
 // -- CONSTANTS -- //
 /** The SessionStart sources Claude Code and Codex name. Anything else is left out of the event. */
@@ -89,6 +91,32 @@ async function orgOf(server, token, fetchImpl, deadline) {
 // -- STATES -- //
 let warned = false;
 // -- FUNCTIONS -- //
+/**
+ * The answer of a start with the lines of the setup check put where they are read: in the context, which every tool hands to its agent,
+ * and for Claude Code also in the line the person sees. An answer with nothing to show comes back without the field.
+ */
+function withSetup(answer, event, from, env = process.env) {
+    const { setup, ...rest } = answer;
+    if (!setup || typeof setup !== 'object' || event.event !== 'start')
+        return rest;
+    const lines = linesToShow(setup, {
+        dir: configDir(),
+        from,
+        tool: event.tool,
+        root: event.cwd ? repoRoot(event.cwd) : null,
+        off: /^(off|0|false)$/i.test(env.AFB_UPDATE_NOTICES ?? '')
+    });
+    if (!lines.length)
+        return rest;
+    return {
+        ...rest,
+        context: [rest.context, noticeForAgent(setup, lines)].filter(Boolean).join('\n'),
+        ...(event.tool === 'claude-code'
+            ? // No full stop at the end: a line ends in a command, and the stop would be copied with it
+                { notice: [rest.notice, `AFB setup: ${lines.join('; ')}`].filter(Boolean).join(' ') }
+            : {})
+    };
+}
 /** A hook still answers empty when it cannot reach the board, but says why once on stderr so the failure is not silent. */
 function warnOnce(reason) {
     if (warned)
@@ -116,10 +144,17 @@ export async function callHook(o, event) {
         const modVersion = event.tool === 'claude-code' && event.event === 'start'
             ? installedModVersion(o.home)
             : undefined;
+        // Every start says that this bridge can report. After a compaction or a resume the board answers no line, so nothing is read then
+        const again = event.startSource === 'compact' || event.startSource === 'resume';
+        const setup = event.event !== 'start' ? undefined : again ? {} : setupReport(event.tool, event.cwd, o.home);
         const res = await o.fetch(`${o.server}/api/v1/orgs/${org}/hooks`, {
             method: 'POST',
             headers: { authorization: `Bearer ${o.token}`, 'content-type': 'application/json' },
-            body: JSON.stringify(modVersion ? { ...event, modVersion } : event),
+            body: JSON.stringify({
+                ...event,
+                ...(modVersion ? { modVersion } : {}),
+                ...(setup ? { setup } : {})
+            }),
             signal: deadline ?? AbortSignal.timeout(TIMEOUT_MS)
         });
         if (!res.ok) {
@@ -127,7 +162,7 @@ export async function callHook(o, event) {
             noteOutage(o.server, event, `status-${Math.trunc(res.status)}`);
             return null;
         }
-        const answer = (await res.json());
+        const answer = withSetup((await res.json()), event, `${o.server}|${org}`);
         // The board is back: say once that it was not, in the answer this event's output carries
         // Taken only where the output can show it: Claude Code at a start, a prompt or a tool call (a closing check, a stop that waits or
         // blocks and the other tools' adapters would drop it), so the line is never consumed unseen
