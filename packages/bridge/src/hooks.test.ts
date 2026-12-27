@@ -179,6 +179,14 @@ describe('the Antigravity adapter', () => {
 		expect(tool('multi_replace_file_content', { TargetFile: 'src/b.ts' })).toMatchObject({
 			action: { kind: 'edit', file: 'src/b.ts' }
 		});
+		// The names of today carry the file in Path, and so does a read, which stays a read
+		expect(tool('write_file', { Path: 'src/c.ts', Content: 'x' })).toMatchObject({
+			action: { kind: 'edit', file: 'src/c.ts' }
+		});
+		expect(tool('edit_file', { Path: 'src/d.ts', Target: 'a', Replacement: 'b' })).toMatchObject({
+			action: { kind: 'edit', file: 'src/d.ts' }
+		});
+		expect(tool('read_file', { Path: 'src/c.ts' })).toMatchObject({ action: { kind: 'read' } });
 		expect(tool('run_command', { CommandLine: 'git commit -m x' })).toMatchObject({
 			action: { kind: 'shell', command: 'git commit -m x' }
 		});

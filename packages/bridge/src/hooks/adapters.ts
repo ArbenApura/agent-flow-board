@@ -181,8 +181,10 @@ export const claude: Adapter = {
 
 // -- ANTIGRAVITY AND agy -- //
 
+// write_file and edit_file with a Path are the names of today (captured from the CLI 1.3.5, and its documentation); the others, with a
+// TargetFile, are those of older builds
 const AGY_EDIT =
-	/^(write_to_file|replace_file_content|multi_replace_file_content|edit_file|create_file|delete_file)$/;
+	/^(write_file|write_to_file|replace_file_content|multi_replace_file_content|edit_file|create_file|delete_file)$/;
 
 export const antigravity: Adapter = {
 	tool: 'antigravity',
@@ -205,7 +207,10 @@ export const antigravity: Adapter = {
 		const tool = text(call.name);
 		let action: HookEvent['action'] = { kind: 'read' };
 		if (AGY_EDIT.test(tool) || typeof args.TargetFile === 'string')
-			action = { kind: 'edit', file: text(args.TargetFile) || text(args.AbsolutePath) };
+			action = {
+				kind: 'edit',
+				file: text(args.Path) || text(args.TargetFile) || text(args.AbsolutePath)
+			};
 		else if (tool === 'run_command') action = { kind: 'shell', command: text(args.CommandLine) };
 		else if (tool === 'call_mcp_tool' && BOARD_SERVER.test(text(args.ServerName)))
 			action = { kind: 'board', name: text(args.ToolName) };
