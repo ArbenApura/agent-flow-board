@@ -22,6 +22,7 @@ import { basename, dirname, join } from 'node:path';
 import { ensureBrowser, loadPlaywright, PLAYWRIGHT_VERSION } from '../inspect/browser.js';
 import { withRetry } from '../inspect/fsretry.js';
 import { pidAlive } from '../inspect/lock.js';
+import { listPages } from './cdp.js';
 import {
 	browserKind,
 	clearState,
@@ -56,6 +57,8 @@ const KEEP_PAINTING = [
 	'--disable-background-timer-throttling'
 ];
 const START_WAIT_MS = 20_000;
+/** How long a closed tab may stay in the browser's list before nobody waits for it. It takes well under a tenth of a second as a rule. */
+const CLOSE_WAIT_MS = 2_000;
 /** What the window, the profile and the taskbar call it. */
 export const BROWSER_NAME = 'AFB Browser';
 /**
@@ -163,16 +166,28 @@ export async function attachPoint(port: number): Promise<{ key: number; url: str
 	return doorPort && url ? { key: doorPort, url } : { key: port, url: endpointOf(port) };
 }
 
-/** Closes one tab by its stable id. True when the browser closed it. */
+/**
+ * Closes one tab by its stable id. True when the browser took the request. The browser answers before the tab is gone, and on a busy
+ * computer it stays in the list for a moment, so this waits until it has left: whoever looks at the tabs next no longer sees it. A tab
+ * that is still there after CLOSE_WAIT_MS is not waited for any longer.
+ */
 export async function closeTarget(port: number, targetId: string): Promise<boolean> {
 	try {
 		const res = await fetch(`${endpointOf(port)}/json/close/${encodeURIComponent(targetId)}`, {
 			signal: AbortSignal.timeout(5000)
 		});
-		return res.ok;
+		if (!res.ok) return false;
 	} catch {
 		return false;
 	}
+	const until = Date.now() + CLOSE_WAIT_MS;
+	try {
+		while ((await listPages(port)).some((p) => p.id === targetId) && Date.now() < until)
+			await new Promise((r) => setTimeout(r, 25));
+	} catch {
+		/* The browser went away with its last tab, so the tab is gone too */
+	}
+	return true;
 }
 
 /**
