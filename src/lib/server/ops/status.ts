@@ -14,6 +14,7 @@ import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, checkVersion, type ItemRow } from './items';
 import { findItem, visibleItemSql } from './resolve';
 import { screensMissing } from './screens';
+import { assertTraceClear, traceHold } from './traceGate';
 import { releaseClaimsOn, requireCloseConfirmation } from './tracking';
 
 // -- TYPES -- //
@@ -22,7 +23,7 @@ export type Status = 'PLANNED' | 'IN PROGRESS' | 'IN REVIEW' | 'ON HOLD' | 'COMP
 export type StatusChange = { from: Status; to: Status; note: string };
 /** A child plan that followed its master, and one that stayed where it was with the reason. */
 export type FollowedChild = { ref: string; from: Status; to: Status };
-export type SkippedChild = { ref: string; reason: 'screens-missing' };
+export type SkippedChild = { ref: string; reason: 'screens-missing' | 'trace-open' };
 export type CascadeResult = { followed: FollowedChild[]; skipped: SkippedChild[] };
 
 // -- CONSTANTS -- //
@@ -36,6 +37,8 @@ export const STATUS_LIST: Status[] = [
 	'REMOVED'
 ];
 const CLOSING: Status[] = ['COMPLETED', 'REMOVED'];
+/** What the trace gate looks at when a plan itself closes: every line, the asked ones too. */
+const CLOSING_PLAN = { phases: [], last: true, completed: true };
 
 // -- FUNCTIONS -- //
 
@@ -188,6 +191,14 @@ export async function followMaster(
 				result.skipped.push({ ref: kid.ref, reason: 'screens-missing' });
 				continue;
 			}
+			// A child with an open or asked line of the handover stays where it is too (AFB-20261228-0205)
+			if (
+				ctx.actor.kind !== 'person' &&
+				(await traceHold(tx, ctx, { id: kid.id, parentId: master.id }, CLOSING_PLAN))
+			) {
+				result.skipped.push({ ref: kid.ref, reason: 'trace-open' });
+				continue;
+			}
 		}
 		movers.push({ kid, target });
 	}
@@ -263,6 +274,10 @@ export async function setStatus(ctx: Ctx, raw: z.input<typeof setStatusInput>) {
 						"This plan changes what a person sees but its Screens tab is empty. Capture the finished screens first, or record a screens waiver that names why they can't be captured.",
 						{ reason: 'screens-missing' }
 					);
+				// A line of a handed-over design or handover that is open, or asked and not answered, holds an agent's close
+				// (AFB-20261228-0205). A person closing by hand is never refused for it
+				if (ctx.actor.kind !== 'person')
+					await assertTraceClear(tx, ctx, it, CLOSING_PLAN, 'completed');
 			}
 			// An agent closing an item its session is not bound to is asked first, never refused (ADR-029). The refusals above come
 			// first, so nobody is asked to confirm something that would be refused anyway.

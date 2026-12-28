@@ -90,7 +90,15 @@ describe('migration 0072_remove_tasks', () => {
 	});
 
 	it('drops the task table and the task column of a comment, deletes the rows that point at a task, and keeps the rest', async () => {
+		// The trace tables of 0073 (AFB-20261228-0205) are named by the current security statements, so they are stood in for while
+		// the old database is built, and removed again before the real run creates them
+		const laterTables = ['trace_source', 'trace_line'];
+		for (const t of laterTables)
+			await owner.query(
+				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
+			);
 		await run(oldDir);
+		for (const t of laterTables) await owner.query(`DROP TABLE ${t}`);
 		await admin.query(`INSERT INTO org (id, name, slug) VALUES ('${ORG}', 'Org A', 'a')`);
 		await admin.query(
 			`INSERT INTO project (id, org_id, key, name) VALUES ('${PROJ}', '${ORG}', 'AAA', 'A one')`
@@ -116,7 +124,7 @@ describe('migration 0072_remove_tasks', () => {
 			 VALUES (${scope}, '${NOTE}', 'task', '${TASK}', 'panel'), (${scope}, '${NOTE}', 'item', '${ITEM}', 'panel')`
 		);
 
-		expect(await run(MIGRATIONS_DIR)).toEqual(['0072_remove_tasks']);
+		expect(await run(MIGRATIONS_DIR)).toEqual(['0072_remove_tasks', '0073_trace']);
 
 		const tables = await admin.query<{ table_name: string }>(
 			`select table_name from information_schema.tables where table_schema = 'public'`

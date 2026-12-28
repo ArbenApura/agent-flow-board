@@ -59,6 +59,8 @@ export function lintMockupBudgets(
 	hasKit: boolean,
 	fidelity: MockupFidelity = 'high'
 ): string[] {
+	// A handed-over design is taken in as it is and read as its lines, so its size is nobody's fault here (AFB-20261228-0205)
+	if (fidelity === 'handover') return [];
 	const out: string[] = [];
 	const pictures =
 		fidelity === 'high' ? [...html.matchAll(/<img\b[^>]*\bsrc\s*=\s*"data:[^"]{400,}"/gi)] : [];

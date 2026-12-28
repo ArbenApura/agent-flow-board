@@ -29,6 +29,7 @@ import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields } from './items';
 import { planWorked, readStateOf, unreadLine } from './mockupReads';
 import { findItem, findProject } from './resolve';
+import { mockupHeldByTrace } from './traceGate';
 
 // -- TYPES -- //
 
@@ -275,6 +276,16 @@ export async function publishMockup(
 				}
 				await requireCap(tx, ctx, 'write', projectId);
 				await rateLimit(tx, ctx, 'write');
+				// A handed-over design is replaced by a newer import of it, never by a page an agent drew (AFB-20261228-0205)
+				if (
+					target &&
+					readFidelity(new TextDecoder().decode(bytes)) !== 'handover' &&
+					(await mockupHeldByTrace(tx, ctx, target.id))
+				)
+					throw new OpError(
+						'TRACE_OPEN',
+						'This mockup is the handed-over design the plan is built from. Publish a page of your own as another mockup (another: true).'
+					);
 				// Notes left out of a new version are the previous version's, so a push never drops them silently
 				const [prevNotes] = target
 					? await tx
@@ -771,6 +782,10 @@ export async function listMockups(ctx: Ctx, raw: z.input<typeof listInput>) {
 export const MOCKUP_RULE =
 	'This plan has a mockup, and the build follows it. Before any visible code, read its whole HTML with mockup_get, passing your sessionId, part by part until nextOffset is null: the notes and pins never replace the HTML. Then write the "Mockup inventory" and the "Mockup read" line in the design-brief section and build what the mockup shows with the project real components and tokens. Its structure, order, text, states and interactions are binding. Never skip it, never design your own screen in its place, and never unlink or trash it to pass: the last step of a phase is refused while it is unread.';
 
+/** The line in its place when every mockup of the plan is a handed-over design with its whole list (AFB-20261228-0205). */
+export const LISTED_DESIGN_RULE =
+	'This plan has a handed-over design, and the build follows it exactly: structure, order, text, states, interactions and look. Its parts are listed: read the lines of your phase with trace_list instead of the whole HTML, and open the page (or one part of it with mockup_get) for motion and behaviour. Build with the project real components, then run agent-flow-board mockup compare. Never redraw it, unlink it or trash it. The method is in the flow file handover.';
+
 const CLAIM_MOCKUPS_MAX = 5;
 const CLAIM_TITLE_CHARS = 120;
 
@@ -857,7 +872,9 @@ export async function claimMockups(
 						untrusted: true as const
 					})),
 					...(visible.length > shown.length ? { moreMockups: visible.length - shown.length } : {}),
-					mockupRule: MOCKUP_RULE,
+					mockupRule: visible.every((m) => read.get(m.id)?.listed)
+						? LISTED_DESIGN_RULE
+						: MOCKUP_RULE,
 					...(notice ? { mockupNotice: notice } : {})
 				};
 			})
@@ -959,6 +976,13 @@ async function refuseAgentEscape(tx: Tx, ctx: Ctx, m: MockupRow, plan: ItemRow |
 	// A plan that was only written is free: planning moves mockups around. Once a step was ever marked or the status ever
 	// changed, the refusal holds whatever the steps and the status are set to afterwards, so reopening steps or a status
 	// round trip (also through REMOVED or COMPLETED) is no way round (AFB-20261111-0046)
+	// The preview of an imported design stays on its plan while the plan family is being built (AFB-20261228-0205)
+	if (await mockupHeldByTrace(tx, ctx, m.id))
+		throw new OpError(
+			'TRACE_OPEN',
+			'This mockup is the handed-over design the plan is built from, so an agent cannot unlink, move or trash it while the plan is being built. Leave that to the person.',
+			{ mockups: [{ id: m.id, version: m.currentVersion }] }
+		);
 	if (!(await planWorked(tx, plan.id))) return;
 	const state = (await readStateOf(tx, [m])).get(m.id);
 	if (!state || state.readComplete) return;

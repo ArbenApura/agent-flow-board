@@ -14,6 +14,8 @@ import { MAX_BODY_BYTES } from './dispatch';
 const MOCKUP_JSON_BYTES = 1024 * 1024;
 /** The body of a live editing call: base64 of a few updates of 256 KB. */
 const LIVE_JSON_BYTES = 2 * 1024 * 1024;
+/** A batch of trace lines, or what one comparison found, as JSON. The bridge cuts its batches below this. */
+export const TRACE_JSON_BYTES = 2 * 1024 * 1024;
 /** The markers of one screenshot as JSON. */
 export const SCREEN_MARKS_JSON_BYTES = 64 * 1024;
 /** The JSON facts in front of an evidence picture (the frame of evidenceRoutes.ts). */
@@ -52,6 +54,8 @@ export function bodyLimit(method: string, path: string): number {
 	// A render is a picture as base64 text and the rendered tree, in one JSON body
 	if (/^\/orgs\/[^/]+\/mockups\/[^/]+\/versions\/\d+\/renders\/?$/.test(path) && method === 'PUT')
 		return Math.ceil(MAX_SCREENSHOT_BYTES * 1.4) + MOCKUP_JSON_BYTES + SLACK;
+	// A batch of trace lines or the result of one comparison: text only (AFB-20261228-0205)
+	if (/^\/orgs\/[^/]+\/trace(\/|$)/.test(path)) return TRACE_JSON_BYTES;
 	if (/^\/orgs\/[^/]+\/(mockups|mockup-pins|projects\/[^/]+\/mockup-)/.test(path))
 		return MOCKUP_JSON_BYTES;
 	return MAX_BODY_BYTES + 1;

@@ -11,9 +11,10 @@ import { appendEvent } from '../db/events';
 import { comment, phase, step } from '../db/schema';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, checkVersion } from './items';
-import { mockupUnreadError, unreadForGate } from './mockupReads';
+import { mockupUnreadError, planWorked, unreadForGate } from './mockupReads';
 import { enforcePlanRules } from './planRules';
 import { findItem } from './resolve';
+import { assertTraceClear, closedWithout } from './traceGate';
 
 // -- CONSTANTS -- //
 
@@ -238,6 +239,17 @@ export async function updateStep(ctx: Ctx, raw: z.input<typeof updateStepInput>)
 					if (left.n === 0 && worked.n > 0) {
 						const { unread } = await unreadForGate(tx, ctx, it);
 						if (unread.length) throw mockupUnreadError(unread, 'change');
+					}
+					// The same way round an open line of a handed-over design or handover, also in a phase nobody began while the plan
+					// is being built: its lines would be left with no step that holds them (AFB-20261228-0205)
+					if (left.n === 0 && (worked.n > 0 || (await planWorked(tx, it.id)))) {
+						await assertTraceClear(
+							tx,
+							ctx,
+							it,
+							await closedWithout(tx, it.id, { stepIds: [st.id] }),
+							'change'
+						);
 					}
 				}
 				await tx.delete(step).where(eq(step.id, st.id));

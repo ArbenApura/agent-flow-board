@@ -15,6 +15,14 @@ import {
 import { NOTE_LIMITS, NOTE_PICTURE_TYPES } from '../../shared/notes';
 import { TAB_NAME } from '../../shared/tabName';
 import {
+	ALLOWED_KINDS,
+	DESIGN_CLASSES,
+	REQUIREMENT_CLASSES,
+	TRACE_LIMITS,
+	TRACE_REASONS,
+	TRACE_STATES
+} from '../../shared/trace';
+import {
 	apiToken,
 	attachment,
 	attachmentMark,
@@ -57,7 +65,9 @@ import {
 	SETUP_STATES,
 	section,
 	session,
-	step
+	step,
+	traceLine,
+	traceSource
 } from './schema';
 
 // -- CONSTANTS -- //
@@ -198,6 +208,161 @@ export const reviewDoneInput = createInsertSchema(itemReview, {
 	})
 	// Any text for the mockup: the verb resolves it among the plan's own mockups, so a slip is a plain refusal, not a schema error
 	.extend({ item: z.string().min(1), mockup: z.string().min(1).max(200).nullish() });
+
+// -- THE TRACE OF A PLAN (AFB-20261228-0205): THE LISTS OF A HANDED-OVER DESIGN AND OF A WRITTEN HANDOVER -- //
+
+export const traceSourceSelect = createSelectSchema(traceSource);
+export const traceLineSelect = createSelectSchema(traceLine);
+
+const traceKey = z
+	.string()
+	.regex(/^[a-z0-9]{8,64}$/, 'A line key is 8 to 64 lowercase letters and digits');
+const field = z.string().trim().max(TRACE_LIMITS.field).nullish();
+/** How one state of a design is opened. The proof is a text that is on the page only while the state is open. */
+export const traceStateInput = z.object({
+	name: z
+		.string()
+		.regex(/^[a-z0-9][a-z0-9_-]{0,59}$/, 'Name a state in lowercase letters, digits and dashes'),
+	settings: z
+		.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean()]))
+		.optional(),
+	actions: z
+		.array(
+			z.object({
+				do: z.enum(['click', 'fill', 'press', 'hover']),
+				target: z.string().max(300).optional(),
+				value: z.string().max(300).optional()
+			})
+		)
+		.max(20)
+		.default([]),
+	proof: z.string().max(300).default(''),
+	/** The widths the design has this state at, when it is not all of them. */
+	widths: z.array(z.number().int().min(200).max(4000)).min(1).max(6).optional()
+});
+/** Starts the import of one board of a design. Only the import's own route takes it (amendment C1). */
+export const traceDesignBegin = z.object({
+	item: z.string().min(1).max(80),
+	attachment: z.string().uuid(),
+	board: z.string().trim().min(1).max(120),
+	title: z.string().trim().min(1).max(300),
+	mockup: z.string().uuid().nullish(),
+	mockupVersion: z.number().int().min(1).nullish(),
+	checksum: z.string().regex(/^[0-9a-f]{64}$/),
+	widths: z.array(z.number().int().min(200).max(4000)).min(1).max(6),
+	viewHeight: z.number().int().min(200).max(10_000).nullish(),
+	states: z.array(traceStateInput).min(1).max(TRACE_LIMITS.statesPerSource),
+	expected: z.number().int().min(1).max(TRACE_LIMITS.linesPerPlan)
+});
+/** Starts the requirement list of one handover file. */
+export const traceRequirementBegin = z.object({
+	item: z.string().min(1).max(80),
+	attachment: z.string().uuid(),
+	expected: z.number().int().min(1).max(TRACE_LIMITS.linesPerPlan)
+});
+export const traceDesignLine = z.object({
+	key: traceKey,
+	class: z.enum(DESIGN_CLASSES).exclude(['extra']),
+	text: z.string().max(TRACE_LIMITS.text),
+	screen: z.string().max(300).default(''),
+	place: z.string().max(TRACE_LIMITS.path).default(''),
+	shownIn: z.array(z.string().max(60)).min(1).max(TRACE_LIMITS.statesPerSource),
+	fingerprint: z.string().max(64).default('')
+});
+/** The words are the handover's own: the server finds them at that place and refuses the line when it cannot. */
+export const traceRequirementLine = z.object({
+	class: z.enum(REQUIREMENT_CLASSES).exclude(['unlisted']),
+	text: z.string().trim().min(2).max(TRACE_LIMITS.text),
+	/** `12`, `12-14`, or `<part label>#12` for a converted document. */
+	place: z.string().trim().min(1).max(TRACE_LIMITS.place),
+	everywhere: z.boolean().default(false),
+	note: field
+});
+export const traceBatch = <T extends z.ZodTypeAny>(line: T) =>
+	z.object({ source: z.string().uuid(), lines: z.array(line).min(1).max(TRACE_LIMITS.batch) });
+export const traceAssignInput = z.object({
+	item: z.string().min(1).max(80),
+	/** Which lines: by source, by screen or heading, or by key. */
+	source: z.string().uuid().optional(),
+	screens: z.array(z.string().max(300)).max(200).optional(),
+	keys: z.array(traceKey).max(TRACE_LIMITS.batch).optional(),
+	/** The plan that settles them (this one or a child) and its phase. */
+	to: z.string().min(1).max(80),
+	phase: z.string().min(1).max(40)
+});
+export const traceMarkInput = z.object({
+	/** Its id, or the key a compact row starts with. */
+	id: z.union([z.string().uuid(), traceKey]),
+	version: z.number().int().min(1),
+	state: z.enum(TRACE_STATES).exclude(['retired']),
+	/** For a rule that holds everywhere: the phase it was checked in. */
+	phase: z.string().max(40).optional(),
+	evidence: field,
+	reason: z.enum(TRACE_REASONS).nullish(),
+	tried: field,
+	instead: field,
+	effect: field,
+	allowedKind: z.enum(ALLOWED_KINDS).nullish(),
+	/** The id of the requirement line that grants a variation or wins over this one. */
+	winner: z.string().uuid().nullish(),
+	approval: z
+		.object({ words: z.string().trim().min(3).max(TRACE_LIMITS.words), on: z.string().max(10) })
+		.nullish(),
+	note: field
+});
+export const traceMarksInput = z.object({
+	item: z.string().min(1).max(80),
+	marks: z.array(traceMarkInput).min(1).max(TRACE_LIMITS.batch)
+});
+export const traceReadInput = z.object({
+	item: z.string().min(1).max(80),
+	list: z.enum(['design', 'requirement']).optional(),
+	source: z.string().uuid().optional(),
+	state: z.enum(TRACE_STATES).optional(),
+	class: z.enum([...DESIGN_CLASSES, ...REQUIREMENT_CLASSES]).optional(),
+	phase: z.string().max(40).optional(),
+	screen: z.string().max(300).optional(),
+	/** The state of the design that shows them, such as default or a dialog. */
+	shown: z.string().max(60).optional(),
+	/** `unassigned` lists the lines given to nobody. */
+	assigned: z.enum(['mine', 'all', 'unassigned']).default('mine'),
+	after: z
+		.string()
+		.max(120)
+		.regex(/^[0-9a-f-]{36}\|\d{1,9}\|[0-9a-f-]{36}$/, 'Pass the next of the last answer')
+		.optional()
+});
+/** What one run of the comparison found, line by line, at one width and state. */
+export const traceCompareInput = z.object({
+	source: z.string().uuid(),
+	width: z.number().int().min(200).max(4000),
+	state: z.string().min(1).max(60),
+	area: z.string().max(300).default(''),
+	designVersion: z.number().int().min(1).nullable(),
+	host: z.string().min(1).max(200),
+	pairs: z.string().max(64).nullable(),
+	results: z
+		.array(
+			z.object({
+				key: traceKey,
+				ok: z.boolean(),
+				diffs: z.array(z.string().max(300)).max(20).default([]),
+				sample: z.boolean().optional(),
+				absent: z.boolean().optional()
+			})
+		)
+		.max(5000),
+	extras: z
+		.array(
+			z.object({
+				key: traceKey,
+				text: z.string().max(TRACE_LIMITS.text),
+				place: z.string().max(TRACE_LIMITS.path)
+			})
+		)
+		.max(500)
+		.default([])
+});
 
 // -- PROJECT PITFALLS (AFB-20261125-1527): THE ONE INPUT SCHEMA OF THE UI, /api/v1 AND MCP -- //
 

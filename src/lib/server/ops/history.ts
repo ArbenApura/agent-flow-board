@@ -24,6 +24,7 @@ import { mockupUnreadError, planWorked, unreadForGate } from './mockupReads';
 import { canSeeMockup } from './mockups';
 import { OpError, requireCap, run } from './context';
 import { lockTree } from './noteFolders';
+import { fileHeldByTrace, fileHeldError, traceOpenError, undoTraceHold } from './traceGate';
 import {
 	canSeeItem,
 	findItem,
@@ -181,6 +182,14 @@ async function undoMockupHold(
 	return unread.length ? unread : null;
 }
 
+/** True when this undo would put a file of the plan's handover in the trash, by undoing its upload. */
+const undoesHeldFile = async (
+	tx: Parameters<Parameters<typeof run>[1]>[0],
+	ctx: Ctx,
+	ev: { verb: string; targetId: string | null }
+) =>
+	ev.verb === 'attachment.create' && ev.targetId !== null && fileHeldByTrace(tx, ctx, ev.targetId);
+
 /** Reverses one change with a compensating event. A conflict (the thing changed again since) is reported, not forced. */
 export async function undoChange(
 	ctx: Ctx,
@@ -206,6 +215,11 @@ export async function undoChange(
 		if (refused) return refused;
 		const held = await undoMockupHold(tx, ctx, ev);
 		if (held) throw mockupUnreadError(held, 'change');
+		// An open line of a handed-over design or handover holds an agent's undo the same way, and a handover file is not taken
+		// away by undoing its upload (AFB-20261228-0205)
+		const open = await undoTraceHold(tx, ctx, ev);
+		if (open) throw traceOpenError(open, 'change');
+		if (await undoesHeldFile(tx, ctx, ev)) throw fileHeldError();
 		const res = await undoEvent(
 			tx,
 			{
@@ -271,6 +285,10 @@ export async function undoSession(ctx: Ctx, sessionId: string) {
 			// A step an agent would close again while the plan's mockup is unread stays as it is
 			if (await undoMockupHold(tx, ctx, e)) {
 				skipped.push({ id: e.id, reason: 'mockup-unread' });
+				continue;
+			}
+			if ((await undoTraceHold(tx, ctx, e)) || (await undoesHeldFile(tx, ctx, e))) {
+				skipped.push({ id: e.id, reason: 'trace-open' });
 				continue;
 			}
 			const r = await undoEvent(

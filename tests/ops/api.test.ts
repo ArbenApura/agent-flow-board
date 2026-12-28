@@ -448,6 +448,17 @@ describe('REST API', () => {
 				'POST /orgs/{org}/items/{item}/steps',
 				'POST /orgs/{org}/mockups/{id}/link',
 				'POST /orgs/{org}/screens',
+				// The lists of a handed-over design and handover (AFB-20261228-0205)
+				'POST /orgs/{org}/trace/abandon',
+				'POST /orgs/{org}/trace/assign',
+				'POST /orgs/{org}/trace/compare',
+				'POST /orgs/{org}/trace/design',
+				'POST /orgs/{org}/trace/design/commit',
+				'POST /orgs/{org}/trace/design/lines',
+				'POST /orgs/{org}/trace/marks',
+				'POST /orgs/{org}/trace/requirements',
+				'POST /orgs/{org}/trace/requirements/commit',
+				'POST /orgs/{org}/trace/requirements/lines',
 				'PUT /orgs/{org}/items/{item}/sections/{slug}',
 				'PUT /orgs/{org}/mockups/{id}/versions/{number}/notes',
 				'PUT /orgs/{org}/screens/{id}/marks'

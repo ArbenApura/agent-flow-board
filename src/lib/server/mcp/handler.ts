@@ -18,6 +18,7 @@ import { registerNoteTools } from './noteTools';
 import { registerScreenTools } from './screenTools';
 import { registerEvidenceTools } from './evidenceTools';
 import { registerReviewTools } from './reviewTools';
+import { registerTraceTools } from './traceTools';
 import { registerTools, type McpDeps } from './tools';
 import { SERVER_INSTRUCTIONS } from './workflows';
 
@@ -115,6 +116,7 @@ export async function handleMcp(
 	registerEvidenceTools(builder);
 	registerReviewTools(builder);
 	registerFileTools(builder);
+	registerTraceTools(builder);
 	// No prompts are registered: the flow skills reach people as a downloaded bundle (the Skills tab on /connect), and the
 	// workflow_get tool still serves the same texts, so the slash list of a harness stays free of this server's workflows
 	const transport = new WebStandardStreamableHTTPServerTransport({

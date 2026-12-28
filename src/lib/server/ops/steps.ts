@@ -15,6 +15,7 @@ import { actorFields, checkVersion } from './items';
 import { gatedState, mockupUnreadError, unreadForGate, unreadLine } from './mockupReads';
 import { findItem } from './resolve';
 import { applyStatus, automaticMoves } from './status';
+import { traceHold, traceOpenError } from './traceGate';
 import { afterRecord, validateEvidence } from './tracking';
 
 // -- TYPES -- //
@@ -295,6 +296,13 @@ export async function recordSteps(
 						mockupNotice = unreadLine(unread);
 					}
 				}
+				// THE TRACE GATE (AFB-20261228-0205): an open line of a handed-over design or handover holds its phase, and the last
+				// step of the plan is held by every open one. A plan with no trace is never held
+				const hold = await traceHold(tx, ctx, it, {
+					phases: finishedPhases,
+					last: finishedPhases.length > 0 && open.length === 0
+				});
+				if (hold && !input.dryRun) throw traceOpenError(hold, 'steps');
 			}
 			// A person's tick is not the agent's record: its claim and its unrecorded edit count stay as they are
 			const claim = options.handTick

@@ -62,6 +62,7 @@ import { approveToolConnection } from '../ops/deviceApproval';
 import { readItemDoc } from '../ops/itemDocs';
 import { recordReview, unrecordedLine, unrecordedReviews } from '../ops/reviews';
 import { recordSteps } from '../ops/steps';
+import { traceDigest } from '../ops/traceRequirements';
 import { reviewFields } from './reviewTools';
 import { setStatus } from '../ops/status';
 import { trackingNotes } from '../ops/tracking';
@@ -588,6 +589,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 				...(await claimPitfalls(ctx, d.item.ref)),
 				// The files handed over to the plan, so a resumed session reads them before it builds (AFB-20261210-1227)
 				...(await fileDigest(ctx, d.item.ref)),
+				// The counted lines of a handed-over design and handover, when the plan has them (AFB-20261228-0205)
+				...(await traceDigest(ctx, d.item.ref)),
 				// Files this session edited that another live session of the project edited too
 				...(await sharedFilesNote(ctx, ctx.actor.sessionId ?? a.sessionId))
 			};
@@ -758,6 +761,8 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			}
 			// The plan's files, as work_start names them (AFB-20261210-1227)
 			Object.assign(out, await fileDigest(ctx, d.item.ref));
+			// The counted lines of a handed-over design and handover, when the plan has them (AFB-20261228-0205)
+			Object.assign(out, await traceDigest(ctx, d.item.ref));
 			return out;
 		}
 	);
@@ -947,7 +952,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 
 	tool(
 		'workflow_get',
-		'Read a flow workflow by its name (flow, flow-critic, flow-align, flow-preferences and the other flow skills of the name list). Files: flow: design, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, idea, lenses. Offset: next.',
+		'Read a flow workflow by its name (flow, flow-critic, flow-align, flow-preferences and the other flow skills of the name list). Files: flow: design, handover, mockup-read, reference, screens; flow-critic: critic-rules, plan, code, mockup, screens, idea, lenses. Offset: next.',
 		{
 			name: z.enum([
 				'flow',
@@ -974,7 +979,7 @@ export function registerTools(server: McpServer, deps: McpDeps, auth: TokenAuth)
 			if (a.file && !(WORKFLOW_FILES[a.name] ?? []).includes(a.file))
 				throw new OpError(
 					'INVALID',
-					'Only flow-critic (critic-rules, plan, code, mockup, screens, idea and their lens, template and brief files) and flow (design, mockup-read, reference and screens) have supporting files.'
+					'Only flow-critic (critic-rules, plan, code, mockup, screens, idea and their lens, template and brief files) and flow (design, handover, mockup-read, reference and screens) have supporting files.'
 				);
 			const full = a.file ? workflowFile(a.name, a.file) : w.body;
 			const off = a.offset ?? 0;

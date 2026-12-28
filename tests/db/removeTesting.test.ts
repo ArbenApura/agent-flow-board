@@ -100,12 +100,15 @@ describe('migration 0069_remove_testing', () => {
 
 	it('drops the test tables and the cut-off column, and keeps the sections and the history', async () => {
 		// The evidence marker table of 0071 (AFB-20261210-1221-b) is named by the current security statements, so it is stood in
-		// for while the old database is built, and removed again before the real run creates it
-		await owner.query(
-			`CREATE TABLE IF NOT EXISTS attachment_mark (id text PRIMARY KEY, org_id uuid, project_id uuid)`
-		);
+		// for while the old database is built, and removed again before the real run creates it. The same for the trace tables of
+		// 0073 (AFB-20261228-0205)
+		const laterTables = ['attachment_mark', 'trace_source', 'trace_line'];
+		for (const t of laterTables)
+			await owner.query(
+				`CREATE TABLE IF NOT EXISTS ${t} (id text PRIMARY KEY, org_id uuid, project_id uuid)`
+			);
 		await run(oldDir);
-		await owner.query(`DROP TABLE attachment_mark`);
+		for (const t of laterTables) await owner.query(`DROP TABLE ${t}`);
 		await admin.query(`INSERT INTO org (id, name, slug) VALUES ('${ORG}', 'Org A', 'a')`);
 		await admin.query(
 			`INSERT INTO project (id, org_id, key, name) VALUES ('${PROJ}', '${ORG}', 'AAA', 'A one')`
@@ -161,7 +164,8 @@ describe('migration 0069_remove_testing', () => {
 			'0069_remove_testing',
 			'0070_remove_reports',
 			'0071_evidence_marks',
-			'0072_remove_tasks'
+			'0072_remove_tasks',
+			'0073_trace'
 		]);
 
 		const tables = await admin.query<{ table_name: string }>(

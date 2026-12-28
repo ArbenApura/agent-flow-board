@@ -18,6 +18,7 @@ import { isMockupKey } from '../mockups/keys';
 import { OpError, idempotent, rateLimit, requireCap, run } from './context';
 import { actorFields, canSeeItem } from './items';
 import { findItem } from './resolve';
+import { fileHeldByTrace, fileHeldError } from './traceGate';
 
 // -- CONSTANTS -- //
 
@@ -547,6 +548,8 @@ export async function deleteAttachment(ctx: Ctx, attachmentId: string) {
 		await requireCap(tx, ctx, 'delete', a.projectId);
 		// A file of an item this person cannot see answers like a file that does not exist
 		if (a.itemId) await findItem(tx, ctx, a.itemId, { includeTrashed: true });
+		// A file of the plan's handover is not taken away by an agent while the plan is being built (AFB-20261228-0205)
+		if (await fileHeldByTrace(tx, ctx, a.id)) throw fileHeldError();
 		await tx
 			.update(attachment)
 			.set({ deletedAt: sql`now()` })

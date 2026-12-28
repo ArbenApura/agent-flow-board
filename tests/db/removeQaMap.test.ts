@@ -28,7 +28,10 @@ const LATER_TABLES = [
 	// The project deletion log of 0067 (AFB-20261129-1151)
 	'project_deletion_log',
 	// The evidence marker table of 0071 (AFB-20261210-1221-b)
-	'attachment_mark'
+	'attachment_mark',
+	// The trace tables of 0073 (AFB-20261228-0205)
+	'trace_source',
+	'trace_line'
 ];
 const ORG = '00000000-0000-4000-8000-000000000001';
 const PROJ = '00000000-0000-4000-8000-000000000011';
@@ -141,7 +144,8 @@ describe('migration 0061_remove_qa_map', () => {
 			'0069_remove_testing',
 			'0070_remove_reports',
 			'0071_evidence_marks',
-			'0072_remove_tasks'
+			'0072_remove_tasks',
+			'0073_trace'
 		]);
 
 		const items = await admin.query<{

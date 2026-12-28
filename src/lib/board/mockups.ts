@@ -223,15 +223,18 @@ export const MAX_CONFIG_VALUES = 12;
 
 // -- FIDELITY OF A MOCKUP -- //
 
-/** The tier a mockup declares as fidelity in its afb-config. A page that declares nothing, or anything else, is high. */
-export const MOCKUP_FIDELITIES = ['wireframe', 'screenshot', 'high'] as const;
+/**
+ * The tier a mockup declares as fidelity in its afb-config. A page that declares nothing, or anything else, is high. `handover` is a
+ * design somebody handed over, taken in as it is by agent-flow-board mockup import: its look is binding too (AFB-20261228-0205).
+ */
+export const MOCKUP_FIDELITIES = ['wireframe', 'screenshot', 'high', 'handover'] as const;
 export type MockupFidelity = (typeof MOCKUP_FIDELITIES)[number];
-/** The text of the badge. High shows no badge, so it has no entry. */
+/** The text of the badge. High and handover show no badge, so they have no entry. */
 export const FIDELITY_BADGE: Partial<Record<MockupFidelity, string>> = {
 	wireframe: 'Wireframe',
 	screenshot: 'Screenshot'
 };
-/** Only the three known values pass; anything else (wrong type, wrong case, over-long) reads as high and is never echoed. */
+/** Only the known values pass; anything else (wrong type, wrong case, over-long) reads as high and is never echoed. */
 export const normaliseFidelity = (value: unknown): MockupFidelity =>
 	typeof value === 'string' && (MOCKUP_FIDELITIES as readonly string[]).includes(value)
 		? (value as MockupFidelity)

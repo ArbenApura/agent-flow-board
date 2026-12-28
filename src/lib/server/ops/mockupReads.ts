@@ -9,7 +9,15 @@ import type { Ctx } from './context';
 // IMPORTED DEP-MODULES
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 // IMPORTED MODULES
-import { event, mockup, mockupRead, mockupVersion, session } from '../db/schema';
+import {
+	attachment,
+	event,
+	mockup,
+	mockupRead,
+	mockupVersion,
+	session,
+	traceSource
+} from '../db/schema';
 import { OpError, requireCap, run } from './context';
 import { canSeeMockup, loadMockup } from './mockups';
 import { findItem } from './resolve';
@@ -31,6 +39,8 @@ export type MockupReadState = {
 	/** Authored characters still unread: the page without what was read and without machine output (B.3). */
 	unreadChars: number;
 	readComplete: boolean;
+	/** A handed-over design whose whole list the import made: its lines are read with trace_list instead of its HTML. */
+	listed?: boolean;
 };
 
 // -- FUNCTIONS -- //
@@ -213,6 +223,28 @@ export async function recordMockupRead(
 	}
 }
 
+/**
+ * True, as SQL over a mockup row, when its current version is a handed-over design whose whole list the import made
+ * (AFB-20261228-0205, amendment C1): the stored tier is handover, the list is complete, came through the import's own route, is of
+ * this very version, and was made from a handover file that is still attached to its plan. Reading such a page adds nothing, since
+ * every text and control of it is a line. A page that only says it is a handover, or a list typed by hand, frees nothing.
+ */
+export const listedDesignSql = sql<boolean>`exists (
+	select 1 from ${traceSource}
+	join ${attachment} on ${attachment.id} = ${traceSource.attachmentId}
+	join ${mockupVersion} on ${mockupVersion.mockupId} = ${traceSource.mockupId} and ${mockupVersion.number} = ${traceSource.mockupVersion}
+	where ${traceSource.mockupId} = ${mockup.id}
+	  and ${traceSource.mockupVersion} = ${mockup.currentVersion}
+	  and ${traceSource.list} = 'design'
+	  and ${traceSource.status} = 'complete'
+	  and ${traceSource.imported}
+	  and ${traceSource.lines} > 0
+	  and ${attachment.deletedAt} is null
+	  and ${attachment.kind} = 'handover'
+	  and ${attachment.checksum} = ${traceSource.checksum}
+	  and ${mockupVersion.derived}->>'fidelity' = 'handover'
+)`;
+
 /** The read state of a list of mockups, counted by mockup and version over every session of the project. */
 export async function readStateOf(
 	tx: Tx,
@@ -221,7 +253,7 @@ export async function readStateOf(
 	const out = new Map<string, MockupReadState>();
 	if (!rows.length) return out;
 	const ids = rows.map((m) => m.id);
-	const [versions, reads] = await Promise.all([
+	const [versions, reads, designs] = await Promise.all([
 		tx
 			.select({
 				mockupId: mockupVersion.mockupId,
@@ -231,8 +263,13 @@ export async function readStateOf(
 			})
 			.from(mockupVersion)
 			.where(inArray(mockupVersion.mockupId, ids)),
-		tx.select().from(mockupRead).where(inArray(mockupRead.mockupId, ids))
+		tx.select().from(mockupRead).where(inArray(mockupRead.mockupId, ids)),
+		tx
+			.select({ id: mockup.id })
+			.from(mockup)
+			.where(and(inArray(mockup.id, ids), listedDesignSql))
 	]);
+	const listed = new Set(designs.map((d) => d.id));
 	for (const m of rows) {
 		const current = versions.find((v) => v.mockupId === m.id && v.number === m.currentVersion);
 		const size = current?.size;
@@ -254,8 +291,13 @@ export async function readStateOf(
 			readChars,
 			unreadChars:
 				length === null ? (size ?? 0) : rangeChars(unreadAuthored(ranges, length, excluded)),
-			// An empty page has nothing to read; otherwise the parts must cover the authored source of the length a read reported
-			readComplete: size === 0 || (length !== null && coversRequired(ranges, length, excluded))
+			listed: listed.has(m.id),
+			// An empty page has nothing to read, and a listed design is read as its lines; otherwise the parts must cover the
+			// authored source of the length a read reported
+			readComplete:
+				size === 0 ||
+				listed.has(m.id) ||
+				(length !== null && coversRequired(ranges, length, excluded))
 		});
 	}
 	return out;

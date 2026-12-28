@@ -34,6 +34,7 @@ import { OpError, effectiveCaps, projectAllowed, requireCap, run } from './conte
 import { countAttachments, listAttachments } from './attachments';
 import { countComments, listComments } from './docs';
 import { listEvents } from './history';
+import { listedDesignSql } from './mockupReads';
 import { pinnedProjectIds } from './pins';
 import { canSeeItem, getItem } from './items';
 import {
@@ -80,6 +81,7 @@ async function runningIn(
 				  and ${mockup.trashedAt} is null
 				  and exists (select 1 from ${mockupVersion} where ${mockupVersion.mockupId} = ${mockup.id} and ${mockupVersion.number} = ${mockup.currentVersion} and ${mockupVersion.size} > 0)
 				  and not exists (select 1 from ${mockupRead} where ${mockupRead.mockupId} = ${mockup.id} and ${mockupRead.versionNumber} = ${mockup.currentVersion} and ${mockupRead.completedAt} is not null)
+				  and not ${listedDesignSql}
 			)`
 		})
 		.from(session)
