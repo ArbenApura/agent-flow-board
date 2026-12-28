@@ -63,6 +63,14 @@ What was tried on a real install, and what follows the documentation only (Decem
 | Windows                    | Folders and Recycle Bin tried for real                                                                         |
 | macOS, Linux               | Automated tests only                                                                                           |
 
+## A design somebody else made
+
+From 0.25.0. Both commands print one JSON line and need a sign in.
+
+`agent-flow-board mockup import <design.html> --server <url> --org <slug> --out <folder>` takes in an HTML page or a packed export of a design tool exactly as it is. The first run only looks: it opens every board with no network, tries its settings and buttons, and writes `states.json` into the folder. Finish that file, then run it again with `--states <states.json> --item <ref>`: every board is proved equal to its original in every state and width, published as a mockup of the plan, and listed line by line. A board that cannot be proved is not published and says why. The folder must be outside every git repository.
+
+`agent-flow-board mockup compare <mockup id> --server <url> --org <slug> --session <id> --state <name> --width <px>` measures the page in your own tab of the AFB Browser against that design: words, order, place, size and look. It only reads the tab. The shape of an icon, a drawing and motion are not measured.
+
 ## What is out of date
 
 From 0.24.0 the bridge tells the board, when a conversation starts, which versions you have. When something is old, your agent says so once and names the fix. Nothing is ever updated without your yes, and nothing is said when all is current.

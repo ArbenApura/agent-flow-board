@@ -27,10 +27,13 @@
 // agent-flow-board mockup url <mockup id> --server <url> --org <slug> [--version <n>] [--screenshot] [--ttl <sec>]   mint a short-lived signed mockup address
 // agent-flow-board mockup inspect <mockup id>[@version] --server <url> --org <slug> [--screen S] [--state T] [--width W] [--height H]   inspect rendered DOM box/styles/text
 // agent-flow-board mockup renders <mockup id> --server <url> --org <slug> [--version <n>] [--widths 408,820,1280,1600] [--render-states a,b]   re-render an existing version, no file written
+// agent-flow-board mockup import <design.html> --out <folder> [--item <ref> --states <file>]   take in a handed-over design exactly as it is: published, proved and listed line by line
+// agent-flow-board mockup compare <mockup id> --session <id> --state <name> --width <px>   measure the page in your own tab against that design
 // IMPORTED DEP-MODULES
 import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { runBridge } from './bridge.js';
 import { ADAPTERS, runHook } from './hooks/adapters.js';
@@ -595,10 +598,23 @@ async function main() {
     }
     if (cmd === 'mockup') {
         // One upload over /api/v1 with this machine's own sign in. It is never queued, so a failure is said out loud and run again
-        if (!['push', 'kit', 'pull', 'url', 'inspect', 'renders', 'bundle', 'shell', 'parts'].includes(args[1] ?? '') ||
+        if (![
+            'push',
+            'kit',
+            'pull',
+            'url',
+            'inspect',
+            'renders',
+            'bundle',
+            'shell',
+            'parts',
+            'import',
+            'compare'
+        ].includes(args[1] ?? '') ||
             !args[2] ||
-            args[2].startsWith('--')) {
-            log('Usage: agent-flow-board mockup push <file.html> --server <url> --org <slug> (--item <ref> | --project <key> | --mockup <id>) [--another] [--title <text>] [--keep <text> | --keep-file <path>] [--free <text> | --free-file <path>] [--screenshot <file.png>] [--tailwind-entry <app.css> [--project-root <dir>] | --style-file <built.css>] [--renders [--widths 408,820,1280,1600] [--render-states a,b]]\n       agent-flow-board mockup bundle <dir with mockup.json> --server <url> --org <slug> (--item <ref> | --project <key> | --mockup <id>) [the same options as push]\n       agent-flow-board mockup shell <file.html> --server <url> --org <slug> --project <key>\n       agent-flow-board mockup parts <mockup id> --server <url> --org <slug> [--version <n>]\n       agent-flow-board mockup pull <mockup id> --parts <new folder> --server <url> --org <slug> [--version <n>]\n       agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key> [--commit <hash>] [--summary <text>]\n       agent-flow-board mockup pull <mockup id> --out <file.html> --server <url> --org <slug> [--version <n>] [--session <id>]\n       agent-flow-board mockup url <mockup id> --server <url> --org <slug> [--version <n>] [--screenshot] [--ttl <seconds>]\n       agent-flow-board mockup inspect <mockup id>[@version] --server <url> --org <slug> [--screen S] [--state T] [--width W] [--height H]\n       agent-flow-board mockup renders <mockup id> --server <url> --org <slug> [--version <n>] [--widths 408,820,1280,1600] [--render-states a,b]');
+            // A comparison may name the original file with --design instead of a mockup
+            (args[2].startsWith('--') && args[1] !== 'compare')) {
+            log("Usage: agent-flow-board mockup push <file.html> --server <url> --org <slug> (--item <ref> | --project <key> | --mockup <id>) [--another] [--title <text>] [--keep <text> | --keep-file <path>] [--free <text> | --free-file <path>] [--screenshot <file.png>] [--tailwind-entry <app.css> [--project-root <dir>] | --style-file <built.css>] [--renders [--widths 408,820,1280,1600] [--render-states a,b]]\n       agent-flow-board mockup bundle <dir with mockup.json> --server <url> --org <slug> (--item <ref> | --project <key> | --mockup <id>) [the same options as push]\n       agent-flow-board mockup shell <file.html> --server <url> --org <slug> --project <key>\n       agent-flow-board mockup parts <mockup id> --server <url> --org <slug> [--version <n>]\n       agent-flow-board mockup pull <mockup id> --parts <new folder> --server <url> --org <slug> [--version <n>]\n       agent-flow-board mockup kit <file.html> --server <url> --org <slug> --project <key> [--commit <hash>] [--summary <text>]\n       agent-flow-board mockup pull <mockup id> --out <file.html> --server <url> --org <slug> [--version <n>] [--session <id>]\n       agent-flow-board mockup url <mockup id> --server <url> --org <slug> [--version <n>] [--screenshot] [--ttl <seconds>]\n       agent-flow-board mockup inspect <mockup id>[@version] --server <url> --org <slug> [--screen S] [--state T] [--width W] [--height H]\n       agent-flow-board mockup renders <mockup id> --server <url> --org <slug> [--version <n>] [--widths 408,820,1280,1600] [--render-states a,b]\n       agent-flow-board mockup import <design.html> --server <url> --org <slug> --out <folder outside every repo> [--item <ref> --states <states.json>] [--boards a,b] [--widths 1440,390] [--approval <the person's words> --approval-on <YYYY-MM-DD>]\n       agent-flow-board mockup compare (<mockup id> | --design <original file> --item <ref> --board <key>) --server <url> --org <slug> --session <id> --state <name> --width <px> [--within <selector>] [--pairs <file.json>] [--helper <name>]");
             process.exit(2);
         }
         const server = serverUrl();
@@ -621,6 +637,90 @@ async function main() {
         }
         // One nonce per run in the idempotency key (rule R11): a second run replaces the first render, a retry in one run resends the stored body
         const runNonce = randomBytes(4).toString('hex');
+        if (args[1] === 'import') {
+            // A handed-over design taken in exactly as it is, and its list made line by line (AFB-20261228-0205)
+            const out = flag('--out');
+            const item = flag('--item');
+            const states = flag('--states');
+            if (!out || (states && !item)) {
+                log('Say where the working files go: --out <folder outside every repo>. With --states also name the plan: --item <ref>.');
+                process.exit(2);
+            }
+            const { DEFAULT_WIDTHS, importDesign } = await import('./import/run.js');
+            const widths = (listFlag(args, '--widths') ?? '')
+                .split(',')
+                .map((w) => Number.parseInt(w, 10))
+                .filter((w) => Number.isInteger(w) && w >= 200 && w <= 4000);
+            const words = flag('--approval');
+            const on = flag('--approval-on');
+            log(states
+                ? `Importing into ${item} on ${server} (${org}).`
+                : 'Looking at the design. Nothing is sent.');
+            try {
+                const done = await importDesign({
+                    server,
+                    org,
+                    token: tokenFor(server, org, true) ?? '',
+                    fetch: fetchImpl,
+                    file: args[2],
+                    out,
+                    item,
+                    states,
+                    boards: (listFlag(args, '--boards') ?? '').split(',').filter(Boolean),
+                    widths: widths.length ? widths : DEFAULT_WIDTHS,
+                    approval: words && on ? { words, on } : undefined,
+                    // Pages opened at once: a part of the computer, never all of it, since the person is working on it too
+                    workers: Math.max(2, Math.min(6, Math.floor(availableParallelism() / 3))),
+                    log
+                });
+                process.stdout.write(JSON.stringify(done) + '\n');
+                if (!done.published)
+                    log(`Next: open ${done.statesFile}, add a state for every part that is not shown yet, then run the import again with --states "${done.statesFile}" --item <ref>.`);
+                else if (done.boards.some((b) => !b.source || !b.proved))
+                    process.exitCode = 1;
+            }
+            finally {
+                await closeBrowserPool();
+            }
+            return;
+        }
+        if (args[1] === 'compare') {
+            // The page in the session's own tab measured against the design, line by line; the tab is only read (AFB-20261228-0205)
+            const session = flag('--session');
+            const state = flag('--state');
+            const width = Number(flag('--width'));
+            const mockup = args[2].startsWith('--') ? undefined : args[2];
+            const design = flag('--design');
+            if (!session || !state || !Number.isInteger(width) || (!mockup && !design)) {
+                log('Name the design (a mockup id, or --design <original file> with --item and --board), your session (--session), the state (--state) and the width (--width).');
+                process.exit(2);
+            }
+            const { compareBuild } = await import('./inspect/compare.js');
+            try {
+                const report = await compareBuild({
+                    server,
+                    org,
+                    token: tokenFor(server, org, true) ?? '',
+                    fetch: fetchImpl,
+                    mockup,
+                    design,
+                    item: flag('--item'),
+                    board: flag('--board'),
+                    session,
+                    helper: flag('--helper'),
+                    state,
+                    width,
+                    within: flag('--within'),
+                    pairs: flag('--pairs'),
+                    log
+                });
+                process.stdout.write(JSON.stringify(report) + '\n');
+            }
+            finally {
+                await closeBrowserPool();
+            }
+            return;
+        }
         if (args[1] === 'inspect') {
             const version = flag('--version');
             if (version !== undefined && !/^[1-9][0-9]*$/.test(version)) {
