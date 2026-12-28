@@ -53,6 +53,8 @@ Then, and only then, it is reason 4. **A blocked step stays open: never waive it
 
 A step that needs the user, and for which `/flow` allows a default (an intent the documents cannot settle and that is cheap to change), is recorded as a `settled` decision with the recommended default and its source, and the work goes on. A question that `/flow` does not let you default (section 2) is parked exactly as `/flow` "Open points and parking" says: an `owed` line of kind `question`, its dependent steps left open, everything else built. Ask once, batched, at the end, never between phases; the list of binding differences from the plan's mockup or design brief is part of that one end (reason 5).
 
+A line of a handed-over design or handover that cannot be followed is `asked` with all its fields (`/flow` `handover.md`) and the work goes on; the asked lines are part of that one list. `TRACE_OPEN` is never a stop reason: settle the lines it names, then record the step.
+
 ## 6. The finish line, in `/flow` order
 
 The run ends only when all of this is true:

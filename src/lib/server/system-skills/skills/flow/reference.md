@@ -23,6 +23,14 @@ Use the lite flow when the plan has 1 to 3 counted steps, or when the user says 
 
 ---
 
+## The lines of a handed-over design (`handover.md`)
+
+- `trace_list` reads them, `trace_put` lists a written handover, `trace_mark` settles lines or gives them to a phase. `item_get` and `work_start` answer their counts as `trace`.
+- The states of a line: `open`, `met` (measured by the comparison, or stated with evidence), `allowed` (a difference the handover permits), `asked` (waits for the person), `differs` and `excluded` (only with the person's words), `superseded` (names what won) and `retired` (gone in a newer version).
+- With a master plan the lists sit on the master and each line names the child that builds it: a child is held by its own lines, the master by all of them.
+
+---
+
 ## Master and child plans (section 2 step 3a)
 
 When to split is the rule of section 2 step 3a of `SKILL.md`; this is the procedure.

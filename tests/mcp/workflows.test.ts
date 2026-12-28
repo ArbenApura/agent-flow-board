@@ -83,8 +83,8 @@ describe('workflow text', () => {
 		// A file belongs to its own workflow only: flow-critic has no design file, flow has no code file
 		expect(() => workflowFile('flow-critic', 'design')).toThrow();
 		expect(() => workflowFile('flow', 'code')).toThrow();
-		// The flow-critic files and the flow detail files (design, mockup-read, reference, screens)
-		expect([...WORKFLOW_FILE_NAMES].length).toBe(15);
+		// The flow-critic files and the flow detail files (design, handover, mockup-read, reference, screens)
+		expect([...WORKFLOW_FILE_NAMES].length).toBe(16);
 	});
 
 	it('serves the new skills as workflows, and the install instruction points at flow-update-skills (AFB-20261123-1205)', () => {
@@ -109,8 +109,14 @@ describe('workflow text', () => {
 			);
 	});
 
-	it('serves the flow detail files (design, mockup-read, reference, screens) and no browser checks file (AFB-20261123-0936, AFB-20261124-1254)', () => {
-		expect(WORKFLOW_FILES.flow).toEqual(['design', 'mockup-read', 'reference', 'screens']);
+	it('serves the flow detail files (design, handover, mockup-read, reference, screens) and no browser checks file (AFB-20261123-0936, AFB-20261124-1254, AFB-20261228-0205)', () => {
+		expect(WORKFLOW_FILES.flow).toEqual([
+			'design',
+			'handover',
+			'mockup-read',
+			'reference',
+			'screens'
+		]);
 		// A file belongs to its own workflow only
 		expect(() => workflowFile('flow', 'plan-lenses')).toThrow();
 		expect(() => workflowFile('flow', 'checks')).toThrow();

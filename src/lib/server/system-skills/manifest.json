@@ -1,12 +1,12 @@
 {
 	"bundle": {
-		"version": "1.60.0",
-		"releasedAt": "2026-12-27"
+		"version": "1.61.0",
+		"releasedAt": "2026-12-28"
 	},
-	"needsBridge": "0.21.0",
+	"needsBridge": "0.25.0",
 	"skills": {
 		"flow": {
-			"version": "1.40.0",
+			"version": "1.41.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -295,11 +295,15 @@
 				{
 					"version": "1.40.0",
 					"hash": "ac4f8b2eb7e282c33d7314720faecbd32a763ab7e120da71fe644c0ba7eeaef8"
+				},
+				{
+					"version": "1.41.0",
+					"hash": "b18c2f65c2b665c7750eb0ffac137bc24ff67e00316cedca070001f4257aeabe"
 				}
 			]
 		},
 		"flow-audit": {
-			"version": "1.6.0",
+			"version": "1.7.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -408,6 +412,10 @@
 				{
 					"version": "1.6.0",
 					"hash": "0d69834f5d78f4cc371854d4663afa972b4d5df0c22055c744a5f3897f523529"
+				},
+				{
+					"version": "1.7.0",
+					"hash": "f5d729ae126f3cabeba3b6fb823397656ae5d822c29c02c6d8e416a6dc17aa10"
 				}
 			]
 		},
@@ -505,7 +513,7 @@
 			]
 		},
 		"flow-mockup": {
-			"version": "1.12.1",
+			"version": "1.13.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -614,6 +622,10 @@
 				{
 					"version": "1.12.1",
 					"hash": "a9998c7bb427347fc4c837a6cba491ade8d0d22420212fd8599d64e84ee9dd4b"
+				},
+				{
+					"version": "1.13.0",
+					"hash": "330b48fa4529dc7de8b68ba3b583284d088c5a04d3be91820896a4f04d8e6b04"
 				}
 			]
 		},
@@ -811,7 +823,7 @@
 			]
 		},
 		"flow-autopilot": {
-			"version": "1.6.0",
+			"version": "1.7.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -856,11 +868,15 @@
 				{
 					"version": "1.6.0",
 					"hash": "6dcc2627a0b8b2c85322dafee2f6586ba331e0423064bd3abdf861b2b3df8c4e"
+				},
+				{
+					"version": "1.7.0",
+					"hash": "f5ec0366b872de5a7a99e417bba65dbf4e08225d7b1d4bec27f043fa2e5ce4c2"
 				}
 			]
 		},
 		"flow-critic": {
-			"version": "2.8.0",
+			"version": "2.9.0",
 			"history": [
 				{
 					"version": "2.0.0",
@@ -901,6 +917,10 @@
 				{
 					"version": "2.8.0",
 					"hash": "7e5034a1ee1a7f305ff638ef6f20d56e49e386fe78b054ccf5aa2b0171bf684c"
+				},
+				{
+					"version": "2.9.0",
+					"hash": "b7936282778c7a95aeedec1b1291ef40e7a873783d413e2e14f54baf9760867e"
 				}
 			]
 		},
@@ -934,7 +954,7 @@
 			]
 		},
 		"flow-orchestrate": {
-			"version": "1.5.0",
+			"version": "1.6.0",
 			"history": [
 				{
 					"version": "1.0.0",
@@ -963,6 +983,10 @@
 				{
 					"version": "1.5.0",
 					"hash": "7ceaecf94871417bebff66637b128dddeb0058771d8e77c374790c3ed6f01e33"
+				},
+				{
+					"version": "1.6.0",
+					"hash": "565f2f8f4be94e1323e391f732d3f51255d77972ec56783af352af390d150dc1"
 				}
 			]
 		},
@@ -977,6 +1001,30 @@
 		}
 	},
 	"changelog": [
+		{
+			"version": "1.61.0",
+			"date": "2026-12-28",
+			"notes": [
+				"flow (AFB-20261228-0205): a design or a written handover somebody else made is built 1:1. The new file handover.md says how: the design is imported as it is and proved equal to its original (agent-flow-board mockup import), every thing it shows and every thing the handover asks is a counted line on the plan (trace_put, trace_list, trace_mark), the built page is measured against the design line by line (agent-flow-board mockup compare), and a line that cannot be followed is asked with its reason and evidence. The server refuses to close a phase with an open line. It needs bridge 0.25.0.",
+				"flow-mockup imports a handed-over design and never redraws it; flow-orchestrate gives each lane its lines and the lead compares and marks; flow-autopilot shows the asked lines in its one end list; flow-critic and flow-audit check the lines and their evidence."
+			],
+			"skills": {
+				"flow": "1.41.0",
+				"flow-audit": "1.7.0",
+				"flow-interview": "1.4.0",
+				"flow-mockup": "1.13.0",
+				"flow-align": "1.14.0",
+				"flow-commit": "1.1.0",
+				"flow-decide": "1.2.0",
+				"flow-update-skills": "1.1.0",
+				"flow-screens": "1.1.1",
+				"flow-autopilot": "1.7.0",
+				"flow-critic": "2.9.0",
+				"flow-preferences": "1.5.0",
+				"flow-orchestrate": "1.6.0",
+				"flow-brainstorm": "1.0.0"
+			}
+		},
 		{
 			"version": "1.60.0",
 			"date": "2026-12-27",

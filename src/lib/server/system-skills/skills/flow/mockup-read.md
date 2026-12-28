@@ -4,6 +4,8 @@ Read this before any visible code when the plan has a mockup (`SKILL.md` section
 
 A plan has a mockup when `work_start` (or `session_start` with an item) answers with `mockups`, or `mockup_list` with the item returns one. Check again at the start of every phase that touches a screen, because one can be linked after the plan was approved. This holds for the lite flow too.
 
+**A mockup of the tier `handover`** is a design somebody else made, imported with its list. While the board holds the complete list of its current version, the sections "Read all of it", "Study it before you build", "Follow it" and "Check it at the end of the phase" do not apply to it: follow `handover.md` instead (your lines with `trace_list`, the parts with its behaviour and motion, and the comparison). A page that only says it is a handover, with no imported list, is read and followed like a `high` one.
+
 ## Read all of it
 
 1. `mockup_get` with your `sessionId`. The first call returns the Keep and Free notes, the open pins (a pin the people marked resolved needs no change) and the first part of the HTML. `outline true` adds the outline, pictures come only when a screen is named or `includeImages` is true (the reply says how many it left out), and `tree true` adds the rendered trees with their quality findings.

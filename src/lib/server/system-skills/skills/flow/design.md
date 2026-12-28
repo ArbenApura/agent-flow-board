@@ -2,6 +2,8 @@
 
 Read this when a plan adds or visibly changes a screen, dialog, form, component layout or email layout (`SKILL.md` section 2, step 4a). The stop rules stay in `SKILL.md`; this file holds the detail. A harness with no skills folder reads it with `workflow_get` name `flow` file `design`.
 
+When the person handed over a design, that design is the source of every look and layout: import it first (`handover.md`), then write a short brief that names it, its boards and the phase that builds each, the components that carry it, and what no board shows. It needs no Screen spec for a screen the design holds, and no look from this repo replaces one of the design.
+
 ## The `design-brief` section
 
 Write it before you present the plan. Every line names its source. It holds:

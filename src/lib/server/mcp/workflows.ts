@@ -75,6 +75,7 @@ export const WORKFLOW_FILE_NAMES = [
 	'critic-brief',
 	'critic-rules',
 	'design',
+	'handover',
 	'idea',
 	'mockup',
 	'mockup-lenses',
@@ -105,7 +106,7 @@ export const WORKFLOW_FILES: Record<string, readonly string[]> = {
 		'screens'
 	],
 	// The core SKILL.md of flow carries every stop and safety rule; these files hold detail read only when needed (AFB-20261124-1254)
-	flow: ['design', 'mockup-read', 'reference', 'screens']
+	flow: ['design', 'handover', 'mockup-read', 'reference', 'screens']
 };
 
 /** Every file name workflow_get accepts: a name is valid only for the workflows that have it. */
